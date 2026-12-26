@@ -1428,7 +1428,7 @@ static void frontmatter_skill(const char *src, char *judul, size_t jcap, char *d
 }
 
 static const char *direktori_skill(const char *root) {
-    static char dir[PATH_MAX];
+    static char dir[PATH_MAX + 48];
     snprintf(dir, sizeof(dir), "%s/skills/core", root);
     struct stat st;
     if (stat(dir, &st) == 0 && S_ISDIR(st.st_mode)) return dir;
@@ -1673,7 +1673,11 @@ static int mparse_param(const char *src, mdaftar_param_t *dp) {
                             if (strcmp(key, "min") == 0) { pt.ada_min = 1; pt.min = strtod(val, NULL); }
                             else if (strcmp(key, "maks") == 0) { pt.ada_maks = 1; pt.maks = strtod(val, NULL); }
                             else if (strcmp(key, "langkah") == 0) { pt.ada_langkah = 1; pt.langkah = strtod(val, NULL); }
-                            else if (strcmp(key, "satuan") == 0) { snprintf(pt.satuan, sizeof(pt.satuan), "%s", val); }
+                            else if (strcmp(key, "satuan") == 0) {
+                                size_t vn2 = strlen(val);
+                                if (vn2 >= sizeof(pt.satuan)) vn2 = sizeof(pt.satuan) - 1;
+                                memcpy(pt.satuan, val, vn2); pt.satuan[vn2] = '\0';
+                            }
                         }
                         q = ke;
                     }
@@ -1785,7 +1789,7 @@ static void simpan_riwayat(const char *root, const char *rel, const char *data, 
     nama_datar_riwayat(rel, datar, sizeof(datar));
     cap_waktu(cap, sizeof(cap));
     snprintf(base, sizeof(base), "%s.%s", datar, cap);
-    char path[PATH_MAX];
+    char path[PATH_MAX * 2 + 64];
     int n = 0;
     for (n = 0; n < 100; n++) {
         if (n == 0) snprintf(path, sizeof(path), "%s/%s", dir, base);
@@ -1811,7 +1815,7 @@ static void simpan_riwayat(const char *root, const char *rel, const char *data, 
         if (strcmp(names[i], names[j]) > 0) { char t[768]; strcpy(t, names[i]); strcpy(names[i], names[j]); strcpy(names[j], t); }
     }
     for (int i = 0; i < cnt - 20; i++) {
-        char hapus[PATH_MAX];
+        char hapus[PATH_MAX * 2 + 64];
         snprintf(hapus, sizeof(hapus), "%s/%s", dir, names[i]);
         unlink(hapus);
     }
@@ -1923,7 +1927,14 @@ static int terapkan_nilai_param(const char *root, const char *rel, const jval *n
     char cap[32], datar[512];
     nama_datar_riwayat(rel, datar, sizeof(datar));
     cap_waktu(cap, sizeof(cap));
-    if (riwayat_path && rcap) snprintf(riwayat_path, rcap, ".flowform/riwayat/%s.%s", datar, cap);
+    if (riwayat_path && rcap) {
+        char tmp_r[1200];
+        snprintf(tmp_r, sizeof(tmp_r), ".flowform/riwayat/%s.%s", datar, cap);
+        size_t tl = strlen(tmp_r);
+        if (tl >= rcap) tl = rcap - 1;
+        memcpy(riwayat_path, tmp_r, tl);
+        riwayat_path[tl] = '\0';
+    }
     struct stat st;
     int mode = (stat(rp, &st) == 0) ? (int)(st.st_mode & 0777) : 0644;
     simpan_riwayat(root, rel, src, ukuran);
@@ -2089,7 +2100,7 @@ static void jalankan_cli_berbatas(const char *root, const char *bin, char *const
 }
 
 static const char *bin_cli_untuk(const char *root) {
-    static char p[PATH_MAX];
+    static char p[PATH_MAX + 48];
     snprintf(p, sizeof(p), "%s/bin/flowform", root);
     if (access(p, X_OK) == 0) return p;
     snprintf(p, sizeof(p), "%s/bin/flowform", akar_repo());
