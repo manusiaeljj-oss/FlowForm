@@ -1791,11 +1791,23 @@ static void simpan_riwayat(const char *root, const char *rel, const char *data, 
     snprintf(base, sizeof(base), "%s.%s", datar, cap);
     char path[PATH_MAX * 2 + 64];
     int n = 0;
-    for (n = 0; n < 100; n++) {
-        if (n == 0) snprintf(path, sizeof(path), "%s/%s", dir, base);
-        else snprintf(path, sizeof(path), "%s/%s-%d", dir, base, n);
-        if (access(path, F_OK) != 0) break;
+    {
+        /* nomor urut selalu naik (jangan memakai ulang slot lama yang sudah dipangkas) */
+        DIR *d0 = opendir(dir);
+        size_t blen = strlen(base);
+        if (d0) {
+            struct dirent *e0;
+            while ((e0 = readdir(d0)) != NULL) {
+                if (strncmp(e0->d_name, base, blen) == 0 && e0->d_name[blen] == '-') {
+                    int v = atoi(e0->d_name + blen + 1);
+                    if (v > n) n = v;
+                }
+            }
+            closedir(d0);
+        }
     }
+    n++;
+    snprintf(path, sizeof(path), "%s/%s-%06d", dir, base, n);
     if (mcp_tulis_atomik(path, data, len, 0644) != 0) return;
     /* pangkas maksimal 20 versi dengan awalan datar. */
     DIR *d = opendir(dir);
@@ -2244,6 +2256,159 @@ static int alat_ekspor(const char *root, const jval *args, sb_t *out, int *is_er
     return alat_cli_bersama(root, args, "ekspor", 10000, out, is_error, durasi);
 }
 
+/* =====================================================================
+ * perangkat tulis (F3.4): tulis_berkas, atur_param
+ * ===================================================================== */
+static int riwayat_terbaru(const char *root, const char *rel, char *out, size_t cap) {
+    char dir[PATH_MAX], datar[512];
+    snprintf(dir, sizeof(dir), "%s/.flowform/riwayat", root);
+    nama_datar_riwayat(rel, datar, sizeof(datar));
+    DIR *d = opendir(dir);
+    if (!d) return -1;
+    size_t plen = strlen(datar);
+    char best[768] = "";
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+        if (strncmp(e->d_name, datar, plen) == 0 && e->d_name[plen] == '.') {
+            if (strcmp(e->d_name, best) > 0) {
+                size_t n = strlen(e->d_name);
+                if (n < sizeof(best)) { memcpy(best, e->d_name, n + 1); }
+            }
+        }
+    }
+    closedir(d);
+    if (!best[0]) return -1;
+    snprintf(out, cap, ".flowform/riwayat/%s", best);
+    return 0;
+}
+
+static int alat_tulis_berkas(const char *root, const jval *args, sb_t *out, int *is_error, long long *durasi) {
+    long long t0 = waktu_ms();
+    const char *rel = jval_obj_get(args, "path")->str;
+    const jval *visi = jval_obj_get(args, "isi");
+    const jval *vhash = jval_obj_get(args, "hash_diharapkan");
+    char rp[PATH_MAX];
+    const char *kode = "E_JALUR";
+    char pesan[512];
+    if (resolve_rel(root, rel, 1, rp, sizeof(rp), &kode, pesan, sizeof(pesan)) != 0) {
+        galat_json(out, kode, pesan, "tulis hanya di examples/ atau folder proyek pengguna dengan ekstensi teks yang diizinkan", waktu_ms() - t0);
+        *is_error = 1; *durasi = waktu_ms() - t0; return 0;
+    }
+    if (akhiran(rel, ".alir") || akhiran(rel, ".ffgraph.json")) {
+        char tok[64]; int baris_tok = 0;
+        if (modul_murni_periksa(visi->str, tok, sizeof(tok), &baris_tok) != 0) {
+            snprintf(pesan, sizeof(pesan), "penyaring modul murni menolak token '%s' di baris %d", tok, baris_tok);
+            galat_json(out, "modul_tidak_murni", pesan, "hapus ekstern/unchecked/builtin berkas-lingkungan dari berkas desain", waktu_ms() - t0);
+            *is_error = 1; *durasi = waktu_ms() - t0; return 0;
+        }
+    }
+    char *lama = NULL;
+    size_t lama_len = 0;
+    char hash_lama[65] = "";
+    int ada_lama = 0;
+    struct stat st;
+    if (stat(rp, &st) == 0) {
+        if (!S_ISREG(st.st_mode)) {
+            galat_json(out, "E_TULIS", "target bukan berkas biasa", "pakai jalur berkas teks", waktu_ms() - t0);
+            *is_error = 1; *durasi = waktu_ms() - t0; return 0;
+        }
+        lama = baca_penuh_path(rp, 4u * 1024u * 1024u, &lama_len);
+        if (!lama) {
+            galat_json(out, "E_BERKAS_BESAR", "berkas lama tidak dapat dibaca/dicadangkan (melebihi 4 MiB)", "pakai berkas lain atau kecilkan berkas", waktu_ms() - t0);
+            *is_error = 1; *durasi = waktu_ms() - t0; return 0;
+        }
+        ada_lama = 1;
+        sha256_hex(lama, lama_len, hash_lama);
+    }
+    if (vhash) {
+        if (!ada_lama || strcmp(hash_lama, vhash->str) != 0) {
+            free(lama);
+            galat_json(out, "hash_tidak_cocok", "hash_diharapkan tidak cocok dengan isi berkas saat ini (berkas berubah di luar pembacaan Anda)", "baca ulang berkas (baca_berkas) lalu ulangi dengan hash terbaru", waktu_ms() - t0);
+            *is_error = 1; *durasi = waktu_ms() - t0; return 0;
+        }
+    }
+    char riw[640] = "";
+    if (ada_lama) {
+        simpan_riwayat(root, rel, lama, lama_len);
+        riwayat_terbaru(root, rel, riw, sizeof(riw));
+    }
+    int mode = (stat(rp, &st) == 0) ? (int)(st.st_mode & 0777) : 0644;
+    if (mcp_tulis_atomik(rp, visi->str, visi->slen, mode) != 0) {
+        free(lama);
+        galat_json(out, "E_TULIS", "gagal menulis berkas secara atomik", "periksa izin direktori", waktu_ms() - t0);
+        *is_error = 1; *durasi = waktu_ms() - t0; return 0;
+    }
+    char hash_baru[65];
+    sha256_hex(visi->str, visi->slen, hash_baru);
+    sb_puts(out, "{\"ok\":true,\"path\":");
+    sb_json_str(out, rel);
+    sb_printf(out, ",\"ukuran\":%zu,\"hash_sebelum\":", visi->slen);
+    if (ada_lama) sb_json_str(out, hash_lama); else sb_puts(out, "null");
+    sb_puts(out, ",\"hash_sesudah\":");
+    sb_json_str(out, hash_baru);
+    sb_puts(out, ",\"riwayat\":");
+    if (riw[0]) sb_json_str(out, riw); else sb_puts(out, "null");
+    sb_puts(out, ",\"durasi_ms\":");
+    sb_printf(out, "%lld}", waktu_ms() - t0);
+    free(lama);
+    *is_error = 0;
+    *durasi = waktu_ms() - t0;
+    return 0;
+}
+
+static int alat_atur_param(const char *root, const jval *args, sb_t *out, int *is_error, long long *durasi) {
+    long long t0 = waktu_ms();
+    const char *rel = jval_obj_get(args, "berkas")->str;
+    const jval *nilai = jval_obj_get(args, "nilai");
+    char rp[PATH_MAX];
+    const char *kode = "E_JALUR";
+    char pesan[512];
+    if (resolve_rel(root, rel, 1, rp, sizeof(rp), &kode, pesan, sizeof(pesan)) != 0) {
+        galat_json(out, kode, pesan, "atur_param hanya untuk berkas .alir di examples/ atau folder proyek pengguna", waktu_ms() - t0);
+        *is_error = 1; *durasi = waktu_ms() - t0; return 0;
+    }
+    size_t lama_uk = 0;
+    char *lama = baca_penuh_path(rp, 4u * 1024u * 1024u, &lama_uk);
+    if (!lama) {
+        galat_json(out, "E_BERKAS_BESAR", "berkas desain tidak dapat dibaca atau melebihi 4 MiB", "perkecil berkas desain", waktu_ms() - t0);
+        *is_error = 1; *durasi = waktu_ms() - t0; return 0;
+    }
+    char hash_lama[65];
+    sha256_hex(lama, lama_uk, hash_lama);
+    free(lama);
+    char riw[640];
+    if (terapkan_nilai_param(root, rel, nilai, 1, &kode, pesan, sizeof(pesan), riw, sizeof(riw)) != 0) {
+        galat_json(out, kode, pesan, "pakai nama @param yang ada dan nilai dalam rentang min..maks", waktu_ms() - t0);
+        *is_error = 1; *durasi = waktu_ms() - t0; return 0;
+    }
+    size_t baru_uk = 0;
+    char *baru = baca_penuh_path(rp, 4u * 1024u * 1024u, &baru_uk);
+    char hash_baru[65];
+    if (!baru) {
+        galat_json(out, "E_INTERNAL", "berkas tidak dapat dibaca ulang setelah ditulis", "coba lagi", waktu_ms() - t0);
+        *is_error = 1; *durasi = waktu_ms() - t0; return 0;
+    }
+    sha256_hex(baru, baru_uk, hash_baru);
+    free(baru);
+    char riw_nyata[640] = "";
+    riwayat_terbaru(root, rel, riw_nyata, sizeof(riw_nyata));
+    sb_puts(out, "{\"ok\":true,\"berkas\":");
+    sb_json_str(out, rel);
+    sb_puts(out, ",\"nilai\":");
+    jval_tulis(out, nilai);
+    sb_printf(out, ",\"ukuran\":%zu,\"hash_sebelum\":", baru_uk);
+    sb_json_str(out, hash_lama);
+    sb_puts(out, ",\"hash_sesudah\":");
+    sb_json_str(out, hash_baru);
+    sb_puts(out, ",\"riwayat\":");
+    if (riw_nyata[0]) sb_json_str(out, riw_nyata); else sb_puts(out, "null");
+    sb_puts(out, ",\"durasi_ms\":");
+    sb_printf(out, "%lld}", waktu_ms() - t0);
+    *is_error = 0;
+    *durasi = waktu_ms() - t0;
+    return 0;
+}
+
 /* Handler perangkat; diisi bertahap F3.2–F3.4. NULL = belum tersedia. */
 typedef int (*fungsi_alat)(const char *root, const jval *args, sb_t *keluaran, int *is_error, long long *durasi);
 static fungsi_alat g_handler[JUMLAH_ALAT] = {0};
@@ -2258,6 +2423,8 @@ static void init_handler(void) {
     g_handler[ALAT_UKUR] = alat_ukur;
     g_handler[ALAT_PERIKSA] = alat_periksa;
     g_handler[ALAT_EKSPOR] = alat_ekspor;
+    g_handler[ALAT_TULIS_BERKAS] = alat_tulis_berkas;
+    g_handler[ALAT_ATUR_PARAM] = alat_atur_param;
 }
 
 
