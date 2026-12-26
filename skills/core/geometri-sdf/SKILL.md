@@ -14,7 +14,7 @@ Skill ini untuk agen yang menulis atau memperbaiki berkas desain Flowform
    jalur relatif terhadap lokasi berkas desain; harus menunjuk ke
    `lib/ff_alir.alir` di akar repo Flowform).
 2. Parameter numerik ditulis sebagai `state` dengan konstanta literal dan
-   komentar `# @param nama min=.. maks=.. satuan=mm` tepat di atasnya.
+   komentar `# @param nama min=.. maks=.. satuan=mm [grup=..]` tepat di atasnya.
 3. Pilih bahan: `ff_bahan("PET");` (nama harus ada di material; lihat skill
    `material`).
 4. Bangun simpul SDF dengan fungsi berikut (semua koordinat mm, Z ke atas):

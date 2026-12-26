@@ -22,9 +22,11 @@ const app = {
   autoRotate: false,
   wireframe: false,
   wireframeDiingat: false,
+  awal: {},
 };
 
 const LAYOUT_KEY = 'flowform.layout.v1';
+const AWAL_KEY = 'flowform.awal.v1';
 const layout = { leftW: 246, rightW: 304, leftCollapsed: false, rightCollapsed: false };
 
 // ---------- util ----------
@@ -616,79 +618,266 @@ function aturIsiSlider(range, min, maks, nilai) {
   range.style.setProperty('--fill', `${Math.min(100, Math.max(0, pct))}%`);
 }
 
+function petaGrup(sumber, params) {
+  const map = {};
+  const re = /^\s*#\s*@param\s+([A-Za-z_]\w*)\b(.*)$/;
+  for (const baris of String(sumber || '').split('\n')) {
+    const m = baris.match(re);
+    if (!m) continue;
+    const gm = (m[2] || '').match(/(?:^|\s)grup=([^\s]+)/);
+    if (gm) map[m[1]] = gm[1];
+  }
+  for (const p of params) if (!map[p.nama]) map[p.nama] = '';
+  return map;
+}
+
+function pastikanNilaiAwal(desain, params) {
+  const semua = bacaPenyimpanan(AWAL_KEY) || {};
+  if (!semua[desain] || typeof semua[desain] !== 'object') semua[desain] = {};
+  let berubah = false;
+  for (const p of params) {
+    if (!(p.nama in semua[desain])) {
+      semua[desain][p.nama] = Number(p.nilai);
+      berubah = true;
+    }
+  }
+  if (berubah) tulisPenyimpanan(AWAL_KEY, semua);
+  app.awal = semua[desain];
+}
+
+function nilaiAwalParam(nama) {
+  if (app.awal && Object.prototype.hasOwnProperty.call(app.awal, nama)) return Number(app.awal[nama]);
+  return null;
+}
+
+function samaNilai(a, b) {
+  return Math.abs(Number(a) - Number(b)) < 1e-9;
+}
+
+function pesanValidasiParam(p, teks) {
+  const min = p.min !== undefined ? Number(p.min) : null;
+  const maks = p.maks !== undefined ? Number(p.maks) : null;
+  const satuan = p.satuan ? ` ${p.satuan}` : '';
+  const v = typeof teks === 'number' ? teks : Number(String(teks).replace(',', '.'));
+  if (String(teks).trim() === '' || !Number.isFinite(v)) return `Masukkan angka yang valid untuk ${p.nama}.`;
+  if (p.jenis === 'int' && !Number.isInteger(v)) return `${p.nama} harus bilangan bulat.`;
+  if (min !== null && v < min) return `Nilai ${p.nama} minimal ${teksNilai(min)}${satuan}.`;
+  if (maks !== null && v > maks) return `Nilai ${p.nama} maksimal ${teksNilai(maks)}${satuan}.`;
+  return '';
+}
+
+function tampilkanGalatParam(row, pesan) {
+  if (!row) return;
+  const el = row.querySelector('.param-error');
+  const num = row.querySelector('.param-number');
+  if (el) {
+    el.textContent = pesan || '';
+    el.classList.toggle('hidden', !pesan);
+  }
+  if (num) num.setAttribute('aria-invalid', pesan ? 'true' : 'false');
+}
+
+function ajukanNilaiParam(nama, nilai) {
+  if (app.sibuk) {
+    app.antre = { nama, nilai };
+    return;
+  }
+  app.antre = { nama, nilai };
+  clearTimeout(app.timer);
+  app.dragging = false;
+  flushAntre(false);
+}
+
+function perbaruiTombolReset() {
+  let adaPerubahan = false;
+  for (const p of app.params) {
+    const row = document.querySelector(`.param-row[data-nama="${CSS.escape(p.nama)}"]`);
+    if (!row) continue;
+    const btn = row.querySelector('.param-reset');
+    const awal = nilaiAwalParam(p.nama);
+    const beda = awal !== null && !samaNilai(p.nilai, awal);
+    if (beda) adaPerubahan = true;
+    if (btn) {
+      btn.disabled = !beda;
+      btn.title = beda ? `Reset ${p.nama} ke ${teksNilai(awal)}${p.satuan ? ' ' + p.satuan : ''}` : `${p.nama} sudah di nilai awal`;
+      btn.setAttribute('aria-label', beda ? `Reset ${p.nama} ke nilai awal ${teksNilai(awal)}${p.satuan ? ' ' + p.satuan : ''}` : `${p.nama} sudah di nilai awal`);
+    }
+  }
+  const semua = $('reset-semua');
+  if (semua) semua.disabled = !adaPerubahan;
+}
+
 function renderParams() {
   const wrap = $('params');
   wrap.innerHTML = '';
   const hitung = $('param-count');
-  if (hitung) hitung.textContent = app.params.length ? `${app.params.length} parameter` : '';
   if (!app.params.length) {
+    if (hitung) hitung.textContent = '';
     const p = document.createElement('p');
     p.className = 'muted small';
     p.textContent = 'Tidak ada anotasi @param di berkas ini.';
     wrap.appendChild(p);
+    perbaruiTombolReset();
     return;
   }
+  const grupMap = petaGrup(app.sumber, app.params);
+  const urutan = [];
+  const isi = new Map();
   for (const p of app.params) {
-    const row = document.createElement('div');
-    row.className = 'param-row';
-    row.dataset.nama = p.nama;
-
-    const head = document.createElement('div');
-    head.className = 'param-head';
-    const label = document.createElement('label');
-    label.htmlFor = `param-${p.nama}`;
-    label.textContent = p.nama;
-    const out = document.createElement('output');
-    out.htmlFor = `param-${p.nama}`;
-    out.textContent = nilaiOutput(p, p.nilai);
-    head.append(label, out);
-
-    const range = document.createElement('input');
-    range.type = 'range';
-    range.className = 'param-range';
-    range.id = `param-${p.nama}`;
-    range.dataset.nama = p.nama;
-    const min = p.min !== undefined ? p.min : 0;
-    const maks = p.maks !== undefined ? p.maks : Math.max(100, Math.abs(p.nilai) * 2 + 10);
-    range.min = String(min);
-    range.max = String(maks);
-    range.step = String(p.langkah !== undefined ? p.langkah : (p.jenis === 'int' ? 1 : 0.25));
-    range.value = String(p.nilai);
-    aturIsiSlider(range, min, maks, p.nilai);
-
-    range.addEventListener('input', () => {
-      const v = range.valueAsNumber;
-      out.textContent = nilaiOutput(p, v);
-      aturIsiSlider(range, min, maks, v);
-      app.dragging = true;
-      app.antre = { nama: p.nama, nilai: v };
-      clearTimeout(app.timer);
-      app.timer = setTimeout(() => {
-        const cepat = app.dragging && app.lastRebuildMs > 2000;
-        flushAntre(cepat);
-      }, 350);
-    });
-    range.addEventListener('change', () => {
-      const v = range.valueAsNumber;
-      out.textContent = nilaiOutput(p, v);
-      aturIsiSlider(range, min, maks, v);
-      app.dragging = false;
-      app.antre = { nama: p.nama, nilai: v };
-      clearTimeout(app.timer);
-      flushAntre(false);
-    });
-
-    const meta = document.createElement('div');
-    meta.className = 'param-meta';
-    const m1 = document.createElement('span');
-    m1.textContent = `${teksNilai(min)}${p.satuan ? ' ' + p.satuan : ''}`;
-    const m2 = document.createElement('span');
-    m2.textContent = `${teksNilai(maks)}${p.satuan ? ' ' + p.satuan : ''}`;
-    meta.append(m1, m2);
-
-    row.append(head, range, meta);
-    wrap.appendChild(row);
+    const g = grupMap[p.nama] || '';
+    if (!isi.has(g)) { isi.set(g, []); urutan.push(g); }
+    isi.get(g).push(p);
   }
+  for (const g of urutan) {
+    const daftar = isi.get(g);
+    const sec = document.createElement('div');
+    sec.className = 'param-group';
+    sec.dataset.grup = g;
+    const judul = document.createElement('h3');
+    judul.className = 'param-group-title';
+    const namaGrup = g || 'Umum';
+    judul.append(document.createTextNode(namaGrup.charAt(0).toUpperCase() + namaGrup.slice(1)));
+    const jml = document.createElement('span');
+    jml.className = 'param-group-count';
+    jml.textContent = String(daftar.length);
+    judul.appendChild(jml);
+    sec.appendChild(judul);
+
+    for (const p of daftar) {
+      const row = document.createElement('div');
+      row.className = 'param-row';
+      row.dataset.nama = p.nama;
+
+      const head = document.createElement('div');
+      head.className = 'param-head';
+      const label = document.createElement('label');
+      label.htmlFor = `param-${p.nama}`;
+      label.textContent = p.nama;
+      label.title = p.nama;
+
+      const min = p.min !== undefined ? Number(p.min) : 0;
+      const maks = p.maks !== undefined ? Number(p.maks) : Math.max(100, Math.abs(p.nilai) * 2 + 10);
+      const step = p.langkah !== undefined ? Number(p.langkah) : (p.jenis === 'int' ? 1 : 0.25);
+
+      const ctrl = document.createElement('div');
+      ctrl.className = 'param-controls';
+      const num = document.createElement('input');
+      num.type = 'number';
+      num.className = 'param-number';
+      num.id = `nilai-${p.nama}`;
+      num.dataset.nama = p.nama;
+      num.min = String(min);
+      num.max = String(maks);
+      num.step = String(step);
+      num.value = teksNilai(p.nilai);
+      num.inputMode = p.jenis === 'int' ? 'numeric' : 'decimal';
+      num.setAttribute('aria-label', `Nilai ${p.nama}${p.satuan ? ' dalam ' + p.satuan : ''}`);
+      const satuan = document.createElement('span');
+      satuan.className = 'param-satuan';
+      satuan.textContent = p.satuan || '';
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.className = 'icon-btn param-reset';
+      reset.dataset.reset = p.nama;
+      reset.appendChild(buatIkon('i-undo'));
+      reset.title = `Reset ${p.nama} ke nilai awal`;
+      reset.setAttribute('aria-label', `Reset ${p.nama} ke nilai awal`);
+      ctrl.append(num, satuan, reset);
+      head.append(label, ctrl);
+
+      const range = document.createElement('input');
+      range.type = 'range';
+      range.className = 'param-range';
+      range.id = `param-${p.nama}`;
+      range.dataset.nama = p.nama;
+      range.min = String(min);
+      range.max = String(maks);
+      range.step = String(step);
+      range.value = String(p.nilai);
+      range.setAttribute('aria-label', `Slider ${p.nama}${p.satuan ? ' dalam ' + p.satuan : ''}`);
+      aturIsiSlider(range, min, maks, p.nilai);
+
+      const meta = document.createElement('div');
+      meta.className = 'param-meta';
+      const m1 = document.createElement('span');
+      m1.textContent = `${teksNilai(min)}${p.satuan ? ' ' + p.satuan : ''}`;
+      const m2 = document.createElement('span');
+      m2.textContent = `${teksNilai(maks)}${p.satuan ? ' ' + p.satuan : ''}`;
+      meta.append(m1, m2);
+
+      const err = document.createElement('p');
+      err.className = 'param-error hidden';
+      err.id = `galat-param-${p.nama}`;
+      err.setAttribute('role', 'alert');
+
+      range.addEventListener('input', () => {
+        const v = range.valueAsNumber;
+        num.value = teksNilai(v);
+        aturIsiSlider(range, min, maks, v);
+        tampilkanGalatParam(row, '');
+        app.dragging = true;
+        app.antre = { nama: p.nama, nilai: v };
+        clearTimeout(app.timer);
+        app.timer = setTimeout(() => {
+          const cepat = app.dragging && app.lastRebuildMs > 2000;
+          flushAntre(cepat);
+        }, 350);
+      });
+      range.addEventListener('change', () => {
+        const v = range.valueAsNumber;
+        num.value = teksNilai(v);
+        aturIsiSlider(range, min, maks, v);
+        tampilkanGalatParam(row, '');
+        app.dragging = false;
+        app.antre = { nama: p.nama, nilai: v };
+        clearTimeout(app.timer);
+        flushAntre(false);
+      });
+
+      const commitNumber = () => {
+        const teks = num.value.trim();
+        const pesan = pesanValidasiParam(p, teks);
+        if (pesan) {
+          tampilkanGalatParam(row, pesan);
+          return;
+        }
+        const v = Number(teks.replace(',', '.'));
+        tampilkanGalatParam(row, '');
+        range.value = String(v);
+        aturIsiSlider(range, min, maks, v);
+        num.value = teksNilai(v);
+        ajukanNilaiParam(p.nama, v);
+      };
+      num.addEventListener('change', commitNumber);
+      num.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commitNumber(); }
+      });
+      num.addEventListener('input', () => {
+        // bersihkan galat saat pengguna memperbaiki input
+        if (!err.classList.contains('hidden')) {
+          const pesan = pesanValidasiParam(p, num.value.trim());
+          if (!pesan) tampilkanGalatParam(row, '');
+        }
+      });
+
+      reset.addEventListener('click', () => {
+        if (app.sibuk) return;
+        const awal = nilaiAwalParam(p.nama);
+        if (awal === null) return;
+        tampilkanGalatParam(row, '');
+        range.value = String(awal);
+        num.value = teksNilai(awal);
+        aturIsiSlider(range, min, maks, awal);
+        ajukanNilaiParam(p.nama, awal);
+      });
+
+      row.append(head, range, meta, err);
+      sec.appendChild(row);
+    }
+    wrap.appendChild(sec);
+  }
+  if (hitung) hitung.textContent = `${app.params.length} parameter · ${urutan.length} grup`;
+  perbaruiTombolReset();
 }
 
 function syncOutputParam() {
@@ -696,11 +885,59 @@ function syncOutputParam() {
     const row = document.querySelector(`.param-row[data-nama="${CSS.escape(p.nama)}"]`);
     if (!row) continue;
     const r = row.querySelector('input[type="range"]');
-    const out = row.querySelector('output');
-    if (r && out && document.activeElement !== r) {
+    const num = row.querySelector('.param-number');
+    const min = r ? Number(r.min) : 0;
+    const maks = r ? Number(r.max) : 100;
+    if (r && document.activeElement !== r) {
       r.value = String(p.nilai);
-      out.textContent = nilaiOutput(p, p.nilai);
-      aturIsiSlider(r, Number(r.min), Number(r.max), p.nilai);
+      aturIsiSlider(r, min, maks, p.nilai);
+    }
+    if (num && document.activeElement !== num) num.value = teksNilai(p.nilai);
+    tampilkanGalatParam(row, '');
+  }
+  perbaruiTombolReset();
+}
+
+async function resetSemuaParams() {
+  if (app.sibuk || !app.desain) return;
+  const perlu = app.params.filter((p) => {
+    const awal = nilaiAwalParam(p.nama);
+    return awal !== null && !samaNilai(p.nilai, awal);
+  });
+  if (!perlu.length) return;
+  app.sibuk = true;
+  clearError();
+  const resolusi = Number($('resolusi').value);
+  showBusy(true, `Mengembalikan ${perlu.length} parameter ke nilai awal lalu membangun ulang ${resolusi}³…`, 'Reset semua');
+  const t0 = performance.now();
+  try {
+    for (const p of perlu) {
+      const awal = nilaiAwalParam(p.nama);
+      const saved = pastikanOk(await apiPost('/api/param', { desain: app.desain, nama: p.nama, nilai: awal }));
+      app.params = saved.params || app.params;
+      app.sumber = saved.sumber || app.sumber;
+      app.mtime = saved.mtime;
+      app.ukuran = saved.ukuran;
+    }
+    syncOutputParam();
+    await bangunUlang(resolusi, false, t0);
+    app.lastRebuildMs = performance.now() - t0;
+    $('build-info').dataset.rebuildMs = app.lastRebuildMs.toFixed(0);
+  } catch (e) {
+    showError(e);
+    try {
+      const data = pastikanOk(await apiGet(`/api/param?desain=${encodeURIComponent(app.desain)}`));
+      app.params = data.params || [];
+      app.mtime = data.mtime;
+      app.ukuran = data.ukuran;
+      renderParams();
+    } catch (_) { /* biarkan galat pertama tampil */ }
+  } finally {
+    app.sibuk = false;
+    showBusy(false);
+    if (app.antre) {
+      const c = app.dragging && app.lastRebuildMs > 2000;
+      flushAntre(c);
     }
   }
 }
@@ -789,6 +1026,7 @@ async function muatDesain(path) {
     app.sumber = data.sumber || '';
     app.mtime = data.mtime;
     app.ukuran = data.ukuran;
+    pastikanNilaiAwal(path, app.params);
     renderParams();
     showBusy(true, `Mengompilasi dan membangun mesh ${Number($('resolusi').value)}³…`, 'Membangun mesh');
     const res = Number($('resolusi').value);
@@ -970,6 +1208,8 @@ async function init() {
   pasangKontrolTampilan();
   $('btn-generate').addEventListener('click', aksiGenerate);
   $('btn-export').addEventListener('click', aksiEkspor);
+  const resetSemua = $('reset-semua');
+  if (resetSemua) resetSemua.addEventListener('click', resetSemuaParams);
   $('resolusi').addEventListener('change', () => { if (!app.sibuk && app.desain) aksiGenerate(); });
 
   await muatDataStatis();

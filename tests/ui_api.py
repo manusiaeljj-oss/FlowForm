@@ -120,7 +120,7 @@ def main():
         r = req_json(base, "POST", "/api/param", {"desain": DESAIN, "nama": "panjang", "nilai": 95})
         assert r["ok"] and r["nilai"] == 95.0 and r["params"][0]["nilai"] == 95, r
         teks = DESAIN_ABS.read_text(encoding="utf-8")
-        assert "state panjang: float = 95.0;" in teks and "# @param panjang min=40 maks=160 langkah=1 satuan=mm" in teks
+        assert "state panjang: float = 95.0;" in teks and "# @param panjang min=40 maks=160 langkah=1 satuan=mm grup=pelat" in teks
         assert teks.replace("state panjang: float = 95.0;", "state panjang: float = 80.0;", 1) == asli, "ubah selain literal!"
         r = req_json(base, "POST", "/api/param", {"desain": DESAIN, "nama": "tebal", "nilai": 6.5})
         assert "state tebal: float = 6.5;" in DESAIN_ABS.read_text(encoding="utf-8")

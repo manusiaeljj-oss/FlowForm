@@ -29,6 +29,7 @@
     <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
     <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2.35 6.3"/><path d="M4 4v7h7"/></symbol>
   </svg>
 
   <div id="app">
@@ -221,9 +222,14 @@
       <!-- KANAN -->
       <aside class="panel panel-right" id="panel-right" aria-label="Panel kanan">
         <section class="section section-grow inspector">
-          <header class="section-head">
+          <header class="section-head inspector-head">
             <h2><svg class="icon section-icon"><use href="#i-sliders"/></svg>Parametric Inspector</h2>
-            <span id="param-count" class="count"></span>
+            <div class="inspector-actions">
+              <span id="param-count" class="count"></span>
+              <button type="button" class="btn btn-ghost btn-small" id="reset-semua" disabled title="Kembalikan semua parameter ke nilai awal" aria-label="Reset semua parameter ke nilai awal">
+                <svg class="icon"><use href="#i-undo"/></svg><span>Reset semua</span>
+              </button>
+            </div>
           </header>
           <div id="params"><p class="muted small">Pilih desain…</p></div>
           <p id="param-info" class="muted small param-foot"></p>
