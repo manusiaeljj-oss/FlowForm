@@ -121,9 +121,15 @@ jobs:
           path: docs/BENCH.md
 
   mcp:
-    # Fase 3 belum ada pada v0.2; job ini sengaja dilewati sampai server MCP
-    # dan tes JSON-nya tersedia (lihat docs/KELAYAKAN.md).
-    if: false
     runs-on: ubuntu-latest
     steps:
-      - run: echo "aktif pada Fase 3"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Toolchain Alir terkunci (SHA-256)
+        run: make toolchain CC=gcc
+      - name: Bangun cangkang HTTP/MCP dan data UI
+        run: make shell ui-data
+      - name: Uji MCP (klien tiruan, keamanan, fuzz JSON-RPC)
+        run: sh tests/mcp/run.sh
