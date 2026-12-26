@@ -107,8 +107,9 @@ fungsi k_rad1(x: float, y: float, z: float, sumbu: int) -> float {
 }
 
 fungsi k_rad2(x: float, y: float, z: float, sumbu: int) -> float {
-    jika (sumbu == 1) { kembali z; }
-    kembali y;
+    # radial plane: sumbu x -> (y,z); sumbu y -> (x,z); sumbu z -> (x,y)
+    jika (sumbu == 2) { kembali y; }
+    kembali z;
 }
 
 # Susun kembali titik dari koordinat aksial + radial.

@@ -38,9 +38,12 @@ platform, ambang tetap berlaku (uji yang menentukan lulus/gagal).
 
 - Bentuk bersudut tajam (kotak, braket, lubang baut) mengalami pembulatan
   tepi oleh grid; galat volume bisa lebih besar dari bentuk halus pada
-  resolusi rendah. Contoh `examples/braket.alir` pada 48^3 menunjukkan galat
-  ~10% terhadap perhitungan tangan karena tepi tajam 6 mm; naikkan resolusi
-  (96^3 atau lebih) untuk ketelitian lebih baik.
+  resolusi rendah. Contoh `examples/braket.alir` (pelat 6 mm, 3 lubang baut;
+  volume analitik ≈ 28.685,6 mm³) pada 48^3 terukur 28.021,9 mm³ (galat
+  ≈ 2,3%); naikkan resolusi (96^3 atau lebih) untuk ketelitian lebih baik.
+  Catatan perbaikan: sumbu X sempat memakai bidang radial (y,y) alih-alih
+  (y,z) sehingga lubang sumbu X terlihat seperti celah; sudah diperbaiki dan
+  diuji regresi di tests/unit_core.alir.
 - Dinding lebih tipis dari ~1 sel grid tidak terwakili dan memicu peringatan
   `W_DINDING_TIPIS` (lihat `docs/KETEBALAN.md`). Contoh `examples/botol.alir`
   memakai dinding 5 mm + ulir 2.2 mm agar konvergen di 64^3 dan 128^3.

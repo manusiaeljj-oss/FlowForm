@@ -20,7 +20,7 @@ sumber, **[I]** inferensi, **[B]** bukti perintah (lihat `docs/BENCH.md`,
 | Ekspor video MP4 | Alir tidak punya encoder; opsional lewat `ffmpeg` eksternal, bukan bawaan, atau deretan gambar/APNG | 6 | belum ada |
 | Dataset unsur periodik dan material | Layak, tapi **setiap angka wajib bersumber dan berlisensi jelas** | 1 (material), 5 (unsur) | [B] `tests/unit.sh` material + `audit-lisensi`; unsur periodik belum ada |
 | Registry komunitas + gerbang CI | Layak; **menjalankan modul komunitas = menjalankan kode asing** | 7 | belum ada; ADR 0005 |
-| "Tanpa ketergantungan GPL", biner kecil, RAM rendah | Wajib diaudit dan diukur; jangan dijanjikan sebelum ada angka | semua | [B] `make audit-lisensi` OK (tidak ada GPL); [B] `docs/BENCH.md`: biner app 296.952 byte, MaxRSS ~69 MB, botol 128³ 3,15 dtk, `/api/bangun` botol 64³ (hangat) 0,61 dtk, rebuild setelah ubah `@param` 19,35 dtk (termasuk kompilasi) di mesin pengembangan; README tidak mengklaim "ringan" |
+| "Tanpa ketergantungan GPL", biner kecil, RAM rendah | Wajib diaudit dan diukur; jangan dijanjikan sebelum ada angka | semua | [B] `make audit-lisensi` OK (tidak ada GPL); [B] `docs/BENCH.md`: biner app 296.880 byte, MaxRSS ~69 MB, botol 128³ 3,21 dtk, `/api/bangun` botol 64³ (hangat) 0,61 dtk, rebuild setelah ubah `@param` 17,82 dtk (termasuk kompilasi) di mesin pengembangan; README tidak mengklaim "ringan" |
 
 ## Catatan jujur
 

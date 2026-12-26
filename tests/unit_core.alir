@@ -96,6 +96,13 @@ fungsi uji_sdf() -> int {
     cek("sdf torus: pusat lubang = 8", dekat(ff_sdf_nilai(t, 0.0, 0.0, 0.0), 8.0, 1.0e-9));
     cek("sdf torus: tabung = -2", dekat(ff_sdf_nilai(t, 10.0, 0.0, 0.0), -2.0, 1.0e-9));
 
+    # regresi sumbu X: bidang radial harus (y,z), bukan (y,y)
+    state sx: int = ff_sdf_silinder(0.0, 0.0, 0.0, 5.0, 40.0, 0);
+    cek("regresi silinder sumbu X: titik (0,4,3) di permukaan", dekat(ff_sdf_nilai(sx, 0.0, 4.0, 3.0), 0.0, 1.0e-9));
+    cek("regresi silinder sumbu X: titik (0,0,6) luar radial = 1", dekat(ff_sdf_nilai(sx, 0.0, 0.0, 6.0), 1.0, 1.0e-9));
+    state tx: int = ff_sdf_torus(0.0, 0.0, 0.0, 10.0, 2.0, 0);
+    cek("regresi torus sumbu X: titik (0,0,12) di permukaan tabung", dekat(ff_sdf_nilai(tx, 0.0, 0.0, 12.0), 0.0, 1.0e-9));
+
     state cap: int = ff_sdf_kapsul(0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 2.0);
     cek("sdf kapsul: ujung = 0", dekat(ff_sdf_nilai(cap, 12.0, 0.0, 0.0), 0.0, 1.0e-9));
     cek("sdf kapsul: tengah = -2", dekat(ff_sdf_nilai(cap, 5.0, 0.0, 0.0), -2.0, 1.0e-9));

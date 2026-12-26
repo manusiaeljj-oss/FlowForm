@@ -1,6 +1,6 @@
 # BENCH — benchmark Fase 2 (v0.2: inti + UI)
 
-Dihasilkan oleh `make bench` (`scripts/bench.py`) pada 2026-12-26 04:01 UTC.
+Dihasilkan oleh `make bench` (`scripts/bench.py`) pada 2026-12-26 04:34 UTC.
 Angka bergantung mesin; jalankan ulang untuk mesin Anda.
 
 ## Mesin dan toolchain
@@ -29,18 +29,18 @@ make bench
 
 | Contoh | Resolusi | Waktu (dtk) | MaxRSS (MB) | Titik | Segitiga | Volume (mm3) | Tebal min (mm) | Tertutup |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| botol | 64^3 | 0.569 | 69.2 | 10570 | 21184 | 200773.4 | 4.021 | ya |
-| botol | 128^3 | 3.150 | 69.3 | 44666 | 89356 | 201609.4 | 4.196 | ya |
-| braket | 48^3 | 0.267 | 68.3 | 3388 | 6780 | 25847.0 | 5.737 | ya |
-| braket | 96^3 | 0.953 | 69.5 | 14854 | 29712 | 26461.0 | 5.839 | ya |
+| botol | 64^3 | 0.586 | 68.8 | 10570 | 21184 | 200773.4 | 4.021 | ya |
+| botol | 128^3 | 3.208 | 69.9 | 44666 | 89356 | 201609.4 | 4.196 | ya |
+| braket | 48^3 | 0.264 | 69.6 | 3402 | 6812 | 28021.9 | 5.716 | ya |
+| braket | 96^3 | 0.943 | 69.4 | 15004 | 30016 | 28559.4 | 5.839 | ya |
 
 Catatan: `ukur` juga menjalankan aproksimasi ketebalan dinding (192 sampel),
 sehingga waktu di atas mencakup metrik lengkap, bukan hanya marching cubes.
 
 ## Kompilasi desain (tanpa cache, contoh botol, `--resolusi 64`)
 
-- Waktu kompilasi + link + jalan: **19.31 dtk**
-- Ukuran biner hasil (app): **296952 byte**
+- Waktu kompilasi + link + jalan: **16.68 dtk**
+- Ukuran biner hasil (app): **296880 byte**
 - Biaya ini dibayar sekali per isi desain+inti+compiler (cache di `.flowform/cache/`).
   UI menampilkan indikator sibuk selama kompilasi/bangun ulang; lihat ADR 0001/0006.
 
@@ -48,8 +48,8 @@ sehingga waktu di atas mencakup metrik lengkap, bukan hanya marching cubes.
 
 | Skenario | Waktu (dtk) | Keterangan |
 |---|---:|---|
-| Bangun botol 64^3 lewat `/api/bangun` (biner hangat di cache) | 0.610 | hanya mesh + metrik + tulis STL; tanpa kompilasi |
-| Ubah `@param tinggi_badan` lalu bangun ulang botol 64^3 | 19.353 | termasuk kompilasi ulang desain (cache miss), tulis atomik @param, mesh, metrik; volume 201668.1 mm3 |
+| Bangun botol 64^3 lewat `/api/bangun` (biner hangat di cache) | 0.606 | hanya mesh + metrik + tulis STL; tanpa kompilasi |
+| Ubah `@param tinggi_badan` lalu bangun ulang botol 64^3 | 17.824 | termasuk kompilasi ulang desain (cache miss), tulis atomik @param, mesh, metrik; volume 201668.1 mm3 |
 
 Ambang mode cepat UI: bila rebuild terakhir > 2 dtk, saat slider diseret UI memakai
 resolusi 24^3 dan menampilkan indikator; melepas slider membangun resolusi penuh.
