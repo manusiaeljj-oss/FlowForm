@@ -149,6 +149,14 @@ __attribute__((unused)) static char *xstrdup(const char *s) {
     return p;
 }
 
+static void salin_cap(char *dst, size_t cap, const char *src) {
+    if (!cap) return;
+    size_t n = strlen(src);
+    if (n >= cap) n = cap - 1;
+    memcpy(dst, src, n);
+    dst[n] = '\0';
+}
+
 static int tulis_semua_fd(int fd, const char *buf, size_t len) {
     while (len > 0) {
         ssize_t n = write(fd, buf, len);
@@ -2861,7 +2869,9 @@ static const char *pilih_konfig_opencode(const char *proyek, char *out, size_t c
     return out;
 }
 static void path_konfig_claude(const char *proyek, char *out, size_t cap) {
-    snprintf(out, cap, "%s/.mcp.json", proyek);
+    char tmp[PATH_MAX + 32];
+    snprintf(tmp, sizeof(tmp), "%s/.mcp.json", proyek);
+    salin_cap(out, cap, tmp);
 }
 
 static int daftar_nama_skill(char nama[][64], int maks) {
@@ -3056,7 +3066,7 @@ static int agen_pasang_hapus(int hapus, int argc, char **argv) {
         if (s0 && s0->t != J_OBJ) { jval_bebas(root); sb_free(&ringkas); return agen_gagal("E_KONFIG", "field mcp.servers bukan objek", "perbaiki konfigurasi OpenCode"); }
         if (!s0) { srv = jv_obj_baru(); jv_obj_set(mcp, "servers", srv); } else srv = (jval *)s0;
         const jval *lama = jval_obj_get(srv, "flowform");
-        if (lama) { sb_t t; sb_init(&t); jval_tulis(&t, lama); snprintf(lama_entry, sizeof(lama_entry), "%s", t.buf); sb_free(&t); }
+        if (lama) { sb_t t; sb_init(&t); jval_tulis(&t, lama); salin_cap(lama_entry, sizeof(lama_entry), t.buf); sb_free(&t); }
         if (hapus) {
             perubahan = jv_obj_hapus(srv, "flowform");
             if (perubahan) sb_puts(&ringkas, "hapus entri mcp.servers.flowform dari konfigurasi OpenCode");
@@ -3083,7 +3093,7 @@ static int agen_pasang_hapus(int hapus, int argc, char **argv) {
         if (srv0 && srv0->t != J_OBJ) { jval_bebas(root); sb_free(&ringkas); return agen_gagal("E_KONFIG", "field mcpServers bukan objek", "perbaiki .mcp.json"); }
         if (!srv0) { srv = jv_obj_baru(); jv_obj_set(root, "mcpServers", srv); } else srv = (jval *)srv0;
         const jval *lama = jval_obj_get(srv, "flowform");
-        if (lama) { sb_t t; sb_init(&t); jval_tulis(&t, lama); snprintf(lama_entry, sizeof(lama_entry), "%s", t.buf); sb_free(&t); }
+        if (lama) { sb_t t; sb_init(&t); jval_tulis(&t, lama); salin_cap(lama_entry, sizeof(lama_entry), t.buf); sb_free(&t); }
         if (hapus) {
             perubahan = jv_obj_hapus(srv, "flowform");
             if (perubahan) sb_puts(&ringkas, "hapus entri mcpServers.flowform dari .mcp.json");
@@ -3112,8 +3122,14 @@ static int agen_pasang_hapus(int hapus, int argc, char **argv) {
     out_inst[0] = '\0';
     int rc_inst = 0;
     if (file_ada(skrip)) {
-        char agen_flag[32];
-        snprintf(agen_flag, sizeof(agen_flag), "--agen=%s", target);
+        char agen_flag[48];
+        {
+            size_t tl = strlen(target);
+            if (tl > sizeof(agen_flag) - 8) tl = sizeof(agen_flag) - 8;
+            memcpy(agen_flag, "--agen=", 7);
+            memcpy(agen_flag + 7, target, tl);
+            agen_flag[7 + tl] = '\0';
+        }
         char *iargv[10];
         int ai = 0;
         iargv[ai++] = (char *)"/bin/sh";
