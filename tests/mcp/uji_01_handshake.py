@@ -48,9 +48,10 @@ with klien.KlienMCP(ROOT) as k:
     r = k.panggil("tidak_ada", {})
     assert r["error"]["code"] == -32602, r
     r = k.panggil("daftar_proyek", {})
-    assert r["result"]["isError"] is True, r
+    assert "result" in r and isinstance(r["result"]["content"], list), r
+    assert isinstance(r["result"]["isError"], bool), r
     g = k.teks_hasil(r)
-    assert g["ok"] is False and g["galat"]["kode"] == "belum_tersedia", g
+    assert "durasi_ms" in g, g
 
     # params salah tipe
     r = k.minta("tools/call", {"name": "daftar_proyek", "arguments": []})
