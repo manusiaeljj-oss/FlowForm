@@ -160,14 +160,14 @@ function initTiga() {
   camera = new THREE.PerspectiveCamera(40, w / Math.max(1, h), 0.1, 100000);
 
   // Pencahayaan studio tiga titik (directional: arah tetap, tidak tergantung jarak)
-  scene.add(new THREE.HemisphereLight(0xdbe9ff, 0x0b1118, 1.15));
-  const key = new THREE.DirectionalLight(0xffffff, 2.5);
+  scene.add(new THREE.HemisphereLight(0xd7e6fb, 0x0b1118, 0.78));
+  const key = new THREE.DirectionalLight(0xf4f8ff, 1.75);
   key.position.set(70, 110, 80);
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0x89b6ff, 1.0);
+  const fill = new THREE.DirectionalLight(0x86b4ff, 0.62);
   fill.position.set(-110, 25, 55);
   scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xa8d8ff, 1.7);
+  const rim = new THREE.DirectionalLight(0xa4d4ff, 1.25);
   rim.position.set(-25, 65, -120);
   scene.add(rim);
 
@@ -383,9 +383,9 @@ async function muatMesh(opsi) {
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
     const mat = new THREE.MeshStandardMaterial({
-      color: 0xbccde2,
-      roughness: 0.34,
-      metalness: 0.34,
+      color: 0x9fb6d2,
+      roughness: 0.40,
+      metalness: 0.30,
       flatShading: false,
       side: THREE.FrontSide,
       wireframe: !!app.wireframe,
@@ -626,7 +626,8 @@ function updateMetrik(j, ms, resolusi, cepat) {
   const tebalEl = $('hud-thickness');
   if (tebalEl) {
     const t = Number(m.tebal_dinding_min_mm);
-    tebalEl.textContent = Number.isFinite(t) && t > 0 ? `dinding ${angkaFormat(t, 2)} mm` : '';
+    tebalEl.title = 'Ketebalan dinding minimum (aproksimasi SDF)';
+    tebalEl.textContent = Number.isFinite(t) && t > 0 ? `${angkaFormat(t, 2)} mm` : '';
   }
 
   $('build-info').textContent = `${formatDurasi(ms)} · ${resolusi}³${cepat ? ' cepat' : ''} · ${mesh.segitiga.toLocaleString('id-ID')} segitiga · ${j.bahan}`;

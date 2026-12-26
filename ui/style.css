@@ -543,7 +543,7 @@ select:hover { border-color: rgba(158, 181, 212, 0.28); background-color: #16202
   position: absolute;
   top: 14px;
   right: 14px;
-  width: 216px;
+  width: 234px;
   z-index: 4;
   padding: 10px 12px 10px;
   border: 1px solid var(--line-strong);
@@ -845,7 +845,7 @@ select:hover { border-color: rgba(158, 181, 212, 0.28); background-color: #16202
   .workspace { grid-template-columns: 218px minmax(0, 1fr) 268px; }
   .topbar { gap: 8px; padding: 0 10px; }
   .doc-tabs { display: none; }
-  .hud { width: 196px; padding: 9px 10px; }
+  .hud { width: 214px; padding: 9px 10px; }
   .hud-metric strong { font-size: 13px; }
   .btn span { display: none; }
   .btn { padding: 0 9px; }
