@@ -6,6 +6,7 @@ import os
 import shutil
 import sys
 import tempfile
+import threading
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import klien
 
@@ -122,7 +123,85 @@ try:
 finally:
     shutil.rmtree(base, ignore_errors=True)
 
+# ================= bagian tulis (F3.4) =================
+base2, proyek2, luar2 = siapkan_proyek()
+try:
+    os.makedirs(os.path.join(proyek2, "src"))
+    open(os.path.join(proyek2, "src", "inti.txt"), "w").write("JANGAN-UBAH\n")
+    open(os.path.join(proyek2, "Makefile"), "w").write("# jangan diubah\n")
+    os.makedirs(os.path.join(proyek2, "skills", "core"))
+    os.makedirs(os.path.join(proyek2, ".github"))
+    os.makedirs(os.path.join(proyek2, "build"))
+    # symlink ke direktori terlarang di dalam proyek
+    os.symlink("../lib", os.path.join(proyek2, "examples", "ke_lib"))
+    awal2 = sidik_luar(luar2)
+    with klien.KlienMCP(proyek2) as k:
+        k.initialize()
+        isi_ok = 'impor "../lib/ff_alir.alir";\nstate a: int = 1;\n'
+        for p in ["lib/x.alir", "src/inti.txt", "shell/x.txt", "skills/core/x.md", ".github/x.md",
+                  "build/x.txt", ".flowform/x.json", "Makefile", "README.md", "../luar/rahasia.txt",
+                  "/tmp/flowform-luar.txt", "examples/keluar.txt", "examples/keluar_dir/x.txt",
+                  "examples/ke_lib/x.alir", "examples/.rahasia.alir", "examples/é.alir",
+                  "examples/x.sh", "examples/x.alir.exe"]:
+            kode, r = kode_galat(k, "tulis_berkas", {"path": p, "isi": isi_ok})
+            cek("tulis tolak %r" % p[:40], kode in ("E_JALUR", "E_TULIS_DILARANG", "E_EKSTENSI"), str(r)[:200])
+        # isi > 256 KiB ditolak validasi (-32602)
+        r = k.panggil("tulis_berkas", {"path": "examples/besar.alir", "isi": "a" * (256 * 1024 + 1)})
+        cek("tulis > 256 KiB ditolak -32602", r.get("error", {}).get("code") == -32602, str(r)[:160])
+        cek("tidak ada berkas terlarang yang tertulis",
+            not os.path.exists(os.path.join(proyek2, "lib", "x.alir")) and
+            not os.path.exists(os.path.join(proyek2, "examples", "besar.alir")) and
+            open(os.path.join(proyek2, "lib", "ff_alir.alir")).read() == "state inti: int = 0;\n" and
+            open(os.path.join(proyek2, "README.md")).read() == "# jangan diubah\n" and
+            open(os.path.join(proyek2, "Makefile")).read() == "# jangan diubah\n" and
+            not os.path.exists("/tmp/flowform-luar.txt") and
+            not os.path.exists(os.path.join(proyek2, ".flowform", "x.json")))
+        # .alir tidak murni lewat tulis_berkas
+        for tok, isi in [("ekstern", "ekstern fungsi x(a: int) -> int;\n"), ("unchecked", 'unchecked "x" { state a: int = 1; }\n'),
+                         ("baca_file", 'state b: int[2];\nstate n: int = baca_file("x", b, 2);\n')]:
+            kode, r = kode_galat(k, "tulis_berkas", {"path": "examples/jahat.alir", "isi": isi})
+            cek("tulis .alir %s -> modul_tidak_murni" % tok, kode == "modul_tidak_murni", str(r)[:200])
+            cek("berkas jahat tidak tertulis", not os.path.exists(os.path.join(proyek2, "examples", "jahat.alir")))
+        # hash_diharapkan
+        r = k.panggil("tulis_berkas", {"path": "desain/a.txt", "isi": "versi A\n"})
+        d = k.teks_hasil(r)
+        h_a = d["hash_sesudah"]
+        kode, r = kode_galat(k, "tulis_berkas", {"path": "desain/a.txt", "isi": "versi B\n", "hash_diharapkan": "1" * 64})
+        cek("hash_diharapkan salah -> hash_tidak_cocok", kode == "hash_tidak_cocok", str(r)[:200])
+        cek("isi tidak berubah setelah hash mismatch", open(os.path.join(proyek2, "desain", "a.txt")).read() == "versi A\n")
+
+        # balapan: pembaca hash lama vs penulis lain
+        with klien.KlienMCP(proyek2) as k2:
+            k2.initialize()
+            r = k.panggil("tulis_berkas", {"path": "desain/a.txt", "isi": "versi B\n", "hash_diharapkan": h_a})
+            cek("penulis kedua dengan hash lama berhasil", k.teks_hasil(r).get("ok") is True)
+            kode, r = kode_galat(k2, "tulis_berkas", {"path": "desain/a.txt", "isi": "versi C\n", "hash_diharapkan": h_a})
+            cek("penulis pertama dengan hash basi ditolak", kode == "hash_tidak_cocok", str(r)[:200])
+            cek("isi akhir = versi B", open(os.path.join(proyek2, "desain", "a.txt")).read() == "versi B\n")
+
+            # penulisan bersamaan (thread) -> berkas utuh, tanpa .tmp tersisa
+            hasil_t = []
+            def tulis_paralel(cl, dasar, n):
+                for i in range(6):
+                    isi = ("%s-%d-" % (dasar, i)) * 2000
+                    rr = cl.panggil("tulis_berkas", {"path": "desain/paralel.txt", "isi": isi})
+                    d = k.teks_hasil(rr)
+                    hasil_t.append(d.get("ok") if d.get("ok") else d)
+            t1 = threading.Thread(target=tulis_paralel, args=(k, "A", 0))
+            t2 = threading.Thread(target=tulis_paralel, args=(k2, "B", 0))
+            t1.start(); t2.start(); t1.join(); t2.join()
+            isi_akhir = open(os.path.join(proyek2, "desain", "paralel.txt")).read()
+            cek("12 penulisan paralel sukses", len(hasil_t) == 12 and all(x is True for x in hasil_t), str(hasil_t))
+            cek("berkas paralel utuh (salah satu versi lengkap)", isi_akhir in [(("A-%d-" % i) * 2000) for i in range(6)] + [(("B-%d-" % i) * 2000) for i in range(6)])
+            sisa_tmp = [f for f in os.listdir(os.path.join(proyek2, "desain")) if ".tmp." in f]
+            cek("tidak ada berkas .tmp tersisa", sisa_tmp == [], str(sisa_tmp))
+            riw = [f for f in os.listdir(os.path.join(proyek2, ".flowform", "riwayat")) if f.startswith("desain__paralel.txt.")]
+            cek("riwayat paralel <= 20", len(riw) <= 20, str(len(riw)))
+    cek("tidak ada efek di luar proyek setelah tulis", sidik_luar(luar2) == awal2)
+finally:
+    shutil.rmtree(base2, ignore_errors=True)
+
 if gagal:
     print("KEAMANAN: GAGAL (%d)" % gagal)
     sys.exit(1)
-print("mcp-uji keamanan F3.2 (jalur baca): SEMUA LULUS")
+print("mcp-uji keamanan (jalur baca + tulis + modul murni + hash + balapan): SEMUA LULUS")
