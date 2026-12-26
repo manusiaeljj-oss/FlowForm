@@ -1,0 +1,80 @@
+{
+  "versi": "0.2.0",
+  "alir": "3.7.1",
+  "material": [
+    {
+      "nama": "PET",
+      "kerapatan_g_cm3": 1.38,
+      "sumber": "https://en.wikipedia.org/wiki/Polyethylene_terephthalate",
+      "lisensi": "CC-BY-SA-4.0"
+    },
+    {
+      "nama": "ABS",
+      "kerapatan_g_cm3": 1.04,
+      "sumber": "https://en.wikipedia.org/wiki/Acrylonitrile_butadiene_styrene",
+      "lisensi": "CC-BY-SA-4.0"
+    },
+    {
+      "nama": "PLA",
+      "kerapatan_g_cm3": 1.24,
+      "sumber": "https://en.wikipedia.org/wiki/Polylactic_acid",
+      "lisensi": "CC-BY-SA-4.0"
+    },
+    {
+      "nama": "PETG",
+      "kerapatan_g_cm3": 1.27,
+      "sumber": "https://en.wikipedia.org/wiki/Polyethylene_terephthalate#PETG",
+      "lisensi": "CC-BY-SA-4.0"
+    },
+    {
+      "nama": "aluminium",
+      "kerapatan_g_cm3": 2.7,
+      "sumber": "https://en.wikipedia.org/wiki/Aluminium",
+      "lisensi": "CC-BY-SA-4.0"
+    },
+    {
+      "nama": "baja",
+      "kerapatan_g_cm3": 7.85,
+      "sumber": "https://en.wikipedia.org/wiki/Steel",
+      "lisensi": "CC-BY-SA-4.0"
+    },
+    {
+      "nama": "titanium",
+      "kerapatan_g_cm3": 4.506,
+      "sumber": "https://en.wikipedia.org/wiki/Titanium",
+      "lisensi": "CC-BY-SA-4.0"
+    },
+    {
+      "nama": "air",
+      "kerapatan_g_cm3": 0.9982,
+      "sumber": "https://en.wikipedia.org/wiki/Water_(data_page)",
+      "lisensi": "CC-BY-SA-4.0"
+    },
+    {
+      "nama": "kaca",
+      "kerapatan_g_cm3": 2.5,
+      "sumber": "https://en.wikipedia.org/wiki/Glass",
+      "lisensi": "CC-BY-SA-4.0"
+    }
+  ],
+  "skill": [
+    {
+      "nama": "desain-cetak",
+      "deskripsi": "Memeriksa kelayakan cetak/ekspor desain Flowform Fase 1 dengan flowform periksa, memahami metrik mesh (tertutup, manifold, ketebalan dinding aproksimasi), dan mengekspor STL/OBJ/GLB untuk dicetak atau dipratinjau.",
+      "path": "skills/core/desain-cetak"
+    },
+    {
+      "nama": "geometri-sdf",
+      "deskripsi": "Menulis dan memperbaiki geometri SDF Flowform dalam berkas desain .alir (primitif bola/kotak/silinder/kerucut/kapsul/torus, operasi gabung/kurang/irisan/gabung halus/cangkang/offset, transformasi geser/putar/skala, ulang, kotak pembatas) untuk CLI flowform Fase 1.",
+      "path": "skills/core/geometri-sdf"
+    },
+    {
+      "nama": "material",
+      "deskripsi": "Memilih bahan Flowform yang bersumber dan berlisensi jelas, menghitung massa dari kerapatan g/cm3, dan menambah baris material baru dengan kolom sumber/lisensi yang lolos audit.",
+      "path": "skills/core/material"
+    }
+  ],
+  "unsur": [],
+  "unsur_status": "Rencana (Fase 5)",
+  "registry_status": "Rencana (Fase 7)"
+}

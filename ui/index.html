@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Flowform — desain 3D parametrik</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-sibuk="0">
+  <div id="app">
+    <header class="topbar">
+      <div class="brand" title="Flowform v0.2.0 — inti Alir 3.7.1">
+        <span class="logo">◆</span>
+        <strong>Flowform</strong>
+        <span class="ver">v0.2.0</span>
+      </div>
+      <div class="mode-switch" role="group" aria-label="Mode fisika">
+        <button type="button" class="chip active" id="mode-physics" aria-pressed="true" title="Mode bawaan; perhitungan fisik analitik penuh menyusul Fase 5">Real Physics</button>
+        <button type="button" class="chip" id="mode-artistic" disabled title="Rencana Fase 5">Artistic <span class="badge">Rencana</span></button>
+      </div>
+      <div class="top-actions">
+        <label class="res-picker" for="resolusi">Resolusi
+          <select id="resolusi" aria-label="Resolusi grid">
+            <option value="24">24³</option>
+            <option value="32">32³</option>
+            <option value="48">48³</option>
+            <option value="64" selected>64³</option>
+            <option value="96">96³</option>
+            <option value="128">128³</option>
+          </select>
+        </label>
+        <button type="button" class="btn primary" id="btn-generate" title="Bangun ulang mesh dari sumber saat ini">Generate Mesh</button>
+        <select id="format" aria-label="Format ekspor">
+          <option value="stl" selected>STL</option>
+          <option value="stl-ascii">STL ASCII</option>
+          <option value="obj">OBJ</option>
+          <option value="glb">GLB</option>
+        </select>
+        <button type="button" class="btn" id="btn-export" title="Ekspor mesh dengan format terpilih">Export</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="left panel" aria-label="Panel kiri">
+        <section class="card">
+          <h2>AI Skills <span class="pill ok">Tersedia</span></h2>
+          <ul id="skill-list" class="list"></ul>
+        </section>
+
+        <section class="card muted-card">
+          <h2>Community Plugins <span class="pill plan">Rencana Fase 7</span></h2>
+          <p>Registry modul komunitas dengan gerbang "modul murni" belum tersedia.</p>
+          <button type="button" class="btn small" disabled>Rencana</button>
+        </section>
+
+        <section class="card muted-card">
+          <h2>Periodic Elements <span class="pill plan">Rencana Fase 5</span></h2>
+          <p>Quick selections:</p>
+          <div class="elements">
+            <button type="button" class="el" disabled>Al</button>
+            <button type="button" class="el" disabled>Fe</button>
+            <button type="button" class="el" disabled>Ti</button>
+            <button type="button" class="el" disabled>H₂O</button>
+          </div>
+        </section>
+
+        <section class="card grow">
+          <h2>.alir Code Tree</h2>
+          <ul id="code-tree" class="list tree"></ul>
+          <p id="tree-meta" class="muted small">Memuat proyek…</p>
+        </section>
+
+        <section class="card">
+          <h2>Bahan <span class="pill ok">Bersumber</span></h2>
+          <ul id="material-list" class="list materials"></ul>
+        </section>
+      </aside>
+
+      <section class="viewport-wrap" aria-label="Viewport 3D">
+        <div id="viewport"></div>
+        <div class="overlay metrics">
+          <div class="metric"><span>Mass</span><strong id="massa" data-nilai="">—</strong></div>
+          <div class="metric"><span>Volume</span><strong id="volume" data-nilai="">—</strong></div>
+          <div class="metric"><span>Status</span><strong id="status" data-nilai="">—</strong></div>
+        </div>
+        <div class="overlay build-info"><span id="build-info" data-rebuild-ms="">Memuat…</span></div>
+        <div id="busy" class="busy hidden" role="status" aria-live="polite">
+          <div class="spinner"></div>
+          <span id="busy-text">Membangun mesh…</span>
+        </div>
+        <div id="warning-box" class="warning-box hidden" role="alert"></div>
+        <div id="error-box" class="error-box hidden" role="alert">
+          <strong id="error-kode"></strong>
+          <span id="error-pesan"></span>
+          <small id="error-saran"></small>
+        </div>
+        <div class="viewport-hint">Seret kiri: orbit · roda: zoom · seret kanan: geser</div>
+      </section>
+
+      <aside class="right panel" aria-label="Panel kanan">
+        <section class="card muted-card">
+          <h2>AI Agent <span class="pill plan">Rencana Fase 3</span></h2>
+          <p>Panel agen (OpenCode/Claude Code via MCP) belum ada di Fase 2.</p>
+        </section>
+
+        <section class="card grow">
+          <h2>Parametric Inspector</h2>
+          <div id="params"><p class="muted">Pilih desain…</p></div>
+          <p id="param-info" class="muted small"></p>
+        </section>
+
+        <section class="card">
+          <h2>Ekspor</h2>
+          <p id="export-info" class="muted small">Belum ada ekspor.</p>
+          <a id="download-link" class="btn small hidden" href="#" download>Unduh berkas</a>
+        </section>
+      </aside>
+    </main>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

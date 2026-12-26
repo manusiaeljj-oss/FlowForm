@@ -15,7 +15,7 @@ mkdir -p "$(dirname "$tmp")" 2>/dev/null || true
     echo "# Alir 3.7.1: satu modul untuk menghindari bug E2006 impor transitif"
     echo "# (docs/ALIR-FEEDBACK.md A2)."
     echo ""
-    for f in lib/src/10_geom.alir lib/src/20_material.alir lib/json/json.alir \
+    for f in lib/src/10_geom.alir lib/unsur/material.alir lib/json/json.alir \
              lib/src/40_mc_tabel.alir lib/src/50_mesh.alir lib/src/60_ekspor.alir \
              lib/src/70_facade.alir lib/src/80_cli.alir; do
         [ -f "$f" ] || continue

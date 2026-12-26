@@ -16,12 +16,24 @@ FLOWFORM     := bin/flowform
 CC           ?= cc
 export CC
 
-.PHONY: all toolchain verify-alir build test test-unit test-e2e test-fuzz test-skills \
-        bench audit-lisensi determinisme clean distclean
+.PHONY: all toolchain verify-alir build shell ui-data test test-unit test-e2e test-fuzz test-skills \
+        test-ui test-browser bench audit-lisensi determinisme clean distclean
 
-all: toolchain
+all: toolchain shell
 
 toolchain: $(ALIR_V3)
+
+shell: build/flowformd
+
+build/flowformd: shell/flowformd.c
+	@mkdir -p build
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror shell/flowformd.c -o $@
+
+ui-data:
+	@python3 scripts/gen-ui-data.py
+
+test-browser:
+	@UI_REQUIRE_PLAYWRIGHT=1 node tests/ui_playwright.mjs
 
 $(CACHE_DIR):
 	@mkdir -p $(CACHE_DIR)
@@ -49,11 +61,11 @@ $(ALIR_V3): $(ALIR_ARCHIVE)
 	@"$(ALIR_V3)" --versi | grep -qi "alir $(ALIR_VERSION)" || { echo "versi compiler tidak cocok" >&2; exit 1; }
 	@echo "toolchain siap: $(ALIR_V3) (CC=$(CC))"
 
-build: toolchain
-	@echo "Flowform tidak memerlukan biner inti terpisah pada Fase 1; pakai $(FLOWFORM)."
+build: toolchain shell
+	@echo "siap: $(FLOWFORM) (CLI inti) dan build/flowformd (cangkang HTTP Fase 2)"
 
-test: toolchain test-unit test-e2e test-skills
-	@echo "semua uji Fase 1 lulus"
+test: toolchain test-unit test-e2e test-skills test-ui
+	@echo "semua uji (inti + UI API) lulus"
 
 test-unit: toolchain
 	@sh tests/unit.sh
@@ -67,7 +79,10 @@ test-fuzz: toolchain
 test-skills: toolchain
 	@sh tests/skills.sh
 
-bench: toolchain
+test-ui: toolchain shell ui-data
+	@sh tests/ui.sh
+
+bench: toolchain shell ui-data
 	@sh scripts/bench.sh
 
 audit-lisensi:

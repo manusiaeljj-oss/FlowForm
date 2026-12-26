@@ -114,8 +114,9 @@ fungsi k_rad1(x: float, y: float, z: float, sumbu: int) -> float {
 }
 
 fungsi k_rad2(x: float, y: float, z: float, sumbu: int) -> float {
-    jika (sumbu == 1) { kembali z; }
-    kembali y;
+    # radial plane: sumbu x -> (y,z); sumbu y -> (x,z); sumbu z -> (x,y)
+    jika (sumbu == 2) { kembali y; }
+    kembali z;
 }
 
 # Susun kembali titik dari koordinat aksial + radial.
@@ -807,7 +808,7 @@ publik fungsi ff_sdf_gradien(n: int, x: float, y: float, z: float,
 }
 
 
-# ===== lib/src/20_material.alir =====
+# ===== lib/unsur/material.alir =====
 # Material awal Flowform (Fase 1).
 # @SUMBER-DATA: setiap baris data = {"nama", kerapatan_g_cm3, "sumber", "lisensi"}.
 # Kerapatan dalam g/cm3. Angka adalah fakta numerik; teks sumber tidak disalin.
@@ -2884,7 +2885,7 @@ publik fungsi ff_ekspor_stl_biner(path: teks) -> int {
     state nl: float = 0.0;
     state hasil: int = 0;
 
-    pb_tambah_teks(pb, "Flowform 0.1.0 STL biner (mm)");
+    pb_tambah_teks(pb, "Flowform 0.2.0 STL biner (mm)");
     selama (pb_panjang(pb) < 80) { pb_tambah_byte(pb, 32); }
     ex_u32(pb, nt);
     i = 0;
@@ -2988,7 +2989,7 @@ publik fungsi ff_ekspor_obj(path: teks) -> int {
     state c: int = 0;
     state hasil: int = 0;
 
-    pb_tambah_teks(pb, "# Flowform 0.1.0 OBJ (mm, Z-atas)\no mesh\n");
+    pb_tambah_teks(pb, "# Flowform 0.2.0 OBJ (mm, Z-atas)\no mesh\n");
     i = 0;
     selama (i < nv) {
         pb_tambah_teks(pb, "v ");
@@ -3073,7 +3074,7 @@ publik fungsi ff_ekspor_glb(path: teks) -> int {
     json_pb_kunci(js, "asset");
     json_pb_objek_awal(js);
     json_pb_kunci(js, "version"); json_pb_teks(js, "2.0"); json_pb_koma(js);
-    json_pb_kunci(js, "generator"); json_pb_teks(js, "Flowform 0.1.0");
+    json_pb_kunci(js, "generator"); json_pb_teks(js, "Flowform 0.2.0");
     json_pb_objek_tutup(js); json_pb_koma(js);
     json_pb_kunci(js, "scene"); json_pb_int(js, 0); json_pb_koma(js);
     json_pb_kunci(js, "scenes"); json_pb_array_awal(js);
@@ -3163,7 +3164,7 @@ publik fungsi ff_ekspor_glb(path: teks) -> int {
 # ff_facade — antarmuka desain tingkat tinggi (Fase 1).
 # Desain memanggil fungsi ff_sdf_* (dari ff_geom), ff_bahan, ff_bentuk.
 
-publik state FF_VERSI: teks = "0.1.0";
+publik state FF_VERSI: teks = "0.2.0";
 publik state FF_ROOT: int = -1;
 publik state FF_BAHAN: teks = "PET";
 publik state FF_BAHAN_DISET: int = 0;

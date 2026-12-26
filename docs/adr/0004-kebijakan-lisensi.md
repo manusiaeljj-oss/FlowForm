@@ -9,14 +9,21 @@
    dengan lisensi yang sama.
 2. **Dependensi vendor yang diizinkan**: MIT, Apache-2.0, BSD-2-Clause,
    BSD-3-Clause, CC0-1.0, ISC, dan domain publik (PublicDomain).
+   (Playwright untuk uji browser adalah dependensi pengembangan Apache-2.0
+   yang tidak dibundel; `scripts/audit-lisensi.sh` memeriksa dependensi
+   vendor yang disertakan di repo.)
    **Dilarang** GPL/LGPL/AGPL pada biner bawaan.
 3. **Dependensi yang disertakan pada Fase 1**:
    - `lib/json/json.alir` — disalin dari repositori Alir v3.7.1 (MIT,
      Copyright (c) 2026 manusiaeljj-oss); lisensi disertakan di
      `lib/json/LICENSE`. **[S]**
    - Tidak ada dependensi runtime lain di luar libc dan compiler Alir.
-   - Fase 2+: three.js (MIT) akan disertakan lokal tanpa CDN dengan berkas
-     lisensi; belum ada di Fase 1.
+   - `ui/vendor/three.module.min.js` — three.js r170 (MIT, Copyright
+     2010-2024 Three.js Authors), disertakan lokal tanpa CDN; lisensi di
+     `ui/vendor/LICENSE-three.txt` (dengan baris SPDX). **[S]**
+   - Playwright (Apache-2.0) hanya dependensi pengembangan untuk uji browser
+     (`package.json`, `node_modules/` tidak di-commit dan tidak dibundel ke
+     aplikasi).
 4. **Data material** (`lib/unsur/material.alir`): setiap baris data memuat
    nama, kerapatan g/cm³, sumber (URL/rujukan), dan lisensi sumber. Yang
    dicatat adalah fakta numerik; teks sumber tidak disalin. Sumber wajib

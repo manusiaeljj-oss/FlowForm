@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Benchmark Fase 1: menulis docs/BENCH.md dengan perintah, mesin, waktu, memori."""
 import datetime
+import http.client
 import json
 import os
 import platform
@@ -31,6 +32,63 @@ def run_ukur(env, desain, res):
     else:
         rss_mb = ru.ru_maxrss / 1024.0
     return json.loads(out), wall, rss_mb
+
+
+def api_post(base, path, body, timeout=300):
+    u = base.split("://", 1)[1]
+    hostport, _, _ = u.partition("/")
+    host, _, port = hostport.partition(":")
+    conn = http.client.HTTPConnection(host, int(port or 80), timeout=timeout)
+    data = json.dumps(body).encode()
+    conn.request("POST", path, body=data, headers={"Content-Type": "application/json"})
+    r = conn.getresponse()
+    raw = r.read()
+    conn.close()
+    if r.status != 200:
+        raise RuntimeError(f"API {path} HTTP {r.status}: {raw[:200]!r}")
+    return json.loads(raw)
+
+
+def ui_bench(env):
+    """Ukur lewat cangkang HTTP: bangun botol 64 (cache hangat) & rebuild setelah ubah @param."""
+    srv = subprocess.Popen(
+        [str(ROOT / "build" / "flowformd"), "--root", str(ROOT), "--port", "0"],
+        cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+    )
+    try:
+        line = srv.stdout.readline().strip()
+        if not line.startswith("FLOWFORM_URL="):
+            raise RuntimeError("flowformd tidak mencetak FLOWFORM_URL")
+        base = line.split("=", 1)[1].strip().rstrip("/")
+        # 1) bangun botol 64 lewat API (biner sudah di-cache oleh pemanasan di atas)
+        t0 = time.monotonic()
+        r1 = api_post(base, "/api/bangun", {"desain": "examples/botol.alir", "resolusi": 64})
+        if not r1.get("ok"):
+            raise RuntimeError("api bangun botol gagal")
+        warm = time.monotonic() - t0
+        # 2) salinan botol untuk diubah parameternya (cache miss: kompilasi + bangun)
+        bdir = ROOT / ".flowform" / "bench-ui"
+        bdir.mkdir(parents=True, exist_ok=True)
+        src = (ROOT / "examples" / "botol.alir").read_text(encoding="utf-8")
+        src = src.replace('impor "../lib/ff_alir.alir";', 'impor "../../lib/ff_alir.alir";', 1)
+        (bdir / "botol.alir").write_text(src, encoding="utf-8")
+        rel = ".flowform/bench-ui/botol.alir"
+        p = api_post(base, "/api/param", {"desain": rel, "nama": "tinggi_badan", "nilai": 126})
+        if not p.get("ok"):
+            raise RuntimeError("api param gagal")
+        t0 = time.monotonic()
+        r2 = api_post(base, "/api/bangun", {"desain": rel, "resolusi": 64})
+        if not r2.get("ok"):
+            raise RuntimeError("api bangun ulang gagal")
+        rebuild = time.monotonic() - t0
+        return warm, rebuild, r2["metrik"]["volume_mm3"]
+    finally:
+        srv.terminate()
+        try:
+            srv.wait(timeout=5)
+        except Exception:
+            srv.kill()
+        shutil.rmtree(ROOT / ".flowform" / "bench-ui", ignore_errors=True)
 
 
 def first_line(cmd):
@@ -97,9 +155,13 @@ def main():
         rows.append((nama, desain, res, wall, rss, mesh["titik"], mesh["segitiga"],
                      m["volume_mm3"], m["tebal_dinding_min_mm"], mesh["tertutup"]))
 
+    ui_rows = None
+    if (ROOT / "build" / "flowformd").is_file():
+        ui_rows = ui_bench(env)
+
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     lines = []
-    lines.append("# BENCH — benchmark Fase 1 (v0.1)")
+    lines.append("# BENCH — benchmark Fase 2 (v0.2: inti + UI)")
     lines.append("")
     lines.append("Dihasilkan oleh `make bench` (`scripts/bench.py`) pada " + now + ".")
     lines.append("Angka bergantung mesin; jalankan ulang untuk mesin Anda.")
@@ -143,9 +205,23 @@ def main():
     lines.append(f"- Waktu kompilasi + link + jalan: **{compile_wall:.2f} dtk**")
     lines.append(f"- Ukuran biner hasil (app): **{bin_size} byte**")
     lines.append("- Biaya ini dibayar sekali per isi desain+inti+compiler (cache di `.flowform/cache/`).")
-    lines.append("  Fase 2 (UI) wajib menampilkan indikator bila kompilasi ulang diperlukan; lihat")
-    lines.append("  `docs/KELAYAKAN.md` dan ADR 0001.")
+    lines.append("  UI menampilkan indikator sibuk selama kompilasi/bangun ulang; lihat ADR 0001/0006.")
     lines.append("")
+    if ui_rows is not None:
+        warm, rebuild, vol_rebuild = ui_rows
+        lines.append("## UI Fase 2 lewat cangkang HTTP (`/api/bangun`)")
+        lines.append("")
+        lines.append("| Skenario | Waktu (dtk) | Keterangan |")
+        lines.append("|---|---:|---|")
+        lines.append(f"| Bangun botol 64^3 lewat `/api/bangun` (biner hangat di cache) | {warm:.3f} | hanya mesh + metrik + tulis STL; tanpa kompilasi |")
+        lines.append(f"| Ubah `@param tinggi_badan` lalu bangun ulang botol 64^3 | {rebuild:.3f} | termasuk kompilasi ulang desain (cache miss), tulis atomik @param, mesh, metrik; volume {vol_rebuild:.1f} mm3 |")
+        lines.append("")
+        lines.append("Ambang mode cepat UI: bila rebuild terakhir > 2 dtk, saat slider diseret UI memakai")
+        lines.append("resolusi 24^3 dan menampilkan indikator; melepas slider membangun resolusi penuh.")
+        lines.append("Di mesin pengembangan kompilasi ulang desain mendominasi (belasan detik); di CI")
+        lines.append("lebih cepat. Waktu aktual tiap run browser juga dicatat di artefak `ui-artefak`")
+        lines.append("(`hasil-ui.json`).")
+        lines.append("")
     lines.append("## Interpretasi jujur")
     lines.append("")
     lines.append("- Tidak ada klaim \"ringan\" di README; gunakan angka tabel ini.")

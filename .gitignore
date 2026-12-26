@@ -4,6 +4,7 @@
 .flowform/
 .flowform-*.log
 build/
+artifacts/
 *.o
 __pycache__/
 node_modules/
