@@ -3051,7 +3051,7 @@ static int agen_pasang_hapus(int hapus, int argc, char **argv) {
     snprintf(bin, sizeof(bin), "%s/bin/flowform", proyek);
     if (access(bin, X_OK) != 0) snprintf(bin, sizeof(bin), "%s/bin/flowform", akar_repo());
     char bin_abs[PATH_MAX];
-    if (!realpath(bin, bin_abs)) snprintf(bin_abs, sizeof(bin_abs), "%s", bin);
+    if (!realpath(bin, bin_abs)) salin_cap(bin_abs, sizeof(bin_abs), bin);
 
     char lama_entry[1024] = "";
     int perubahan = 0;
@@ -3142,7 +3142,11 @@ static int agen_pasang_hapus(int hapus, int argc, char **argv) {
         iargv[ai] = NULL;
         rc_inst = jalankan_tangkap(iargv, out_inst, sizeof(out_inst));
     } else {
-        snprintf(out_inst, sizeof(out_inst), "skills/install.sh tidak ditemukan di %s", akar_repo());
+        salin_cap(out_inst, sizeof(out_inst), "skills/install.sh tidak ditemukan di ");
+        {
+            size_t lo = strlen(out_inst);
+            salin_cap(out_inst + lo, sizeof(out_inst) - lo, akar_repo());
+        }
         rc_inst = 1;
     }
     int skill_berubah = strstr(out_inst, "dry-run:") != NULL || (strstr(out_inst, "identik") == NULL && strstr(out_inst, "sudah terpasang") == NULL && strstr(out_inst, "belum terpasang") == NULL);
