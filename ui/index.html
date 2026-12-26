@@ -57,6 +57,8 @@
         </button>
       </div>
 
+      <span class="topbar-divider" aria-hidden="true"></span>
+
       <div class="topbar-actions">
         <label class="res-picker" for="resolusi">
           <span>Resolusi</span>
@@ -89,30 +91,45 @@
     <main class="workspace">
       <!-- KIRI -->
       <aside class="panel panel-left" id="panel-left" aria-label="Panel kiri">
-        <section class="section">
-          <header class="section-head">
-            <h2>AI Skills</h2>
-            <span class="tag tag-ok"><i class="dot"></i>Tersedia</span>
-          </header>
-          <ul id="skill-list" class="skill-list"></ul>
-        </section>
+        <div class="left-tabs" role="tablist" aria-label="Navigasi panel kiri">
+          <button type="button" class="left-tab aktif" id="tab-berkas" role="tab" aria-selected="true" aria-controls="pane-berkas" aria-label="Tab berkas desain" title="Berkas desain">
+            <svg class="icon"><use href="#i-file"/></svg><span>Berkas</span>
+          </button>
+          <button type="button" class="left-tab" id="tab-skills" role="tab" aria-selected="false" aria-controls="pane-skills" aria-label="Tab AI skills" title="AI skills" tabindex="-1">
+            <svg class="icon"><use href="#i-layers"/></svg><span>Skills</span>
+          </button>
+          <button type="button" class="left-tab" id="tab-bahan" role="tab" aria-selected="false" aria-controls="pane-bahan" aria-label="Tab bahan dan densitas" title="Bahan dan densitas" tabindex="-1">
+            <svg class="icon"><use href="#i-atom"/></svg><span>Bahan</span>
+          </button>
+        </div>
 
-        <section class="section section-grow">
-          <header class="section-head">
-            <h2>.alir Code Tree</h2>
-            <span id="tree-count" class="count"></span>
-          </header>
-          <ul id="code-tree" class="tree-list"></ul>
-          <p id="tree-meta" class="muted small">Memuat proyek…</p>
-        </section>
+        <div class="left-panes">
+          <section class="left-pane aktif" id="pane-berkas" role="tabpanel" aria-labelledby="tab-berkas">
+            <header class="pane-head">
+              <span class="pane-title">.alir Code Tree</span>
+              <span id="tree-count" class="count"></span>
+            </header>
+            <ul id="code-tree" class="tree-list"></ul>
+            <p id="tree-meta" class="muted small"></p>
+          </section>
 
-        <section class="section">
-          <header class="section-head">
-            <h2>Bahan</h2>
-            <span class="tag tag-ok"><i class="dot"></i>Bersumber</span>
-          </header>
-          <ul id="material-list" class="material-list"></ul>
-        </section>
+          <section class="left-pane" id="pane-skills" role="tabpanel" aria-labelledby="tab-skills" hidden>
+            <header class="pane-head">
+              <span class="pane-title">AI Skills</span>
+              <span class="tag tag-ok"><i class="dot"></i>Tersedia</span>
+            </header>
+            <ul id="skill-list" class="skill-list"></ul>
+          </section>
+
+          <section class="left-pane" id="pane-bahan" role="tabpanel" aria-labelledby="tab-bahan" hidden>
+            <header class="pane-head">
+              <span class="pane-title">Bahan</span>
+              <span class="tag tag-ok"><i class="dot"></i>Bersumber</span>
+            </header>
+            <ul id="material-list" class="material-list"></ul>
+            <p class="pane-note">Kerapatan g/cm³; sumber &amp; lisensi tercatat per baris.</p>
+          </section>
+        </div>
 
         <section class="section section-quiet section-roadmap">
           <details class="roadmap" id="peta-jalan">

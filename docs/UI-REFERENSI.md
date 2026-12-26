@@ -118,3 +118,38 @@ Dokumen ini mencatat acuan visual yang dipakai saat merombak UI Flowform
   peringatan HUD; `prefers-reduced-motion` mematikan animasi.
 - Teks UI minimal 12px (label sumbu SVG 10px); tidak ada overflow horizontal
   pada keempat ukuran layar.
+
+## Rev4 — Precision Dark Industrial
+
+Perombakan tampilan menyeluruh (setelah rev3) mengikuti arahan desain:
+
+- **Layered dark slate**: kanvas `#090B0E`, panel sidebar/inspector `#0F1319`
+  dengan border `1px solid rgba(255,255,255,0.08)`, kartu/input di dalamnya
+  `#161B24`. Aksen utama **Electric Cyan `#06B6D4`** (bright `#22D3EE`) hanya
+  untuk elemen aktif, slider thumb, fokus, dan tombol aksi utama
+  “Generate Mesh”; status verified memakai keluarga cyan yang sama; warning
+  amber dan error merah tetap semantik.
+- **HUD kaca**: HUD “Mesh aktif” memakai `backdrop-filter: blur(14px)` +
+  latar `rgba(15,19,25,.64)` + border tipis; toolbar dan view-bar juga kaca
+  tipis.
+- **Sidebar kiri bertab**: tab `Berkas` (fokus utama: `.alir Code Tree`),
+  `Skills`, dan `Bahan` (sakelar, bukan tumpukan vertikal). `Bahan` memakai
+  swatch warna material dan densitas rata kanan dengan monospace
+  `tabular-nums`. Peta jalan tetap satu seksi kecil dilipat bawaan.
+- **Parametric Inspector rapat**: baris presisi `label` di kiri, kotak nilai
+  `36,5 mm` (input teks + satuan di dalam kotak, format desimal koma
+  Indonesia) + tombol reset kecil di kanan, lalu slider ramping 3px dengan
+  thumb cyan 11px; jarak antar parameter dirapatkan; semua angka memakai
+  `font-variant-numeric: tabular-nums`.
+- **Topbar 44px**: merek, tab berkas, segmented mode, pemilih resolusi,
+  Generate Mesh (cyan), dan grup Export dalam satu baris rapi (tablet/ponsel
+  membungkus).
+- **Viewport**: grid lantai kustom berbasis kanvas dengan fade radial ke
+  tepi; pencahayaan studio tiga titik (key hangat, fill dingin, rim cyan) +
+  environment map equirectangular prosedural (PMREM) + material
+  `MeshPhysicalMaterial` (metalness/roughness/clearcoat) sehingga mesh tidak
+  lagi abu-abu datar; bayangan lembut tetap aktif. Penggaris mm, label
+  dimensi, gizmo RGB, tombol tampilan baku tetap ada.
+- **Responsif**: diuji ulang 1280×800, 2800×1840, 800×1280, 390×844 oleh
+  `tests/ui_playwright.mjs`; temuan overflow/teks terpotong/gulat konsol
+  harus nol.
