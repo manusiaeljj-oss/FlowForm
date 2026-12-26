@@ -1,0 +1,800 @@
+# ff_geom — graf SDF Flowform (Fase 1).
+# Pohon simpul disimpan di dua daftar paralel:
+#   NODE_I: 5 int per simpul  [jenis, c0, c1, c2, c3]
+#   NODE_F: 20 float per simpul
+#     slot 0..11  : parameter
+#     slot 12..17 : kotak pembatas [minx,miny,minz,maxx,maxy,maxz] (konservatif)
+#     slot 18..19 : cadangan
+# Tidak ada pointer struct; semua akses lewat fungsi agar migrasi ke
+# daftar-struct Alir 3.8 mudah (ADR 0001/0002).
+# Satuan kanonik: mm.
+
+publik state NODE_I: daftar_int = daftar_baru();
+publik state NODE_F: daftar_float = daftar_f_baru();
+
+publik fungsi ff_geom_jumlah() -> int {
+    kembali daftar_panjang(NODE_I) / 5;
+}
+
+publik fungsi ff_geom_atom_jenis() -> int { kembali 1; }
+publik fungsi ff_geom_atom_kotak() -> int { kembali 2; }
+publik fungsi ff_geom_atom_silinder() -> int { kembali 3; }
+publik fungsi ff_geom_atom_kerucut() -> int { kembali 4; }
+publik fungsi ff_geom_atom_kapsul() -> int { kembali 5; }
+publik fungsi ff_geom_atom_torus() -> int { kembali 6; }
+publik fungsi ff_geom_atom_gabung() -> int { kembali 7; }
+publik fungsi ff_geom_atom_kurang() -> int { kembali 8; }
+publik fungsi ff_geom_atom_irisan() -> int { kembali 9; }
+publik fungsi ff_geom_atom_gabung_halus() -> int { kembali 10; }
+publik fungsi ff_geom_atom_cangkang() -> int { kembali 11; }
+publik fungsi ff_geom_atom_offset() -> int { kembali 12; }
+publik fungsi ff_geom_atom_geser() -> int { kembali 13; }
+publik fungsi ff_geom_atom_putar() -> int { kembali 14; }
+publik fungsi ff_geom_atom_skala() -> int { kembali 15; }
+publik fungsi ff_geom_atom_ulang() -> int { kembali 16; }
+
+fungsi i_ambil(n: int, slot: int) -> int {
+    kembali daftar_ambil(NODE_I, n * 5 + slot);
+}
+
+fungsi f_ambil(n: int, slot: int) -> float {
+    kembali daftar_f_ambil(NODE_F, n * 20 + slot);
+}
+
+fungsi f_ubah(n: int, slot: int, v: float) -> int {
+    daftar_f_ubah(NODE_F, n * 20 + slot, v);
+    kembali 0;
+}
+
+fungsi i_ubah(n: int, slot: int, v: int) -> int {
+    daftar_ubah(NODE_I, n * 5 + slot, v);
+    kembali 0;
+}
+
+# Buat simpul kosong; mengembalikan indeks simpul. -1 bila melebihi batas.
+fungsi node_baru(jenis: int) -> int {
+    state idx: int = 0;
+    state k: int = 0;
+    jika (ff_geom_jumlah() >= 65536) { kembali -1; }
+    idx = ff_geom_jumlah();
+    daftar_dorong(NODE_I, jenis);
+    daftar_dorong(NODE_I, -1);
+    daftar_dorong(NODE_I, -1);
+    daftar_dorong(NODE_I, -1);
+    daftar_dorong(NODE_I, -1);
+    k = 0;
+    selama (k < 20) {
+        daftar_f_dorong(NODE_F, 0.0);
+        k = k + 1;
+    }
+    kembali idx;
+}
+
+fungsi batas_set(n: int, mnx: float, mny: float, mnz: float,
+                 mxx: float, mxy: float, mxz: float) -> int {
+    jika (n < 0) { kembali -1; }
+    f_ubah(n, 12, mnx);
+    f_ubah(n, 13, mny);
+    f_ubah(n, 14, mnz);
+    f_ubah(n, 15, mxx);
+    f_ubah(n, 16, mxy);
+    f_ubah(n, 17, mxz);
+    kembali 0;
+}
+
+publik fungsi g_batas_min(n: int, sumbu: int) -> float {
+    kembali f_ambil(n, 12 + sumbu);
+}
+
+publik fungsi g_batas_maks(n: int, sumbu: int) -> float {
+    kembali f_ambil(n, 15 + sumbu);
+}
+
+publik fungsi g_valid(n: int) -> bool {
+    kembali n >= 0 && n < ff_geom_jumlah();
+}
+
+# Ambil komponen titik sesuai sumbu (0=x,1=y,2=z) dan dua sumbu radial.
+fungsi k_aksial(x: float, y: float, z: float, sumbu: int) -> float {
+    jika (sumbu == 0) { kembali x; }
+    jika (sumbu == 1) { kembali y; }
+    kembali z;
+}
+
+fungsi k_rad1(x: float, y: float, z: float, sumbu: int) -> float {
+    jika (sumbu == 0) { kembali y; }
+    kembali x;
+}
+
+fungsi k_rad2(x: float, y: float, z: float, sumbu: int) -> float {
+    jika (sumbu == 1) { kembali z; }
+    kembali y;
+}
+
+# Susun kembali titik dari koordinat aksial + radial.
+fungsi titik_dari(u: float, v: float, w: float, sumbu: int,
+                  pb: daftar_float, mulai: int) -> int {
+    jika (sumbu == 0) {
+        daftar_f_ubah(pb, mulai, w);
+        daftar_f_ubah(pb, mulai + 1, u);
+        daftar_f_ubah(pb, mulai + 2, v);
+    } selain jika (sumbu == 1) {
+        daftar_f_ubah(pb, mulai, u);
+        daftar_f_ubah(pb, mulai + 1, w);
+        daftar_f_ubah(pb, mulai + 2, v);
+    } selain {
+        daftar_f_ubah(pb, mulai, u);
+        daftar_f_ubah(pb, mulai + 1, v);
+        daftar_f_ubah(pb, mulai + 2, w);
+    }
+    kembali 0;
+}
+
+fungsi jepit(v: float, lo: float, hi: float) -> float {
+    jika (v < lo) { kembali lo; }
+    jika (v > hi) { kembali hi; }
+    kembali v;
+}
+
+fungsi m3(a: float, b: float, c: float) -> float {
+    state m: float = a;
+    jika (b > m) { m = b; }
+    jika (c > m) { m = c; }
+    kembali m;
+}
+
+fungsi n3(a: float, b: float, c: float) -> float {
+    state m: float = a;
+    jika (b < m) { m = b; }
+    jika (c < m) { m = c; }
+    kembali m;
+}
+
+# Panjang vektor tiga komponen tanpa overflow tak perlu (koordinat mm wajar).
+fungsi panjang3(x: float, y: float, z: float) -> float {
+    kembali akar(x * x + y * y + z * z);
+}
+
+# ---------- Pembuat primitif ----------
+
+publik fungsi ff_sdf_bola(cx: float, cy: float, cz: float, r: float) -> int {
+    state n: int = node_baru(1);
+    state rr: float = mutlak(r);
+    jika (n < 0) { kembali -1; }
+    f_ubah(n, 0, cx); f_ubah(n, 1, cy); f_ubah(n, 2, cz); f_ubah(n, 3, rr);
+    batas_set(n, cx - rr, cy - rr, cz - rr, cx + rr, cy + rr, cz + rr);
+    kembali n;
+}
+
+publik fungsi ff_sdf_kotak(cx: float, cy: float, cz: float,
+                           hx: float, hy: float, hz: float) -> int {
+    state n: int = node_baru(2);
+    state ax: float = mutlak(hx);
+    state ay: float = mutlak(hy);
+    state az: float = mutlak(hz);
+    jika (n < 0) { kembali -1; }
+    f_ubah(n, 0, cx); f_ubah(n, 1, cy); f_ubah(n, 2, cz);
+    f_ubah(n, 3, ax); f_ubah(n, 4, ay); f_ubah(n, 5, az);
+    batas_set(n, cx - ax, cy - ay, cz - az, cx + ax, cy + ay, cz + az);
+    kembali n;
+}
+
+publik fungsi ff_sdf_silinder(cx: float, cy: float, cz: float,
+                              r: float, tinggi: float, sumbu: int) -> int {
+    state n: int = node_baru(3);
+    state rr: float = mutlak(r);
+    state hh: float = mutlak(tinggi) * 0.5;
+    state a: int = sumbu;
+    state mn: float[3];
+    state mx: float[3];
+    jika (n < 0) { kembali -1; }
+    jika (a < 0 || a > 2) { a = 2; }
+    f_ubah(n, 0, cx); f_ubah(n, 1, cy); f_ubah(n, 2, cz);
+    f_ubah(n, 3, rr); f_ubah(n, 4, hh); f_ubah(n, 5, ke_float(a));
+    mn[0] = cx - rr; mn[1] = cy - rr; mn[2] = cz - rr;
+    mx[0] = cx + rr; mx[1] = cy + rr; mx[2] = cz + rr;
+    mn[a] = k_aksial(cx, cy, cz, a) - hh;
+    mx[a] = k_aksial(cx, cy, cz, a) + hh;
+    batas_set(n, mn[0], mn[1], mn[2], mx[0], mx[1], mx[2]);
+    kembali n;
+}
+
+publik fungsi ff_sdf_kerucut(cx: float, cy: float, cz: float,
+                             r1: float, r2: float, tinggi: float, sumbu: int) -> int {
+    state n: int = node_baru(4);
+    state a: float = mutlak(r1);
+    state b: float = mutlak(r2);
+    state hh: float = mutlak(tinggi) * 0.5;
+    state rm: float = a;
+    state ax: int = sumbu;
+    state mn: float[3];
+    state mx: float[3];
+    jika (n < 0) { kembali -1; }
+    jika (ax < 0 || ax > 2) { ax = 2; }
+    jika (b > rm) { rm = b; }
+    f_ubah(n, 0, cx); f_ubah(n, 1, cy); f_ubah(n, 2, cz);
+    f_ubah(n, 3, a); f_ubah(n, 4, b); f_ubah(n, 5, hh); f_ubah(n, 6, ke_float(ax));
+    mn[0] = cx - rm; mn[1] = cy - rm; mn[2] = cz - rm;
+    mx[0] = cx + rm; mx[1] = cy + rm; mx[2] = cz + rm;
+    mn[ax] = k_aksial(cx, cy, cz, ax) - hh;
+    mx[ax] = k_aksial(cx, cy, cz, ax) + hh;
+    batas_set(n, mn[0], mn[1], mn[2], mx[0], mx[1], mx[2]);
+    kembali n;
+}
+
+publik fungsi ff_sdf_kapsul(ax: float, ay: float, az: float,
+                            bx: float, by: float, bz: float, r: float) -> int {
+    state n: int = node_baru(5);
+    state rr: float = mutlak(r);
+    state mnx: float = ax;
+    state mny: float = ay;
+    state mnz: float = az;
+    state mxx: float = ax;
+    state mxy: float = ay;
+    state mxz: float = az;
+    jika (n < 0) { kembali -1; }
+    f_ubah(n, 0, ax); f_ubah(n, 1, ay); f_ubah(n, 2, az);
+    f_ubah(n, 3, bx); f_ubah(n, 4, by); f_ubah(n, 5, bz);
+    f_ubah(n, 6, rr);
+    jika (bx < mnx) { mnx = bx; }
+    jika (by < mny) { mny = by; }
+    jika (bz < mnz) { mnz = bz; }
+    jika (bx > mxx) { mxx = bx; }
+    jika (by > mxy) { mxy = by; }
+    jika (bz > mxz) { mxz = bz; }
+    batas_set(n, mnx - rr, mny - rr, mnz - rr, mxx + rr, mxy + rr, mxz + rr);
+    kembali n;
+}
+
+publik fungsi ff_sdf_torus(cx: float, cy: float, cz: float,
+                           R: float, r: float, sumbu: int) -> int {
+    state n: int = node_baru(6);
+    state RR: float = mutlak(R);
+    state rr: float = mutlak(r);
+    state ex: float = RR + rr;
+    state a: int = sumbu;
+    state mn: float[3];
+    state mx: float[3];
+    jika (n < 0) { kembali -1; }
+    jika (a < 0 || a > 2) { a = 2; }
+    f_ubah(n, 0, cx); f_ubah(n, 1, cy); f_ubah(n, 2, cz);
+    f_ubah(n, 3, RR); f_ubah(n, 4, rr); f_ubah(n, 5, ke_float(a));
+    mn[0] = cx - ex; mn[1] = cy - ex; mn[2] = cz - ex;
+    mx[0] = cx + ex; mx[1] = cy + ex; mx[2] = cz + ex;
+    mn[a] = k_aksial(cx, cy, cz, a) - rr;
+    mx[a] = k_aksial(cx, cy, cz, a) + rr;
+    batas_set(n, mn[0], mn[1], mn[2], mx[0], mx[1], mx[2]);
+    kembali n;
+}
+
+# ---------- Operasi ----------
+
+fungsi gabung_batas(n: int, a: int, b: int) -> int {
+    state mnx: float = f_ambil(a, 12);
+    state mny: float = f_ambil(a, 13);
+    state mnz: float = f_ambil(a, 14);
+    state mxx: float = f_ambil(a, 15);
+    state mxy: float = f_ambil(a, 16);
+    state mxz: float = f_ambil(a, 17);
+    jika (b < 0) { kembali batas_set(n, mnx, mny, mnz, mxx, mxy, mxz); }
+    jika (f_ambil(b, 12) < mnx) { mnx = f_ambil(b, 12); }
+    jika (f_ambil(b, 13) < mny) { mny = f_ambil(b, 13); }
+    jika (f_ambil(b, 14) < mnz) { mnz = f_ambil(b, 14); }
+    jika (f_ambil(b, 15) > mxx) { mxx = f_ambil(b, 15); }
+    jika (f_ambil(b, 16) > mxy) { mxy = f_ambil(b, 16); }
+    jika (f_ambil(b, 17) > mxz) { mxz = f_ambil(b, 17); }
+    kembali batas_set(n, mnx, mny, mnz, mxx, mxy, mxz);
+}
+
+publik fungsi ff_sdf_gabung(a: int, b: int) -> int {
+    state n: int = node_baru(7);
+    jika (n < 0) { kembali -1; }
+    i_ubah(n, 1, a); i_ubah(n, 2, b);
+    gabung_batas(n, a, b);
+    kembali n;
+}
+
+publik fungsi ff_sdf_kurang(a: int, b: int) -> int {
+    state n: int = node_baru(8);
+    jika (n < 0) { kembali -1; }
+    i_ubah(n, 1, a); i_ubah(n, 2, b);
+    jika (a >= 0 && a < ff_geom_jumlah()) {
+        batas_set(n, f_ambil(a, 12), f_ambil(a, 13), f_ambil(a, 14),
+                  f_ambil(a, 15), f_ambil(a, 16), f_ambil(a, 17));
+    }
+    kembali n;
+}
+
+publik fungsi ff_sdf_irisan(a: int, b: int) -> int {
+    state n: int = node_baru(9);
+    state mnx: float = 0.0;
+    state mny: float = 0.0;
+    state mnz: float = 0.0;
+    state mxx: float = 0.0;
+    state mxy: float = 0.0;
+    state mxz: float = 0.0;
+    jika (n < 0) { kembali -1; }
+    i_ubah(n, 1, a); i_ubah(n, 2, b);
+    jika (a >= 0 && b >= 0 && a < ff_geom_jumlah() && b < ff_geom_jumlah()) {
+        mnx = f_ambil(a, 12); jika (f_ambil(b, 12) > mnx) { mnx = f_ambil(b, 12); }
+        mny = f_ambil(a, 13); jika (f_ambil(b, 13) > mny) { mny = f_ambil(b, 13); }
+        mnz = f_ambil(a, 14); jika (f_ambil(b, 14) > mnz) { mnz = f_ambil(b, 14); }
+        mxx = f_ambil(a, 15); jika (f_ambil(b, 15) < mxx) { mxx = f_ambil(b, 15); }
+        mxy = f_ambil(a, 16); jika (f_ambil(b, 16) < mxy) { mxy = f_ambil(b, 16); }
+        mxz = f_ambil(a, 17); jika (f_ambil(b, 17) < mxz) { mxz = f_ambil(b, 17); }
+    }
+    batas_set(n, mnx, mny, mnz, mxx, mxy, mxz);
+    kembali n;
+}
+
+publik fungsi ff_sdf_gabung_halus(a: int, b: int, k: float) -> int {
+    state n: int = node_baru(10);
+    state kk: float = mutlak(k);
+    jika (n < 0) { kembali -1; }
+    i_ubah(n, 1, a); i_ubah(n, 2, b);
+    f_ubah(n, 0, kk);
+    gabung_batas(n, a, b);
+    # ekspansi konservatif untuk lekukan halus
+    batas_set(n, f_ambil(n, 12) - kk * 0.25, f_ambil(n, 13) - kk * 0.25,
+              f_ambil(n, 14) - kk * 0.25, f_ambil(n, 15) + kk * 0.25,
+              f_ambil(n, 16) + kk * 0.25, f_ambil(n, 17) + kk * 0.25);
+    kembali n;
+}
+
+publik fungsi ff_sdf_cangkang(a: int, tebal: float) -> int {
+    state n: int = node_baru(11);
+    state t: float = mutlak(tebal);
+    state e: float = t * 0.5;
+    jika (n < 0) { kembali -1; }
+    i_ubah(n, 1, a);
+    f_ubah(n, 0, t);
+    jika (a >= 0 && a < ff_geom_jumlah()) {
+        batas_set(n, f_ambil(a, 12) - e, f_ambil(a, 13) - e, f_ambil(a, 14) - e,
+                  f_ambil(a, 15) + e, f_ambil(a, 16) + e, f_ambil(a, 17) + e);
+    }
+    kembali n;
+}
+
+publik fungsi ff_sdf_offset(a: int, offset: float) -> int {
+    state n: int = node_baru(12);
+    state e: float = mutlak(offset);
+    jika (n < 0) { kembali -1; }
+    i_ubah(n, 1, a);
+    f_ubah(n, 0, offset);
+    jika (a >= 0 && a < ff_geom_jumlah()) {
+        batas_set(n, f_ambil(a, 12) - e, f_ambil(a, 13) - e, f_ambil(a, 14) - e,
+                  f_ambil(a, 15) + e, f_ambil(a, 16) + e, f_ambil(a, 17) + e);
+    }
+    kembali n;
+}
+
+publik fungsi ff_sdf_geser(a: int, dx: float, dy: float, dz: float) -> int {
+    state n: int = node_baru(13);
+    jika (n < 0) { kembali -1; }
+    i_ubah(n, 1, a);
+    f_ubah(n, 0, dx); f_ubah(n, 1, dy); f_ubah(n, 2, dz);
+    jika (a >= 0 && a < ff_geom_jumlah()) {
+        batas_set(n, f_ambil(a, 12) + dx, f_ambil(a, 13) + dy, f_ambil(a, 14) + dz,
+                  f_ambil(a, 15) + dx, f_ambil(a, 16) + dy, f_ambil(a, 17) + dz);
+    }
+    kembali n;
+}
+
+# Rotasi simpul anak terhadap sumbu (0=x,1=y,2=z) sudut derajat (CCW) di sekitar pivot.
+publik fungsi ff_sdf_putar(a: int, sumbu: int, sudut: float,
+                           px: float, py: float, pz: float) -> int {
+    state n: int = node_baru(14);
+    state ax: int = sumbu;
+    state rad: float = sudut * 3.14159265358979323846 / 180.0;
+    state c: float = cos(rad);
+    state s: float = sin(rad);
+    state k: int = 0;
+    state x: float = 0.0;
+    state y: float = 0.0;
+    state z: float = 0.0;
+    state rx: float = 0.0;
+    state ry: float = 0.0;
+    state rz: float = 0.0;
+    state mnx: float = 0.0;
+    state mny: float = 0.0;
+    state mnz: float = 0.0;
+    state mxx: float = 0.0;
+    state mxy: float = 0.0;
+    state mxz: float = 0.0;
+    jika (n < 0) { kembali -1; }
+    jika (ax < 0 || ax > 2) { ax = 2; }
+    i_ubah(n, 1, a);
+    f_ubah(n, 0, ke_float(ax)); f_ubah(n, 1, sudut);
+    f_ubah(n, 2, px); f_ubah(n, 3, py); f_ubah(n, 4, pz);
+    jika (a >= 0 && a < ff_geom_jumlah()) {
+        k = 0;
+        selama (k < 8) {
+            x = f_ambil(a, 12); jika ((k & 1) != 0) { x = f_ambil(a, 15); }
+            y = f_ambil(a, 13); jika ((k & 2) != 0) { y = f_ambil(a, 16); }
+            z = f_ambil(a, 14); jika ((k & 4) != 0) { z = f_ambil(a, 17); }
+            x = x - px; y = y - py; z = z - pz;
+            jika (ax == 0) {
+                rx = x;
+                ry = c * y - s * z;
+                rz = s * y + c * z;
+            } selain jika (ax == 1) {
+                rx = c * x + s * z;
+                ry = y;
+                rz = 0.0 - s * x + c * z;
+            } selain {
+                rx = c * x - s * y;
+                ry = s * x + c * y;
+                rz = z;
+            }
+            rx = rx + px; ry = ry + py; rz = rz + pz;
+            jika (k == 0) {
+                mnx = rx; mny = ry; mnz = rz;
+                mxx = rx; mxy = ry; mxz = rz;
+            } selain {
+                jika (rx < mnx) { mnx = rx; }
+                jika (ry < mny) { mny = ry; }
+                jika (rz < mnz) { mnz = rz; }
+                jika (rx > mxx) { mxx = rx; }
+                jika (ry > mxy) { mxy = ry; }
+                jika (rz > mxz) { mxz = rz; }
+            }
+            k = k + 1;
+        }
+        batas_set(n, mnx, mny, mnz, mxx, mxy, mxz);
+    }
+    kembali n;
+}
+
+publik fungsi ff_sdf_skala(a: int, sx: float, sy: float, sz: float,
+                           px: float, py: float, pz: float) -> int {
+    state n: int = node_baru(15);
+    state k: int = 0;
+    state x: float = 0.0;
+    state y: float = 0.0;
+    state z: float = 0.0;
+    state mnx: float = 0.0;
+    state mny: float = 0.0;
+    state mnz: float = 0.0;
+    state mxx: float = 0.0;
+    state mxy: float = 0.0;
+    state mxz: float = 0.0;
+    jika (n < 0) { kembali -1; }
+    i_ubah(n, 1, a);
+    f_ubah(n, 0, sx); f_ubah(n, 1, sy); f_ubah(n, 2, sz);
+    f_ubah(n, 3, px); f_ubah(n, 4, py); f_ubah(n, 5, pz);
+    jika (a >= 0 && a < ff_geom_jumlah()) {
+        k = 0;
+        selama (k < 8) {
+            x = f_ambil(a, 12); jika ((k & 1) != 0) { x = f_ambil(a, 15); }
+            y = f_ambil(a, 13); jika ((k & 2) != 0) { y = f_ambil(a, 16); }
+            z = f_ambil(a, 14); jika ((k & 4) != 0) { z = f_ambil(a, 17); }
+            x = (x - px) * sx + px;
+            y = (y - py) * sy + py;
+            z = (z - pz) * sz + pz;
+            jika (k == 0) {
+                mnx = x; mny = y; mnz = z;
+                mxx = x; mxy = y; mxz = z;
+            } selain {
+                jika (x < mnx) { mnx = x; }
+                jika (y < mny) { mny = y; }
+                jika (z < mnz) { mnz = z; }
+                jika (x > mxx) { mxx = x; }
+                jika (y > mxy) { mxy = y; }
+                jika (z > mxz) { mxz = z; }
+            }
+            k = k + 1;
+        }
+        batas_set(n, mnx, mny, mnz, mxx, mxy, mxz);
+    }
+    kembali n;
+}
+
+# Ulang salinan anak pada grid count nx*ny*nz (count > 0) berjarak spacing,
+# salinan pertama di origin.
+publik fungsi ff_sdf_ulang(a: int, ox: float, oy: float, oz: float,
+                           sx: float, sy: float, sz: float,
+                           nx: int, ny: int, nz: int) -> int {
+    state n: int = node_baru(16);
+    state cx: int = nx;
+    state cy: int = ny;
+    state cz: int = nz;
+    state spx: float = sx;
+    state spy: float = sy;
+    state spz: float = sz;
+    state ex: float = 0.0;
+    state ey: float = 0.0;
+    state ez: float = 0.0;
+    state mnx: float = 0.0;
+    state mny: float = 0.0;
+    state mnz: float = 0.0;
+    state mxx: float = 0.0;
+    state mxy: float = 0.0;
+    state mxz: float = 0.0;
+    jika (n < 0) { kembali -1; }
+    jika (cx < 1) { cx = 1; }
+    jika (cy < 1) { cy = 1; }
+    jika (cz < 1) { cz = 1; }
+    jika (mutlak(spx) < 1.0e-9) { spx = 1.0; }
+    jika (mutlak(spy) < 1.0e-9) { spy = 1.0; }
+    jika (mutlak(spz) < 1.0e-9) { spz = 1.0; }
+    i_ubah(n, 1, a); i_ubah(n, 2, cx); i_ubah(n, 3, cy); i_ubah(n, 4, cz);
+    f_ubah(n, 0, spx); f_ubah(n, 1, spy); f_ubah(n, 2, spz);
+    f_ubah(n, 3, ox); f_ubah(n, 4, oy); f_ubah(n, 5, oz);
+    jika (a >= 0 && a < ff_geom_jumlah()) {
+        ex = (ke_float(cx - 1)) * spx;
+        ey = (ke_float(cy - 1)) * spy;
+        ez = (ke_float(cz - 1)) * spz;
+        mnx = f_ambil(a, 12) + ox; mxx = f_ambil(a, 15) + ox;
+        mny = f_ambil(a, 13) + oy; mxy = f_ambil(a, 16) + oy;
+        mnz = f_ambil(a, 14) + oz; mxz = f_ambil(a, 17) + oz;
+        jika (ex < 0.0) { mnx = mnx + ex; } selain { mxx = mxx + ex; }
+        jika (ey < 0.0) { mny = mny + ey; } selain { mxy = mxy + ey; }
+        jika (ez < 0.0) { mnz = mnz + ez; } selain { mxz = mxz + ez; }
+        batas_set(n, mnx, mny, mnz, mxx, mxy, mxz);
+    }
+    kembali n;
+}
+
+# ---------- Evaluasi SDF ----------
+
+fungsi bulat_terdekat(t: float) -> int {
+    jika (t >= 0.0) { kembali ke_int(lantai(t + 0.5)); }
+    kembali ke_int(langit(t - 0.5));
+}
+
+publik fungsi ff_sdf_nilai(n: int, x: float, y: float, z: float) -> float {
+    state jenis: int = 0;
+    state c0: int = -1;
+    state c1: int = -1;
+    state a: float = 0.0;
+    state b: float = 0.0;
+    state c: float = 0.0;
+    state d: float = 0.0;
+    state e: float = 0.0;
+    state f: float = 0.0;
+    state g: float = 0.0;
+    state h: float = 0.0;
+    state i: float = 0.0;
+    state qx: float = 0.0;
+    state qy: float = 0.0;
+    state qz: float = 0.0;
+    state rad: float = 0.0;
+    state w: float = 0.0;
+    state u: float = 0.0;
+    state v: float = 0.0;
+    state r: float = 0.0;
+    state t: float = 0.0;
+    state sx: float = 0.0;
+    state sy: float = 0.0;
+    state sz: float = 0.0;
+    state ax: int = 0;
+    state nx: int = 0;
+    state ny: int = 0;
+    state nz: int = 0;
+    state ix: int = 0;
+    state iy: int = 0;
+    state iz: int = 0;
+    state ex: float = 0.0;
+    state ey: float = 0.0;
+    state ez: float = 0.0;
+    state m: float = 0.0;
+    state rad2: float = 0.0;
+    state s: float = 0.0;
+    state cs: float = 0.0;
+    state sn: float = 0.0;
+    state rr: float = 0.0;
+    state kk: float = 0.0;
+
+    jika (n < 0 || n >= ff_geom_jumlah()) { kembali 1.0e30; }
+    jenis = i_ambil(n, 0);
+
+    jika (jenis == 1) {
+        # bola
+        qx = x - f_ambil(n, 0); qy = y - f_ambil(n, 1); qz = z - f_ambil(n, 2);
+        kembali panjang3(qx, qy, qz) - f_ambil(n, 3);
+    }
+
+    jika (jenis == 2) {
+        # kotak: SDF Euclidean (iq)
+        qx = mutlak(x - f_ambil(n, 0)) - f_ambil(n, 3);
+        qy = mutlak(y - f_ambil(n, 1)) - f_ambil(n, 4);
+        qz = mutlak(z - f_ambil(n, 2)) - f_ambil(n, 5);
+        ex = 0.0; jika (qx > 0.0) { ex = qx; }
+        ey = 0.0; jika (qy > 0.0) { ey = qy; }
+        ez = 0.0; jika (qz > 0.0) { ez = qz; }
+        m = m3(qx, qy, qz);
+        jika (m > 0.0) { m = 0.0; }
+        kembali panjang3(ex, ey, ez) + m;
+    }
+
+    jika (jenis == 3) {
+        # silinder berhingga, sumbu 0/1/2
+        ax = ke_int(f_ambil(n, 5));
+        qx = x - f_ambil(n, 0); qy = y - f_ambil(n, 1); qz = z - f_ambil(n, 2);
+        w = k_aksial(qx, qy, qz, ax);
+        u = k_rad1(qx, qy, qz, ax);
+        v = k_rad2(qx, qy, qz, ax);
+        rad = panjang3(u, v, 0.0);
+        a = rad - f_ambil(n, 3);
+        b = mutlak(w) - f_ambil(n, 4);
+        ex = 0.0; jika (a > 0.0) { ex = a; }
+        ey = 0.0; jika (b > 0.0) { ey = b; }
+        m = a; jika (b > m) { m = b; }
+        jika (m > 0.0) { m = 0.0; }
+        kembali panjang3(ex, ey, 0.0) + m;
+    }
+
+    jika (jenis == 4) {
+        # kerucut berhingga: jari-jari linear dari r1 (-h) ke r2 (+h)
+        ax = ke_int(f_ambil(n, 6));
+        qx = x - f_ambil(n, 0); qy = y - f_ambil(n, 1); qz = z - f_ambil(n, 2);
+        w = k_aksial(qx, qy, qz, ax);
+        u = k_rad1(qx, qy, qz, ax);
+        v = k_rad2(qx, qy, qz, ax);
+        rad = panjang3(u, v, 0.0);
+        a = f_ambil(n, 3); b = f_ambil(n, 4); h = f_ambil(n, 5);
+        jika (h <= 0.0) { kembali rad - a; }
+        t = (w + h) / (2.0 * h);
+        jika (t < 0.0) { t = 0.0; }
+        jika (t > 1.0) { t = 1.0; }
+        c = a + (b - a) * t;
+        d = rad - c;        # lateral
+        e = mutlak(w) - h;  # tutup
+        m = d; jika (e > m) { m = e; }
+        kembali m;
+    }
+
+    jika (jenis == 5) {
+        # kapsul
+        qx = x - f_ambil(n, 0); qy = y - f_ambil(n, 1); qz = z - f_ambil(n, 2);
+        sx = f_ambil(n, 3) - f_ambil(n, 0);
+        sy = f_ambil(n, 4) - f_ambil(n, 1);
+        sz = f_ambil(n, 5) - f_ambil(n, 2);
+        d = sx * sx + sy * sy + sz * sz;
+        jika (d < 1.0e-18) {
+            kembali panjang3(qx, qy, qz) - f_ambil(n, 6);
+        }
+        t = (qx * sx + qy * sy + qz * sz) / d;
+        jika (t < 0.0) { t = 0.0; }
+        jika (t > 1.0) { t = 1.0; }
+        ex = qx - sx * t; ey = qy - sy * t; ez = qz - sz * t;
+        kembali panjang3(ex, ey, ez) - f_ambil(n, 6);
+    }
+
+    jika (jenis == 6) {
+        # torus
+        ax = ke_int(f_ambil(n, 5));
+        qx = x - f_ambil(n, 0); qy = y - f_ambil(n, 1); qz = z - f_ambil(n, 2);
+        w = k_aksial(qx, qy, qz, ax);
+        u = k_rad1(qx, qy, qz, ax);
+        v = k_rad2(qx, qy, qz, ax);
+        rad = panjang3(u, v, 0.0) - f_ambil(n, 3);
+        kembali panjang3(rad, w, 0.0) - f_ambil(n, 4);
+    }
+
+    jika (jenis == 7) {
+        # gabung
+        a = ff_sdf_nilai(i_ambil(n, 1), x, y, z);
+        b = ff_sdf_nilai(i_ambil(n, 2), x, y, z);
+        jika (a < b) { kembali a; }
+        kembali b;
+    }
+
+    jika (jenis == 8) {
+        # kurang: a - b
+        a = ff_sdf_nilai(i_ambil(n, 1), x, y, z);
+        b = ff_sdf_nilai(i_ambil(n, 2), x, y, z);
+        b = 0.0 - b;
+        jika (a > b) { kembali a; }
+        kembali b;
+    }
+
+    jika (jenis == 9) {
+        # irisan
+        a = ff_sdf_nilai(i_ambil(n, 1), x, y, z);
+        b = ff_sdf_nilai(i_ambil(n, 2), x, y, z);
+        jika (a > b) { kembali a; }
+        kembali b;
+    }
+
+    jika (jenis == 10) {
+        # gabung halus (polynomial smin)
+        a = ff_sdf_nilai(i_ambil(n, 1), x, y, z);
+        b = ff_sdf_nilai(i_ambil(n, 2), x, y, z);
+        kk = f_ambil(n, 0);
+        jika (kk <= 0.0) {
+            jika (a < b) { kembali a; }
+            kembali b;
+        }
+        h = jepit(0.5 + 0.5 * (b - a) / kk, 0.0, 1.0);
+        kembali b * (1.0 - h) + a * h - kk * h * (1.0 - h);
+    }
+
+    jika (jenis == 11) {
+        # cangkang: |d| - tebal/2
+        a = ff_sdf_nilai(i_ambil(n, 1), x, y, z);
+        kembali mutlak(a) - f_ambil(n, 0) * 0.5;
+    }
+
+    jika (jenis == 12) {
+        # offset: d - offset
+        a = ff_sdf_nilai(i_ambil(n, 1), x, y, z);
+        kembali a - f_ambil(n, 0);
+    }
+
+    jika (jenis == 13) {
+        # geser
+        a = f_ambil(n, 0); b = f_ambil(n, 1); c = f_ambil(n, 2);
+        kembali ff_sdf_nilai(i_ambil(n, 1), x - a, y - b, z - c);
+    }
+
+    jika (jenis == 14) {
+        # putar: balikkan rotasi ke ruang anak
+        ax = ke_int(f_ambil(n, 0));
+        s = f_ambil(n, 1) * 3.14159265358979323846 / 180.0;
+        cs = cos(s); sn = sin(s);
+        a = x - f_ambil(n, 2); b = y - f_ambil(n, 3); c = z - f_ambil(n, 4);
+        jika (ax == 0) {
+            qx = a; qy = cs * b + sn * c; qz = 0.0 - sn * b + cs * c;
+        } selain jika (ax == 1) {
+            qx = cs * a - sn * c; qy = b; qz = sn * a + cs * c;
+        } selain {
+            qx = cs * a + sn * b; qy = 0.0 - sn * a + cs * b; qz = c;
+        }
+        kembali ff_sdf_nilai(i_ambil(n, 1), qx + f_ambil(n, 2),
+                             qy + f_ambil(n, 3), qz + f_ambil(n, 4));
+    }
+
+    jika (jenis == 15) {
+        # skala (bukan isometri untuk non-uniform; jarak diskalakan min |s|)
+        sx = f_ambil(n, 0); sy = f_ambil(n, 1); sz = f_ambil(n, 2);
+        jika (mutlak(sx) < 1.0e-9) { sx = 1.0; }
+        jika (mutlak(sy) < 1.0e-9) { sy = 1.0; }
+        jika (mutlak(sz) < 1.0e-9) { sz = 1.0; }
+        qx = (x - f_ambil(n, 3)) / sx + f_ambil(n, 3);
+        qy = (y - f_ambil(n, 4)) / sy + f_ambil(n, 4);
+        qz = (z - f_ambil(n, 5)) / sz + f_ambil(n, 5);
+        a = ff_sdf_nilai(i_ambil(n, 1), qx, qy, qz);
+        m = mutlak(sx);
+        r = mutlak(sy); jika (r < m) { m = r; }
+        r = mutlak(sz); jika (r < m) { m = r; }
+        kembali a * m;
+    }
+
+    jika (jenis == 16) {
+        # ulang terbatas
+        nx = i_ambil(n, 2); ny = i_ambil(n, 3); nz = i_ambil(n, 4);
+        sx = f_ambil(n, 0); sy = f_ambil(n, 1); sz = f_ambil(n, 2);
+        jika (nx < 1) { nx = 1; }
+        jika (ny < 1) { ny = 1; }
+        jika (nz < 1) { nz = 1; }
+        ix = bulat_terdekat((x - f_ambil(n, 3)) / sx);
+        iy = bulat_terdekat((y - f_ambil(n, 4)) / sy);
+        iz = bulat_terdekat((z - f_ambil(n, 5)) / sz);
+        jika (ix < 0) { ix = 0; }
+        jika (ix >= nx) { ix = nx - 1; }
+        jika (iy < 0) { iy = 0; }
+        jika (iy >= ny) { iy = ny - 1; }
+        jika (iz < 0) { iz = 0; }
+        jika (iz >= nz) { iz = nz - 1; }
+        qx = x - (f_ambil(n, 3) + ke_float(ix) * sx);
+        qy = y - (f_ambil(n, 4) + ke_float(iy) * sy);
+        qz = z - (f_ambil(n, 5) + ke_float(iz) * sz);
+        kembali ff_sdf_nilai(i_ambil(n, 1), qx, qy, qz);
+    }
+
+    kembali 1.0e30;
+}
+
+# Gradien SDF lewat beda hingga tengah (untuk normal/ketebalan).
+publik fungsi ff_sdf_gradien(n: int, x: float, y: float, z: float,
+                             gx: daftar_float, gy: daftar_float, gz: daftar_float) -> int {
+    state e: float = 0.01;
+    state dx: float = ff_sdf_nilai(n, x + e, y, z) - ff_sdf_nilai(n, x - e, y, z);
+    state dy: float = ff_sdf_nilai(n, x, y + e, z) - ff_sdf_nilai(n, x, y - e, z);
+    state dz: float = ff_sdf_nilai(n, x, y, z + e) - ff_sdf_nilai(n, x, y, z - e);
+    daftar_f_ubah(gx, 0, dx);
+    daftar_f_ubah(gy, 0, dy);
+    daftar_f_ubah(gz, 0, dz);
+    kembali 0;
+}

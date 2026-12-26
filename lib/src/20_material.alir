@@ -1,0 +1,64 @@
+# Material awal Flowform (Fase 1).
+# @SUMBER-DATA: setiap baris data = {"nama", kerapatan_g_cm3, "sumber", "lisensi"}.
+# Kerapatan dalam g/cm3. Angka adalah fakta numerik; teks sumber tidak disalin.
+# Sumber: Wikipedia (halaman bahan terkait, diakses 2026-12-26), lisensi
+# CC-BY-SA-4.0 (atribusi: Wikipedia contributors). Lihat ADR 0004.
+# Dilarang menambah baris tanpa sumber dan lisensi (diuji tests/unit.sh).
+
+publik struktur Material {
+    nama: teks;
+    kerapatan: float;
+    sumber: teks;
+    lisensi: teks;
+}
+
+publik state MATERIAL: Material[9] = {
+    {"PET", 1.38, "https://en.wikipedia.org/wiki/Polyethylene_terephthalate", "CC-BY-SA-4.0"},
+    {"ABS", 1.04, "https://en.wikipedia.org/wiki/Acrylonitrile_butadiene_styrene", "CC-BY-SA-4.0"},
+    {"PLA", 1.24, "https://en.wikipedia.org/wiki/Polylactic_acid", "CC-BY-SA-4.0"},
+    {"PETG", 1.27, "https://en.wikipedia.org/wiki/Polyethylene_terephthalate#PETG", "CC-BY-SA-4.0"},
+    {"aluminium", 2.70, "https://en.wikipedia.org/wiki/Aluminium", "CC-BY-SA-4.0"},
+    {"baja", 7.85, "https://en.wikipedia.org/wiki/Steel", "CC-BY-SA-4.0"},
+    {"titanium", 4.506, "https://en.wikipedia.org/wiki/Titanium", "CC-BY-SA-4.0"},
+    {"air", 0.9982, "https://en.wikipedia.org/wiki/Water_(data_page)", "CC-BY-SA-4.0"},
+    {"kaca", 2.50, "https://en.wikipedia.org/wiki/Glass", "CC-BY-SA-4.0"}
+};
+
+publik fungsi ff_material_jumlah() -> int {
+    kembali 9;
+}
+
+publik fungsi ff_material_cari(nama: teks) -> int {
+    state i: int = 0;
+    selama (i < ff_material_jumlah()) {
+        jika (teks_eq(MATERIAL[i].nama, nama)) { kembali i; }
+        i = i + 1;
+    }
+    kembali -1;
+}
+
+publik fungsi ff_material_ada(nama: teks) -> bool {
+    kembali ff_material_cari(nama) >= 0;
+}
+
+# Mengembalikan kerapatan g/cm3; 0.0 bila nama tidak dikenal.
+publik fungsi ff_material_kerapatan(nama: teks) -> float {
+    state i: int = ff_material_cari(nama);
+    jika (i < 0) { kembali 0.0; }
+    kembali MATERIAL[i].kerapatan;
+}
+
+publik fungsi ff_material_nama_ke(i: int) -> teks {
+    jika (i < 0 || i >= ff_material_jumlah()) { kembali ""; }
+    kembali MATERIAL[i].nama;
+}
+
+publik fungsi ff_material_sumber_ke(i: int) -> teks {
+    jika (i < 0 || i >= ff_material_jumlah()) { kembali ""; }
+    kembali MATERIAL[i].sumber;
+}
+
+publik fungsi ff_material_lisensi_ke(i: int) -> teks {
+    jika (i < 0 || i >= ff_material_jumlah()) { kembali ""; }
+    kembali MATERIAL[i].lisensi;
+}

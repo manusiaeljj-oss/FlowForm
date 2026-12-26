@@ -1,0 +1,339 @@
+# ff_ekspor — ekspor STL biner/ASCII, OBJ, GLB (Fase 1).
+# Semua fungsi memakai mesh global MESH_V/MESH_F (mm) dari bagian ff_mesh.
+# STL/OBJ dalam mm; GLB dalam meter dengan sumbu Y-atas (ADR 0002).
+# Mengembalikan jumlah byte tertulis, atau -1 bila gagal.
+
+fungsi ex_u32(pb: perakit, n: int) -> int {
+    pb_tambah_byte(pb, n & 255);
+    pb_tambah_byte(pb, (n >> 8) & 255);
+    pb_tambah_byte(pb, (n >> 16) & 255);
+    kembali pb_tambah_byte(pb, (n >> 24) & 255);
+}
+
+fungsi ex_f32(pb: perakit, f: float) -> int {
+    state b: int = f32_bit(f);
+    pb_tambah_byte(pb, b & 255);
+    pb_tambah_byte(pb, (b >> 8) & 255);
+    pb_tambah_byte(pb, (b >> 16) & 255);
+    kembali pb_tambah_byte(pb, (b >> 24) & 255);
+}
+
+fungsi ex_angka(pb: perakit, f: float) -> int {
+    state v: float = f;
+    jika (mutlak(v) < 5.0e-13) { v = 0.0; }
+    kembali pb_tambah_teks(pb, float_cetak(v));
+}
+
+fungsi ex_angka_tetap(pb: perakit, f: float, digit: int) -> int {
+    state v: float = f;
+    jika (mutlak(v) < 0.5e-12) { v = 0.0; }
+    kembali pb_tambah_teks(pb, float_cetak_tetap(v, digit));
+}
+
+# Tanpa normalisasi -0.0/tiny: dipakai untuk min/max accessor glTF agar
+# cocok bit-per-bit dengan data float32 di buffer biner.
+fungsi ex_angka_persis(pb: perakit, f: float) -> int {
+    kembali pb_tambah_teks(pb, float_cetak(f));
+}
+
+publik fungsi ff_ekspor_stl_biner(path: teks) -> int {
+    state pb: perakit = pb_baru();
+    state nt: int = daftar_panjang(MESH_F) / 3;
+    state i: int = 0;
+    state ia: int = 0;
+    state ib: int = 0;
+    state ic: int = 0;
+    state x0: float = 0.0;
+    state y0: float = 0.0;
+    state z0: float = 0.0;
+    state x1: float = 0.0;
+    state y1: float = 0.0;
+    state z1: float = 0.0;
+    state x2: float = 0.0;
+    state y2: float = 0.0;
+    state z2: float = 0.0;
+    state ex1: float = 0.0;
+    state ey1: float = 0.0;
+    state ez1: float = 0.0;
+    state ex2: float = 0.0;
+    state ey2: float = 0.0;
+    state ez2: float = 0.0;
+    state nx: float = 0.0;
+    state ny: float = 0.0;
+    state nz: float = 0.0;
+    state nl: float = 0.0;
+    state hasil: int = 0;
+
+    pb_tambah_teks(pb, "Flowform 0.1.0 STL biner (mm)");
+    selama (pb_panjang(pb) < 80) { pb_tambah_byte(pb, 32); }
+    ex_u32(pb, nt);
+    i = 0;
+    selama (i < nt) {
+        ia = daftar_ambil(MESH_F, i * 3) * 3;
+        ib = daftar_ambil(MESH_F, i * 3 + 1) * 3;
+        ic = daftar_ambil(MESH_F, i * 3 + 2) * 3;
+        x0 = daftar_f_ambil(MESH_V, ia); y0 = daftar_f_ambil(MESH_V, ia + 1); z0 = daftar_f_ambil(MESH_V, ia + 2);
+        x1 = daftar_f_ambil(MESH_V, ib); y1 = daftar_f_ambil(MESH_V, ib + 1); z1 = daftar_f_ambil(MESH_V, ib + 2);
+        x2 = daftar_f_ambil(MESH_V, ic); y2 = daftar_f_ambil(MESH_V, ic + 1); z2 = daftar_f_ambil(MESH_V, ic + 2);
+        ex1 = x1 - x0; ey1 = y1 - y0; ez1 = z1 - z0;
+        ex2 = x2 - x0; ey2 = y2 - y0; ez2 = z2 - z0;
+        nx = ey1 * ez2 - ez1 * ey2;
+        ny = ez1 * ex2 - ex1 * ez2;
+        nz = ex1 * ey2 - ey1 * ex2;
+        nl = akar(nx * nx + ny * ny + nz * nz);
+        jika (nl > 0.0) { nx = nx / nl; ny = ny / nl; nz = nz / nl; }
+        selain { nx = 0.0; ny = 0.0; nz = 0.0; }
+        ex_f32(pb, nx); ex_f32(pb, ny); ex_f32(pb, nz);
+        ex_f32(pb, x0); ex_f32(pb, y0); ex_f32(pb, z0);
+        ex_f32(pb, x1); ex_f32(pb, y1); ex_f32(pb, z1);
+        ex_f32(pb, x2); ex_f32(pb, y2); ex_f32(pb, z2);
+        pb_tambah_byte(pb, 0);
+        pb_tambah_byte(pb, 0);
+        i = i + 1;
+    }
+    hasil = pb_tulis_file(path, pb);
+    pb_bebas(pb);
+    kembali hasil;
+}
+
+publik fungsi ff_ekspor_stl_ascii(path: teks) -> int {
+    state pb: perakit = pb_baru();
+    state nt: int = daftar_panjang(MESH_F) / 3;
+    state i: int = 0;
+    state ia: int = 0;
+    state ib: int = 0;
+    state ic: int = 0;
+    state x0: float = 0.0;
+    state y0: float = 0.0;
+    state z0: float = 0.0;
+    state x1: float = 0.0;
+    state y1: float = 0.0;
+    state z1: float = 0.0;
+    state x2: float = 0.0;
+    state y2: float = 0.0;
+    state z2: float = 0.0;
+    state ex1: float = 0.0;
+    state ey1: float = 0.0;
+    state ez1: float = 0.0;
+    state ex2: float = 0.0;
+    state ey2: float = 0.0;
+    state ez2: float = 0.0;
+    state nx: float = 0.0;
+    state ny: float = 0.0;
+    state nz: float = 0.0;
+    state nl: float = 0.0;
+    state hasil: int = 0;
+
+    pb_tambah_teks(pb, "solid flowform\n");
+    i = 0;
+    selama (i < nt) {
+        ia = daftar_ambil(MESH_F, i * 3) * 3;
+        ib = daftar_ambil(MESH_F, i * 3 + 1) * 3;
+        ic = daftar_ambil(MESH_F, i * 3 + 2) * 3;
+        x0 = daftar_f_ambil(MESH_V, ia); y0 = daftar_f_ambil(MESH_V, ia + 1); z0 = daftar_f_ambil(MESH_V, ia + 2);
+        x1 = daftar_f_ambil(MESH_V, ib); y1 = daftar_f_ambil(MESH_V, ib + 1); z1 = daftar_f_ambil(MESH_V, ib + 2);
+        x2 = daftar_f_ambil(MESH_V, ic); y2 = daftar_f_ambil(MESH_V, ic + 1); z2 = daftar_f_ambil(MESH_V, ic + 2);
+        ex1 = x1 - x0; ey1 = y1 - y0; ez1 = z1 - z0;
+        ex2 = x2 - x0; ey2 = y2 - y0; ez2 = z2 - z0;
+        nx = ey1 * ez2 - ez1 * ey2;
+        ny = ez1 * ex2 - ex1 * ez2;
+        nz = ex1 * ey2 - ey1 * ex2;
+        nl = akar(nx * nx + ny * ny + nz * nz);
+        jika (nl > 0.0) { nx = nx / nl; ny = ny / nl; nz = nz / nl; }
+        selain { nx = 0.0; ny = 0.0; nz = 0.0; }
+        pb_tambah_teks(pb, "  facet normal ");
+        ex_angka(pb, nx); pb_tambah_byte(pb, 32); ex_angka(pb, ny); pb_tambah_byte(pb, 32); ex_angka(pb, nz);
+        pb_tambah_teks(pb, "\n    outer loop\n      vertex ");
+        ex_angka(pb, x0); pb_tambah_byte(pb, 32); ex_angka(pb, y0); pb_tambah_byte(pb, 32); ex_angka(pb, z0);
+        pb_tambah_teks(pb, "\n      vertex ");
+        ex_angka(pb, x1); pb_tambah_byte(pb, 32); ex_angka(pb, y1); pb_tambah_byte(pb, 32); ex_angka(pb, z1);
+        pb_tambah_teks(pb, "\n      vertex ");
+        ex_angka(pb, x2); pb_tambah_byte(pb, 32); ex_angka(pb, y2); pb_tambah_byte(pb, 32); ex_angka(pb, z2);
+        pb_tambah_teks(pb, "\n    endloop\n  endfacet\n");
+        i = i + 1;
+    }
+    pb_tambah_teks(pb, "endsolid flowform\n");
+    hasil = pb_tulis_file(path, pb);
+    pb_bebas(pb);
+    kembali hasil;
+}
+
+publik fungsi ff_ekspor_obj(path: teks) -> int {
+    state pb: perakit = pb_baru();
+    state nv: int = daftar_f_panjang(MESH_V) / 3;
+    state nt: int = daftar_panjang(MESH_F) / 3;
+    state i: int = 0;
+    state a: int = 0;
+    state b: int = 0;
+    state c: int = 0;
+    state hasil: int = 0;
+
+    pb_tambah_teks(pb, "# Flowform 0.1.0 OBJ (mm, Z-atas)\no mesh\n");
+    i = 0;
+    selama (i < nv) {
+        pb_tambah_teks(pb, "v ");
+        ex_angka(pb, daftar_f_ambil(MESH_V, i * 3)); pb_tambah_byte(pb, 32);
+        ex_angka(pb, daftar_f_ambil(MESH_V, i * 3 + 1)); pb_tambah_byte(pb, 32);
+        ex_angka(pb, daftar_f_ambil(MESH_V, i * 3 + 2));
+        pb_tambah_byte(pb, 10);
+        i = i + 1;
+    }
+    i = 0;
+    selama (i < nt) {
+        a = daftar_ambil(MESH_F, i * 3) + 1;
+        b = daftar_ambil(MESH_F, i * 3 + 1) + 1;
+        c = daftar_ambil(MESH_F, i * 3 + 2) + 1;
+        pb_tambah_teks(pb, "f ");
+        pb_tambah_int(pb, a); pb_tambah_byte(pb, 32);
+        pb_tambah_int(pb, b); pb_tambah_byte(pb, 32);
+        pb_tambah_int(pb, c);
+        pb_tambah_byte(pb, 10);
+        i = i + 1;
+    }
+    hasil = pb_tulis_file(path, pb);
+    pb_bebas(pb);
+    kembali hasil;
+}
+
+# GLB 2.0: POSITION float32 (meter, Y-atas) + indices uint32.
+publik fungsi ff_ekspor_glb(path: teks) -> int {
+    state nv: int = daftar_f_panjang(MESH_V) / 3;
+    state nt: int = daftar_panjang(MESH_F) / 3;
+    state bin: perakit = pb_baru();
+    state js: perakit = pb_baru();
+    state out: perakit = pb_baru();
+    state i: int = 0;
+    state gx: float = 0.0;
+    state gy: float = 0.0;
+    state gz: float = 0.0;
+    state fv: float = 0.0;
+    state mnx: float = 0.0;
+    state mny: float = 0.0;
+    state mnz: float = 0.0;
+    state mxx: float = 0.0;
+    state mxy: float = 0.0;
+    state mxz: float = 0.0;
+    state binlen: int = 0;
+    state jslen: int = 0;
+    state jspad: int = 0;
+    state total: int = 0;
+    state idx_bytes: int = 0;
+    state hasil: int = 0;
+    state pad: int = 0;
+    state outlen: int = 0;
+
+    # Buffer: posisi (nv*12 byte) lalu indeks (nt*12 byte).
+    i = 0;
+    selama (i < nv) {
+        gx = daftar_f_ambil(MESH_V, i * 3) * 0.001;
+        gy = daftar_f_ambil(MESH_V, i * 3 + 2) * 0.001;
+        gz = 0.0 - daftar_f_ambil(MESH_V, i * 3 + 1) * 0.001;
+        # nilai yang benar-benar tersimpan sebagai float32 untuk min/max
+        fv = f32_dari_bit(f32_bit(gx));
+        jika (i == 0) { mnx = fv; mxx = fv; } selain jika (fv < mnx) { mnx = fv; } selain jika (fv > mxx) { mxx = fv; }
+        ex_f32(bin, gx);
+        fv = f32_dari_bit(f32_bit(gy));
+        jika (i == 0) { mny = fv; mxy = fv; } selain jika (fv < mny) { mny = fv; } selain jika (fv > mxy) { mxy = fv; }
+        ex_f32(bin, gy);
+        fv = f32_dari_bit(f32_bit(gz));
+        jika (i == 0) { mnz = fv; mxz = fv; } selain jika (fv < mnz) { mnz = fv; } selain jika (fv > mxz) { mxz = fv; }
+        ex_f32(bin, gz);
+        i = i + 1;
+    }
+    idx_bytes = nt * 3 * 4;
+    i = 0;
+    selama (i < nt * 3) {
+        ex_u32(bin, daftar_ambil(MESH_F, i));
+        i = i + 1;
+    }
+    binlen = pb_panjang(bin);
+
+    # JSON glTF minimal
+    json_pb_objek_awal(js);
+    json_pb_kunci(js, "asset");
+    json_pb_objek_awal(js);
+    json_pb_kunci(js, "version"); json_pb_teks(js, "2.0"); json_pb_koma(js);
+    json_pb_kunci(js, "generator"); json_pb_teks(js, "Flowform 0.1.0");
+    json_pb_objek_tutup(js); json_pb_koma(js);
+    json_pb_kunci(js, "scene"); json_pb_int(js, 0); json_pb_koma(js);
+    json_pb_kunci(js, "scenes"); json_pb_array_awal(js);
+    json_pb_objek_awal(js); json_pb_kunci(js, "nodes"); json_pb_array_awal(js); json_pb_int(js, 0); json_pb_array_tutup(js); json_pb_objek_tutup(js);
+    json_pb_array_tutup(js); json_pb_koma(js);
+    json_pb_kunci(js, "nodes"); json_pb_array_awal(js);
+    json_pb_objek_awal(js); json_pb_kunci(js, "mesh"); json_pb_int(js, 0); json_pb_objek_tutup(js);
+    json_pb_array_tutup(js); json_pb_koma(js);
+    json_pb_kunci(js, "meshes"); json_pb_array_awal(js);
+    json_pb_objek_awal(js); json_pb_kunci(js, "primitives"); json_pb_array_awal(js);
+    json_pb_objek_awal(js); json_pb_kunci(js, "attributes"); json_pb_objek_awal(js);
+    json_pb_kunci(js, "POSITION"); json_pb_int(js, 0); json_pb_objek_tutup(js); json_pb_koma(js);
+    json_pb_kunci(js, "indices"); json_pb_int(js, 1); json_pb_koma(js);
+    json_pb_kunci(js, "mode"); json_pb_int(js, 4);
+    json_pb_objek_tutup(js); json_pb_array_tutup(js); json_pb_objek_tutup(js);
+    json_pb_array_tutup(js); json_pb_koma(js);
+    json_pb_kunci(js, "buffers"); json_pb_array_awal(js);
+    json_pb_objek_awal(js); json_pb_kunci(js, "byteLength"); json_pb_int(js, binlen); json_pb_objek_tutup(js);
+    json_pb_array_tutup(js); json_pb_koma(js);
+    json_pb_kunci(js, "bufferViews"); json_pb_array_awal(js);
+    json_pb_objek_awal(js);
+    json_pb_kunci(js, "buffer"); json_pb_int(js, 0); json_pb_koma(js);
+    json_pb_kunci(js, "byteOffset"); json_pb_int(js, 0); json_pb_koma(js);
+    json_pb_kunci(js, "byteLength"); json_pb_int(js, nv * 12); json_pb_koma(js);
+    json_pb_kunci(js, "target"); json_pb_int(js, 34962);
+    json_pb_objek_tutup(js); json_pb_koma(js);
+    json_pb_objek_awal(js);
+    json_pb_kunci(js, "buffer"); json_pb_int(js, 0); json_pb_koma(js);
+    json_pb_kunci(js, "byteOffset"); json_pb_int(js, nv * 12); json_pb_koma(js);
+    json_pb_kunci(js, "byteLength"); json_pb_int(js, idx_bytes); json_pb_koma(js);
+    json_pb_kunci(js, "target"); json_pb_int(js, 34963);
+    json_pb_objek_tutup(js);
+    json_pb_array_tutup(js); json_pb_koma(js);
+    json_pb_kunci(js, "accessors"); json_pb_array_awal(js);
+    json_pb_objek_awal(js);
+    json_pb_kunci(js, "bufferView"); json_pb_int(js, 0); json_pb_koma(js);
+    json_pb_kunci(js, "componentType"); json_pb_int(js, 5126); json_pb_koma(js);
+    json_pb_kunci(js, "count"); json_pb_int(js, nv); json_pb_koma(js);
+    json_pb_kunci(js, "type"); json_pb_teks(js, "VEC3"); json_pb_koma(js);
+    json_pb_kunci(js, "min"); json_pb_array_awal(js);
+    ex_angka_persis(js, mnx); json_pb_koma(js); ex_angka_persis(js, mny); json_pb_koma(js); ex_angka_persis(js, mnz);
+    json_pb_array_tutup(js); json_pb_koma(js);
+    json_pb_kunci(js, "max"); json_pb_array_awal(js);
+    ex_angka_persis(js, mxx); json_pb_koma(js); ex_angka_persis(js, mxy); json_pb_koma(js); ex_angka_persis(js, mxz);
+    json_pb_array_tutup(js);
+    json_pb_objek_tutup(js); json_pb_koma(js);
+    json_pb_objek_awal(js);
+    json_pb_kunci(js, "bufferView"); json_pb_int(js, 1); json_pb_koma(js);
+    json_pb_kunci(js, "componentType"); json_pb_int(js, 5125); json_pb_koma(js);
+    json_pb_kunci(js, "count"); json_pb_int(js, nt * 3); json_pb_koma(js);
+    json_pb_kunci(js, "type"); json_pb_teks(js, "SCALAR");
+    json_pb_objek_tutup(js);
+    json_pb_array_tutup(js);
+    json_pb_objek_tutup(js);
+
+    jslen = pb_panjang(js);
+    jspad = jslen;
+    selama ((jspad % 4) != 0) { jspad = jspad + 1; }
+    total = 12 + 8 + jspad + 8 + binlen;
+
+    pb_tambah_teks(out, "glTF");
+    ex_u32(out, 2);
+    ex_u32(out, total);
+    ex_u32(out, jspad);
+    pb_tambah_teks(out, "JSON");
+    pb_tambah_teks(out, pb_ke_teks(js));
+    selama (pb_panjang(out) < 20 + jspad) { pb_tambah_byte(out, 32); }
+    ex_u32(out, binlen);
+    pb_tambah_teks(out, "BIN");
+    pb_tambah_byte(out, 0);
+    pb_tambah_teks(out, pb_ke_teks(bin));
+    selama ((pb_panjang(out) % 4) != 0) { pb_tambah_byte(out, 0); }
+    # total harus sama dengan panjang out
+    outlen = pb_panjang(out);
+    jika (outlen != total) {
+        # perbaiki header total (byte 8..11)
+        pb_bebas(out); pb_bebas(js); pb_bebas(bin);
+        kembali -1;
+    }
+    hasil = pb_tulis_file(path, out);
+    pb_bebas(out); pb_bebas(js); pb_bebas(bin);
+    kembali hasil;
+}

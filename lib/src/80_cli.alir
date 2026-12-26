@@ -1,0 +1,313 @@
+# ff_cli — antarmuka baris perintah inti Flowform (Fase 1).
+# Semua keluaran satu baris JSON di stdout. Kode keluar terdokumentasi di
+# docs/KODE-GALAT.md: 0 sukses, 1 galat domain umum, 2 argumen CLI,
+# 3 desain/bahan, 4 geometri/mesh, 5 tulis berkas, 6 periksa tidak lulus.
+
+fungsi cli_galat(kode: teks, pesan: teks, baris: int, saran: teks, keluar_kode: int) -> int {
+    state pb: perakit = pb_baru();
+    json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "ok"); json_pb_bool(pb, salah); json_pb_koma(pb);
+    json_pb_kunci(pb, "galat"); json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "kode"); json_pb_teks(pb, kode); json_pb_koma(pb);
+    json_pb_kunci(pb, "pesan"); json_pb_teks(pb, pesan); json_pb_koma(pb);
+    json_pb_kunci(pb, "baris"); json_pb_int(pb, baris); json_pb_koma(pb);
+    json_pb_kunci(pb, "saran"); json_pb_teks(pb, saran);
+    json_pb_objek_tutup(pb); json_pb_objek_tutup(pb);
+    cetak_teks(pb_ke_teks(pb));
+    pb_bebas(pb);
+    kembali keluar_kode;
+}
+
+fungsi cli_ke_int(t: teks) -> int {
+    state i: int = 0;
+    state n: int = 0;
+    state c: int = 0;
+    state len: int = panjang(t);
+    jika (len <= 0 || len > 9) { kembali -1; }
+    selama (i < len) {
+        c = byte_teks(t, i);
+        jika (c < 48 || c > 57) { kembali -1; }
+        n = n * 10 + (c - 48);
+        i = i + 1;
+    }
+    kembali n;
+}
+
+fungsi cli_gabung_jalur(dir: teks, nama: teks) -> teks {
+    state len: int = panjang(dir);
+    state akhir: int = 0;
+    jika (len == 0) { kembali nama; }
+    akhir = byte_teks(dir, len - 1);
+    jika (akhir == 47) { kembali teks_gabung(dir, nama); }
+    kembali teks_gabung(teks_gabung(dir, "/"), nama);
+}
+
+fungsi cli_tulis_metrik(pb: perakit, tebal: float) -> int {
+    state rho: float = ff_material_kerapatan(FF_BAHAN);
+    state massa: float = M_VOLUME / 1000.0 * rho;
+    json_pb_kunci(pb, "metrik"); json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "volume_mm3"); ex_angka_tetap(pb, M_VOLUME, 6); json_pb_koma(pb);
+    json_pb_kunci(pb, "volume_cm3"); ex_angka_tetap(pb, M_VOLUME / 1000.0, 6); json_pb_koma(pb);
+    json_pb_kunci(pb, "massa_g"); ex_angka_tetap(pb, massa, 6); json_pb_koma(pb);
+    json_pb_kunci(pb, "luas_permukaan_mm2"); ex_angka_tetap(pb, M_LUAS, 6); json_pb_koma(pb);
+    json_pb_kunci(pb, "pusat_gravitasi_mm"); json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "x"); ex_angka_tetap(pb, M_CX, 6); json_pb_koma(pb);
+    json_pb_kunci(pb, "y"); ex_angka_tetap(pb, M_CY, 6); json_pb_koma(pb);
+    json_pb_kunci(pb, "z"); ex_angka_tetap(pb, M_CZ, 6);
+    json_pb_objek_tutup(pb); json_pb_koma(pb);
+    json_pb_kunci(pb, "kotak_pembatas_mm"); json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "min"); json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "x"); ex_angka_tetap(pb, M_MINX, 6); json_pb_koma(pb);
+    json_pb_kunci(pb, "y"); ex_angka_tetap(pb, M_MINY, 6); json_pb_koma(pb);
+    json_pb_kunci(pb, "z"); ex_angka_tetap(pb, M_MINZ, 6);
+    json_pb_objek_tutup(pb); json_pb_koma(pb);
+    json_pb_kunci(pb, "maks"); json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "x"); ex_angka_tetap(pb, M_MAXX, 6); json_pb_koma(pb);
+    json_pb_kunci(pb, "y"); ex_angka_tetap(pb, M_MAXY, 6); json_pb_koma(pb);
+    json_pb_kunci(pb, "z"); ex_angka_tetap(pb, M_MAXZ, 6);
+    json_pb_objek_tutup(pb);
+    json_pb_objek_tutup(pb); json_pb_koma(pb);
+    json_pb_kunci(pb, "tebal_dinding_min_mm"); ex_angka_tetap(pb, tebal, 4); json_pb_koma(pb);
+    json_pb_kunci(pb, "tebal_metode"); json_pb_teks(pb, "sdf_sampel_192_arah_normal"); json_pb_koma(pb);
+    json_pb_kunci(pb, "tebal_batas_maks_mm"); ex_angka_tetap(pb, 50.0, 4);
+    json_pb_objek_tutup(pb);
+    kembali 0;
+}
+
+fungsi cli_tulis_mesh(pb: perakit) -> int {
+    json_pb_kunci(pb, "mesh"); json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "titik"); json_pb_int(pb, MESH_NV); json_pb_koma(pb);
+    json_pb_kunci(pb, "segitiga"); json_pb_int(pb, MESH_NF); json_pb_koma(pb);
+    json_pb_kunci(pb, "tertutup"); json_pb_bool(pb, M_TERTUTUP == 1); json_pb_koma(pb);
+    json_pb_kunci(pb, "manifold"); json_pb_bool(pb, M_MANIFOLD == 1); json_pb_koma(pb);
+    json_pb_kunci(pb, "orientasi_keluar"); json_pb_bool(pb, M_ORIENTASI == 1); json_pb_koma(pb);
+    json_pb_kunci(pb, "sisi_batas"); json_pb_int(pb, M_SISI_BATAS); json_pb_koma(pb);
+    json_pb_kunci(pb, "sisi_tak_manifold"); json_pb_int(pb, M_SISI_TAK_MANIFOLD); json_pb_koma(pb);
+    json_pb_kunci(pb, "segitiga_degenerat"); json_pb_int(pb, M_SEGITIGA_DEGENERAT);
+    json_pb_objek_tutup(pb);
+    kembali 0;
+}
+
+# Ekspor berkas sesuai format; mengembalikan 0 sukses, -1 format tidak dikenal,
+# -2 gagal menulis. Mengisi jumlah byte di global CLI_BYTE dan nama di CLI_BERKAS.
+publik state CLI_BYTE: int = 0;
+publik state CLI_BERKAS: teks = "";
+publik state CLI_FORMAT: teks = "";
+
+fungsi cli_ekspor_berkas(format: teks, dir: teks) -> int {
+    state j: teks = "";
+    state n: int = 0;
+    state fmt: teks = format;
+    CLI_BYTE = 0; CLI_BERKAS = ""; CLI_FORMAT = fmt;
+    jika (teks_eq(fmt, "stl")) {
+        j = cli_gabung_jalur(dir, "mesh.stl");
+        n = ff_ekspor_stl_biner(j);
+    } selain jika (teks_eq(fmt, "stl-ascii")) {
+        j = cli_gabung_jalur(dir, "mesh_ascii.stl");
+        n = ff_ekspor_stl_ascii(j);
+    } selain jika (teks_eq(fmt, "obj")) {
+        j = cli_gabung_jalur(dir, "mesh.obj");
+        n = ff_ekspor_obj(j);
+    } selain jika (teks_eq(fmt, "glb")) {
+        j = cli_gabung_jalur(dir, "mesh.glb");
+        n = ff_ekspor_glb(j);
+    } selain {
+        kembali -1;
+    }
+    jika (n < 0) { kembali -2; }
+    CLI_BYTE = n;
+    CLI_BERKAS = j;
+    kembali 0;
+}
+
+fungsi cli_bentuk_galat_mesh(st: int) -> int {
+    state kode: teks = "E_MESH";
+    state pesan: teks = ff_mesh_status_pesan(st);
+    state saran: teks = "periksa bentuk SDF dan parameter desain";
+    jika (st == 2) {
+        kode = "E_RESOLUSI";
+        saran = "pakai --resolusi antara 8 dan 160";
+    } selain jika (st == 3) {
+        kode = "E_BATAS";
+        saran = "pastikan kotak pembatas manual valid (min < maks)";
+    } selain jika (st == 4) {
+        kode = "E_MESH_KOSONG";
+        saran = "periksa posisi/ukuran primitif dan ff_bentuk(root)";
+    } selain jika (st == 5) {
+        kode = "E_MESH_BATAS";
+        saran = "turunkan resolusi atau sederhanakan bentuk";
+    } selain jika (st == 6) {
+        kode = "E_MESH_TERBUKA";
+        saran = "perbesar kotak pembatas atau perbaiki bentuk yang menyentuh batas";
+    }
+    kembali cli_galat(kode, pesan, 0, saran, 4);
+}
+
+publik fungsi ff_cli_main() -> int {
+    state perintah: teks = "";
+    state resolusi: int = FF_RESOLUSI_BAWAAN;
+    state keluar: teks = ".";
+    state format: teks = "stl";
+    state desain: teks = "";
+    state i: int = 0;
+    state a: teks = "";
+    state val: int = 0;
+    state st: int = 0;
+    state tulis: int = 0;
+    state menulis: int = 0;
+    state tebal: float = 0.0;
+    state lulus: int = 0;
+    state pb: perakit = pb_baru();
+    state rho: float = 0.0;
+
+    jika (argc() < 2) {
+        pb_bebas(pb);
+        kembali cli_galat("E_ARGUMEN", "perintah tidak diberikan", 0,
+                          "pakai: flowform <bangun|ukur|periksa|ekspor> [opsi]", 2);
+    }
+    perintah = arg(1);
+    i = 2;
+    selama (i < argc()) {
+        a = arg(i);
+        jika (teks_eq(a, "--resolusi")) {
+            jika (i + 1 >= argc()) {
+                pb_bebas(pb);
+                kembali cli_galat("E_ARGUMEN", "--resolusi butuh angka", 0,
+                                  "contoh: --resolusi 64", 2);
+            }
+            val = cli_ke_int(arg(i + 1));
+            jika (val < 0) {
+                pb_bebas(pb);
+                kembali cli_galat("E_ARGUMEN", "nilai --resolusi bukan bilangan bulat", 0,
+                                  "pakai bilangan bulat 8..160", 2);
+            }
+            resolusi = val;
+            i = i + 2;
+        } selain jika (teks_eq(a, "--keluar")) {
+            jika (i + 1 >= argc()) {
+                pb_bebas(pb);
+                kembali cli_galat("E_ARGUMEN", "--keluar butuh direktori", 0,
+                                  "contoh: --keluar /tmp/keluaran", 2);
+            }
+            keluar = arg(i + 1);
+            i = i + 2;
+        } selain jika (teks_eq(a, "--format")) {
+            jika (i + 1 >= argc()) {
+                pb_bebas(pb);
+                kembali cli_galat("E_ARGUMEN", "--format butuh nilai", 0,
+                                  "format: stl, stl-ascii, obj, glb", 2);
+            }
+            format = arg(i + 1);
+            i = i + 2;
+        } selain jika (teks_eq(a, "--desain")) {
+            jika (i + 1 >= argc()) {
+                pb_bebas(pb);
+                kembali cli_galat("E_ARGUMEN", "--desain butuh jalur", 0,
+                                  "contoh: --desain examples/botol.alir", 2);
+            }
+            desain = arg(i + 1);
+            i = i + 2;
+        } selain {
+            pb_bebas(pb);
+            kembali cli_galat("E_OPTION", teks_gabung("opsi tidak dikenal: ", a), 0,
+                              "opsi yang didukung: --resolusi N --keluar DIR --format F --desain PATH", 2);
+        }
+    }
+    jika (!(teks_eq(perintah, "bangun") || teks_eq(perintah, "ukur") ||
+           teks_eq(perintah, "periksa") || teks_eq(perintah, "ekspor"))) {
+        pb_bebas(pb);
+        kembali cli_galat("E_PERINTAH", teks_gabung("perintah tidak dikenal: ", perintah), 0,
+                          "pakai: bangun | ukur | periksa | ekspor", 2);
+    }
+    jika (!g_valid(FF_ROOT)) {
+        pb_bebas(pb);
+        kembali cli_galat("E_BENTUK", "desain tidak mendaftarkan bentuk yang valid", 0,
+                          "panggil ff_bentuk(root) di akhir berkas desain", 3);
+    }
+    jika (!ff_material_ada(FF_BAHAN)) {
+        pb_bebas(pb);
+        kembali cli_galat("E_BAHAN", teks_gabung("bahan tidak dikenal: ", FF_BAHAN), 0,
+                          "pakai bahan yang terdaftar di lib/unsur/material.alir", 3);
+    }
+    jika (teks_eq(perintah, "ekspor")) {
+        jika (!(teks_eq(format, "stl") || teks_eq(format, "stl-ascii") ||
+               teks_eq(format, "obj") || teks_eq(format, "glb"))) {
+            pb_bebas(pb);
+            kembali cli_galat("E_FORMAT", teks_gabung("format ekspor tidak dikenal: ", format), 0,
+                              "format: stl, stl-ascii, obj, glb", 2);
+        }
+    }
+
+    st = ff_mesh_bangun(FF_ROOT, resolusi);
+    jika (st != 0) {
+        pb_bebas(pb);
+        kembali cli_bentuk_galat_mesh(st);
+    }
+    tebal = ff_mesh_tebal_min(FF_ROOT, 192, 50.0);
+    tulis = 0;
+    menulis = 0;
+    jika (teks_eq(perintah, "bangun")) {
+        tulis = cli_ekspor_berkas("stl", keluar);
+        menulis = 1;
+    } selain jika (teks_eq(perintah, "ekspor")) {
+        tulis = cli_ekspor_berkas(format, keluar);
+        menulis = 1;
+    }
+    jika (tulis == -1) {
+        pb_bebas(pb);
+        kembali cli_galat("E_FORMAT", teks_gabung("format ekspor tidak dikenal: ", format), 0,
+                          "format: stl, stl-ascii, obj, glb", 2);
+    }
+    jika (tulis == -2) {
+        pb_bebas(pb);
+        kembali cli_galat("E_TULIS", teks_gabung("gagal menulis berkas di direktori: ", keluar), 0,
+                          "periksa direktori keluaran ada dan dapat ditulis", 5);
+    }
+
+    rho = ff_material_kerapatan(FF_BAHAN);
+    lulus = 0;
+    jika (M_TERTUTUP == 1 && M_MANIFOLD == 1 && M_ORIENTASI == 1 &&
+         M_SEGITIGA_DEGENERAT == 0 && tebal > 0.0) {
+        lulus = 1;
+    }
+
+    json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "ok"); json_pb_bool(pb, benar); json_pb_koma(pb);
+    json_pb_kunci(pb, "versi"); json_pb_teks(pb, FF_VERSI); json_pb_koma(pb);
+    json_pb_kunci(pb, "alir"); json_pb_teks(pb, "3.7.1"); json_pb_koma(pb);
+    json_pb_kunci(pb, "perintah"); json_pb_teks(pb, perintah); json_pb_koma(pb);
+    jika (panjang(desain) > 0) {
+        json_pb_kunci(pb, "desain"); json_pb_teks(pb, desain); json_pb_koma(pb);
+    }
+    json_pb_kunci(pb, "resolusi"); json_pb_int(pb, resolusi); json_pb_koma(pb);
+    json_pb_kunci(pb, "bahan"); json_pb_teks(pb, FF_BAHAN); json_pb_koma(pb);
+    json_pb_kunci(pb, "kerapatan_g_cm3"); ex_angka_tetap(pb, rho, 6); json_pb_koma(pb);
+    cli_tulis_metrik(pb, tebal); json_pb_koma(pb);
+    cli_tulis_mesh(pb);
+    jika (tulis == 0 && menulis == 1) {
+        json_pb_koma(pb);
+        json_pb_kunci(pb, "berkas"); json_pb_objek_awal(pb);
+        json_pb_kunci(pb, "format"); json_pb_teks(pb, CLI_FORMAT); json_pb_koma(pb);
+        json_pb_kunci(pb, "path"); json_pb_teks(pb, CLI_BERKAS); json_pb_koma(pb);
+        json_pb_kunci(pb, "byte"); json_pb_int(pb, CLI_BYTE);
+        json_pb_objek_tutup(pb);
+    }
+    jika (teks_eq(perintah, "periksa")) {
+        json_pb_koma(pb);
+        json_pb_kunci(pb, "lulus"); json_pb_bool(pb, lulus == 1);
+        json_pb_koma(pb);
+        json_pb_kunci(pb, "pemeriksaan"); json_pb_objek_awal(pb);
+        json_pb_kunci(pb, "mesh_tertutup"); json_pb_bool(pb, M_TERTUTUP == 1); json_pb_koma(pb);
+        json_pb_kunci(pb, "manifold"); json_pb_bool(pb, M_MANIFOLD == 1); json_pb_koma(pb);
+        json_pb_kunci(pb, "orientasi_keluar"); json_pb_bool(pb, M_ORIENTASI == 1); json_pb_koma(pb);
+        json_pb_kunci(pb, "tanpa_segitiga_degenerat"); json_pb_bool(pb, M_SEGITIGA_DEGENERAT == 0); json_pb_koma(pb);
+        json_pb_kunci(pb, "bahan_dikenal"); json_pb_bool(pb, benar); json_pb_koma(pb);
+        json_pb_kunci(pb, "tebal_dinding_terdeteksi"); json_pb_bool(pb, tebal > 0.0);
+        json_pb_objek_tutup(pb);
+    }
+    json_pb_objek_tutup(pb);
+    cetak_teks(pb_ke_teks(pb));
+    pb_bebas(pb);
+    jika (teks_eq(perintah, "periksa") && lulus == 0) { kembali 6; }
+    kembali 0;
+}

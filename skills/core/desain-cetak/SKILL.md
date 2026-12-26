@@ -1,0 +1,60 @@
+---
+name: desain-cetak
+description: Memeriksa kelayakan cetak/ekspor desain Flowform Fase 1 dengan flowform periksa, memahami metrik mesh (tertutup, manifold, ketebalan dinding aproksimasi), dan mengekspor STL/OBJ/GLB untuk dicetak atau dipratinjau.
+---
+
+# desain-cetak — memeriksa dan mengekspor desain
+
+## Perintah
+
+```sh
+./bin/flowform periksa examples/braket.alir --resolusi 64
+./bin/flowform bangun  examples/braket.alir --resolusi 64 --keluar out/   # out/mesh.stl (biner, mm)
+./bin/flowform ekspor  examples/braket.alir --resolusi 64 --format obj --keluar out/
+./bin/flowform ekspor  examples/braket.alir --resolusi 64 --format glb --keluar out/
+./bin/flowform ekspor  examples/braket.alir --resolusi 64 --format stl-ascii --keluar out/
+```
+
+Kode keluar: 0 sukses; 2 argumen CLI; 3 desain/bahan; 4 geometri/mesh;
+5 tulis berkas; 6 `periksa` tidak lulus; 70 panic runtime Alir.
+
+## Membaca JSON `periksa`
+
+```json
+{"ok":true,"lulus":true,
+ "metrik":{"volume_mm3":...,"massa_g":...,"tebal_dinding_min_mm":...},
+ "mesh":{"titik":...,"segitiga":...,"tertutup":true,"manifold":true,
+         "orientasi_keluar":true,"sisi_batas":0,"sisi_tak_manifold":0},
+ "pemeriksaan":{"mesh_tertutup":true,"manifold":true,"orientasi_keluar":true,
+                "tanpa_segitiga_degenerat":true,"bahan_dikenal":true,
+                "tebal_dinding_terdeteksi":true}}
+```
+
+`lulus:true` berarti semua pemeriksaan di atas lolos. Itu **bukan** jaminan
+cetak: belum ada pemeriksaan overhang, jembatan, dukungan, atau mode Real
+Physics (Fase 5).
+
+## Ekspor
+
+- **STL biner** (`mesh.stl`): mm, float32 little-endian, header 80 byte.
+- **STL ASCII** (`mesh_ascii.stl`), **OBJ** (`mesh.obj`): mm, Z-atas.
+- **GLB** (`mesh.glb`): glTF 2.0, **meter**, **Y-atas**:
+  `(x_mm, z_mm, -y_mm) * 0.001`. Tanpa material/tekstur; hanya POSITION dan
+  indices uint32. Validasi dilakukan pembaca uji `scripts/validasi_ekspor.py`.
+
+## Ketebalan dinding
+
+`tebal_dinding_min_mm` adalah **aproksimasi** (192 sampel titik permukaan,
+berjalan ke dalam sepanjang -gradien SDF sampai field kembali >= 0, batas
+50 mm). Galat bergantung resolusi grid dan bentuk; detail di
+`docs/KETEBALAN.md`. Untuk dinding 2.5 mm gunakan resolusi >= 96; di bawah
+itu dinding dapat tidak terdeteksi atau berubah bentuk.
+
+## Jebakan
+
+- Jangan pakai istilah "Verified Physics" untuk Fase 1: mode Real Physics
+  dan pemeriksaan fisika analitik baru Fase 5.
+- Jangan menganggap volume dari resolusi 32–48 akurat untuk benda berdinding
+  tipis; bandingkan dua resolusi bila ragu.
+- `bangun`/`ekspor` gagal dengan `E_TULIS` bila direktori `--keluar` tidak
+  ada/dapat ditulis; `bin/flowform` membuat direktori bila memungkinkan.

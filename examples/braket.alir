@@ -1,0 +1,41 @@
+# examples/braket.alir — braket siku aluminium dengan lubang baut.
+# Satuan mm; Z ke atas. Jalankan: flowform ukur examples/braket.alir
+# atau: flowform bangun examples/braket.alir --keluar out/
+impor "../lib/ff_alir.alir";
+
+# @param panjang min=40 maks=160 langkah=1 satuan=mm
+state panjang: float = 80.0;
+# @param lebar min=20 maks=80 langkah=1 satuan=mm
+state lebar: float = 40.0;
+# @param tebal min=2 maks=12 langkah=0.5 satuan=mm
+state tebal: float = 6.0;
+# @param tinggi min=20 maks=120 langkah=1 satuan=mm
+state tinggi: float = 50.0;
+# @param radius_lubang min=1 maks=10 langkah=0.5 satuan=mm
+state radius_lubang: float = 4.0;
+
+ff_bahan("aluminium");
+
+# Pelat dasar: x 0..panjang, y -lebar/2..lebar/2, z 0..tebal
+state pelat_dasar: int = ff_sdf_kotak(panjang * 0.5, 0.0, tebal * 0.5,
+                                      panjang * 0.5, lebar * 0.5, tebal * 0.5);
+# Pelat tegak: x 0..tebal, z 0..tinggi
+state pelat_tegak: int = ff_sdf_kotak(tebal * 0.5, 0.0, tinggi * 0.5,
+                                      tebal * 0.5, lebar * 0.5, tinggi * 0.5);
+state siku: int = ff_sdf_gabung(pelat_dasar, pelat_tegak);
+
+# Dua lubang baut menembus pelat dasar (sumbu Z)
+state lubang_1: int = ff_sdf_silinder(panjang * 0.55, 0.0, tebal * 0.5,
+                                      radius_lubang, tebal * 4.0 + 2.0, 2);
+state lubang_2: int = ff_sdf_silinder(panjang * 0.82, 0.0, tebal * 0.5,
+                                      radius_lubang, tebal * 4.0 + 2.0, 2);
+# Satu lubang pada pelat tegak (sumbu X)
+state lubang_3: int = ff_sdf_silinder(tebal * 0.5, 0.0, tinggi * 0.66,
+                                      radius_lubang * 1.25, tebal * 4.0 + 2.0, 0);
+
+state siku_1: int = ff_sdf_kurang(siku, lubang_1);
+state siku_2: int = ff_sdf_kurang(siku_1, lubang_2);
+state akar: int = ff_sdf_kurang(siku_2, lubang_3);
+
+ff_bentuk(akar);
+keluar(ff_cli_main());
