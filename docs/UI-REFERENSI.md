@@ -188,3 +188,25 @@ berlapis dihapus. Yang berlaku sekarang:
   ponsel 390×844 memakai tab bawah (Inspector / Berkas & bahan) dengan satu
   panel aktif. Semua diuji `tests/ui_playwright.mjs` (nol overflow, nol teks
   terpotong tanpa tooltip, nol galat konsol, kontras WCAG AA lolos).
+
+## Rev6 — Sistem Tipografi Inter + JetBrains Mono
+
+- **Google Fonts**: `Inter` (400/500/600) untuk seluruh UI (`--font-sans:
+  "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`) dan
+  `JetBrains Mono` (400/500/600) untuk angka/kode teknis (`--font-mono:
+  "JetBrains Mono", "Fira Code", monospace`), dimuat di `<head>` dengan
+  `preconnect`.
+- **Pemakaian ketat**: sidebar Explorer, tab dokumen, breadcrumb, judul
+  seksi/grup, nama parameter, nama bahan/skill, tombol, dan teks bantuan
+  memakai Inter. Monospace hanya untuk nilai angka parameter (`12.5px`,
+  weight 500, `#F3F4F6`), satuan (`11px`, `#6B7280`), densitas, hitungan,
+  dimensi viewport, serta status bar teknis; `font-variant-numeric:
+  tabular-nums` aktif pada angka.
+- **Hierarki**: header seksi/grup 11px/600/`0.06em`/uppercase `#8E929B`
+  dengan jarak 10px antar grup parameter; item file & nama parameter 13px
+  Inter 400 (500 saat aktif) `#E2E4E9`.
+- **Status bar 26px**: 11.5px JetBrains Mono dengan pemisah vertikal
+  `1px solid #2E3138`; massa/dimensi/build-info disembunyikan lebih awal di
+  layar sempit agar peringatan tetap terbaca.
+- Font rendering `antialiased` / `grayscale` / `optimizeLegibility` tetap
+  aktif di `body`.
