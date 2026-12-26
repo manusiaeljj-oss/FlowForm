@@ -1366,9 +1366,16 @@ int main(int argc, char **argv) {
     if (getsockname(srv, (struct sockaddr *)&addr, &alen) != 0) { perror("getsockname"); close(srv); return 1; }
     int actual_port = ntohs(addr.sin_port);
 
-    signal(SIGINT, tangani_sinyal);
-    signal(SIGTERM, tangani_sinyal);
-    signal(SIGPIPE, SIG_IGN);
+    {
+        struct sigaction sa;
+        memset(&sa, 0, sizeof(sa));
+        sa.sa_handler = tangani_sinyal;
+        sigemptyset(&sa.sa_mask);
+        sa.sa_flags = 0; /* tanpa SA_RESTART agar accept() terputus saat sinyal */
+        sigaction(SIGINT, &sa, NULL);
+        sigaction(SIGTERM, &sa, NULL);
+        signal(SIGPIPE, SIG_IGN);
+    }
 
     printf("FLOWFORM_URL=http://127.0.0.1:%d/\n", actual_port);
     fflush(stdout);

@@ -205,7 +205,12 @@ try {
     try { fs.writeFileSync(DESAIN_BRAket, asliBraket); } catch (e) { console.error('gagal memulihkan braket:', e); }
   }
   if (browser) await browser.close().catch(() => {});
-  if (server) { server.kill('SIGTERM'); await new Promise((r) => setTimeout(r, 150)); }
+  if (server && server.exitCode === null) {
+    const selesai = new Promise((r) => server.once('exit', r));
+    server.kill('SIGTERM');
+    await Promise.race([selesai, new Promise((r) => setTimeout(r, 1500))]);
+    if (server.exitCode === null) server.kill('SIGKILL');
+  }
 }
 
 function tulisHasil(obj) {
