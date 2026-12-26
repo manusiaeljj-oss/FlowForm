@@ -137,13 +137,13 @@ function terapkanTataLetak() {
   const tr = $('toggle-right');
   if (tl) {
     tl.setAttribute('aria-expanded', String(!layout.leftCollapsed));
-    tl.setAttribute('aria-label', layout.leftCollapsed ? 'Tampilkan panel kiri' : 'Lipat panel kiri');
-    tl.title = layout.leftCollapsed ? 'Tampilkan panel kiri ([)' : 'Lipat panel kiri ([)';
+    tl.setAttribute('aria-label', layout.leftCollapsed ? 'Tampilkan sidebar kiri' : 'Lipat sidebar kiri');
+    tl.title = layout.leftCollapsed ? 'Tampilkan sidebar kiri ([)' : 'Lipat sidebar kiri ([)';
   }
   if (tr) {
     tr.setAttribute('aria-expanded', String(!layout.rightCollapsed));
-    tr.setAttribute('aria-label', layout.rightCollapsed ? 'Tampilkan panel kanan' : 'Lipat panel kanan');
-    tr.title = layout.rightCollapsed ? 'Tampilkan panel kanan (])' : 'Lipat panel kanan (])';
+    tr.setAttribute('aria-label', layout.rightCollapsed ? 'Tampilkan inspector kanan' : 'Lipat inspector kanan');
+    tr.title = layout.rightCollapsed ? 'Tampilkan inspector kanan (])' : 'Lipat inspector kanan (])';
   }
   const rl = $('resizer-left');
   const rr = $('resizer-right');
@@ -166,7 +166,7 @@ function pasangResizer(id, sisi, prop, min, maks) {
   let mulaiW = 0;
   let aktif = false;
   el.addEventListener('pointerdown', (e) => {
-    if (window.matchMedia('(max-width: 860px)').matches) return;
+    if (window.matchMedia('(max-width: 1099px)').matches) return;
     if (sisi === 'kiri' && layout.leftCollapsed) togglePanel('kiri');
     if (sisi === 'kanan' && layout.rightCollapsed) togglePanel('kanan');
     aktif = true;
@@ -210,12 +210,11 @@ function pasangResizer(id, sisi, prop, min, maks) {
   });
 }
 function pasangTataLetak() {
-  const lebarLayar = window.innerWidth || 1280;
-  layout.leftW = lebarLayar >= 1900 ? 300 : 246;
-  layout.rightW = lebarLayar >= 1900 ? 372 : 304;
+  layout.leftW = 230;
+  layout.rightW = 260;
   const simpanan = bacaPenyimpanan(LAYOUT_KEY) || {};
-  if (Number.isFinite(simpanan.leftW)) layout.leftW = Math.round(jepit(simpanan.leftW, 200, 420));
-  if (Number.isFinite(simpanan.rightW)) layout.rightW = Math.round(jepit(simpanan.rightW, 260, 480));
+  if (Number.isFinite(simpanan.leftW)) layout.leftW = Math.round(jepit(simpanan.leftW, 180, 360));
+  if (Number.isFinite(simpanan.rightW)) layout.rightW = Math.round(jepit(simpanan.rightW, 220, 420));
   layout.leftCollapsed = !!simpanan.leftCollapsed;
   layout.rightCollapsed = !!simpanan.rightCollapsed;
   terapkanTataLetak();
@@ -223,8 +222,8 @@ function pasangTataLetak() {
   const tr = $('toggle-right');
   if (tl) tl.addEventListener('click', () => togglePanel('kiri'));
   if (tr) tr.addEventListener('click', () => togglePanel('kanan'));
-  pasangResizer('resizer-left', 'kiri', 'leftW', 200, 420);
-  pasangResizer('resizer-right', 'kanan', 'rightW', 260, 480);
+  pasangResizer('resizer-left', 'kiri', 'leftW', 180, 360);
+  pasangResizer('resizer-right', 'kanan', 'rightW', 220, 420);
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target;
@@ -295,11 +294,14 @@ function renderPeringatanHud() {
   el.innerHTML = '';
   if (!baris.length) {
     el.classList.add('hidden');
+    el.removeAttribute('title');
     return;
   }
+  el.title = baris.join(' · ');
   for (const teks of baris) {
     const span = document.createElement('span');
     span.textContent = teks;
+    span.title = teks;
     el.appendChild(span);
   }
   el.classList.remove('hidden');
@@ -321,10 +323,10 @@ let meshInfo = null;
 const gizmoEls = {};
 
 const WARNA = {
-  gridMayor: 0x33485f,
-  gridMinor: 0x1a2634,
-  latar: 0x0b1118,
-  material: 0xb6c6da,
+  gridMayor: 0x3A3D42,
+  gridMinor: 0x2A2C30,
+  latar: 0x1E1E1E,
+  material: 0xB4BAC3,
 };
 
 function langkahPenggaris(panjang) {
@@ -357,13 +359,13 @@ function buatSpriteTeks(teks) {
   ctx.textBaseline = 'middle';
   const lebar = Math.min(W - 24, ctx.measureText(teks).width + 56);
   const x0 = (W - lebar) / 2;
-  bulatkanPersegi(ctx, x0, 22, lebar, 104, 22);
-  ctx.fillStyle = 'rgba(10, 15, 22, 0.82)';
+  bulatkanPersegi(ctx, x0, 22, lebar, 104, 4);
+  ctx.fillStyle = 'rgba(24, 25, 27, 0.88)';
   ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = 'rgba(158, 181, 212, 0.30)';
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(143, 148, 157, 0.45)';
   ctx.stroke();
-  ctx.fillStyle = '#dce9fb';
+  ctx.fillStyle = '#E6E8EB';
   ctx.fillText(teks, W / 2, H / 2 + 2);
   const tex = new THREE.CanvasTexture(kanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -400,8 +402,8 @@ function buatKanvasPenggaris(panjang, langkah) {
   ctx.clearRect(0, 0, W, H);
   const x0 = 30, x1 = W - 30;
   const yGaris = H - 34;
-  ctx.strokeStyle = 'rgba(160, 184, 214, 0.55)';
-  ctx.fillStyle = 'rgba(202, 219, 240, 0.90)';
+  ctx.strokeStyle = 'rgba(163, 168, 176, 0.55)';
+  ctx.fillStyle = 'rgba(230, 232, 235, 0.90)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(x0, yGaris);
@@ -413,7 +415,7 @@ function buatKanvasPenggaris(panjang, langkah) {
   const jumlah = Math.floor(panjang / langkah + 1e-9);
   const skalaX = (x1 - x0) / Math.max(panjang, 1e-9);
   // tick minor
-  ctx.strokeStyle = 'rgba(142, 166, 198, 0.35)';
+  ctx.strokeStyle = 'rgba(143, 148, 157, 0.35)';
   ctx.lineWidth = 1.5;
   const sub = langkah / 5;
   const jumlahSub = Math.floor(panjang / sub + 1e-9);
@@ -425,7 +427,7 @@ function buatKanvasPenggaris(panjang, langkah) {
     ctx.lineTo(x, yGaris - (besar ? 14 : 7));
     ctx.stroke();
   }
-  ctx.strokeStyle = 'rgba(178, 200, 228, 0.70)';
+  ctx.strokeStyle = 'rgba(201, 205, 211, 0.70)';
   ctx.lineWidth = 2;
   for (let i = 0; i <= jumlah; i++) {
     const x = x0 + i * langkah * skalaX;
@@ -442,7 +444,7 @@ function buatKanvasPenggaris(panjang, langkah) {
   }
   ctx.textAlign = 'right';
   ctx.font = '600 18px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
-  ctx.fillStyle = 'rgba(160, 184, 214, 0.75)';
+  ctx.fillStyle = 'rgba(163, 168, 176, 0.80)';
   ctx.fillText('mm', x1, yGaris + 8);
   const tex = new THREE.CanvasTexture(kanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -475,7 +477,7 @@ function buatPenggaris(bbox, maxDim, groundY) {
 function buatDimensi(bbox, maxDim, groundY) {
   const group = new THREE.Group();
   const off = maxDim * 0.08;
-  const warnaGaris = 0x9db8da;
+  const warnaGaris = 0x9A9FA8;
   const dash = Math.max(maxDim * 0.018, 0.4);
   const matGaris = new THREE.LineDashedMaterial({ color: warnaGaris, dashSize: dash, gapSize: dash * 0.7, transparent: true, opacity: 0.72, depthTest: false });
   const tambahGaris = (a, b) => {
@@ -537,25 +539,18 @@ function buatEnvironment() {
     kanvas.width = 1024;
     kanvas.height = 512;
     const ctx = kanvas.getContext('2d');
-    const grad = ctx.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0, '#243041');
-    grad.addColorStop(0.42, '#111923');
-    grad.addColorStop(1, '#05070a');
-    ctx.fillStyle = grad;
+    // ruang studio netral (equirectangular) dengan panel datar tanpa gradasi
+    ctx.fillStyle = '#1B1D20';
     ctx.fillRect(0, 0, 1024, 512);
-    // softbox studio (equirectangular)
-    const kotak = (x, y, w, h, warna) => {
-      const g = ctx.createLinearGradient(x, y, x + w, y + h);
-      g.addColorStop(0, warna);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(x, y, w, h);
-    };
-    kotak(120, 42, 250, 170, 'rgba(255, 247, 235, 0.95)');
-    kotak(610, 70, 260, 150, 'rgba(125, 211, 252, 0.78)');
-    kotak(390, 24, 190, 80, 'rgba(255, 255, 255, 0.62)');
-    kotak(0, 300, 1024, 90, 'rgba(30, 64, 96, 0.42)');
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.fillStyle = '#E9ECF1';
+    ctx.fillRect(120, 42, 250, 170);
+    ctx.fillStyle = '#9AA3B2';
+    ctx.fillRect(610, 70, 260, 150);
+    ctx.fillStyle = '#C8CDD6';
+    ctx.fillRect(390, 24, 190, 80);
+    ctx.fillStyle = '#2A2E35';
+    ctx.fillRect(0, 300, 1024, 90);
+    ctx.fillStyle = '#DDE1E8';
     ctx.fillRect(500, 8, 36, 60);
     const tex = new THREE.CanvasTexture(kanvas);
     tex.mapping = THREE.EquirectangularReflectionMapping;
@@ -563,7 +558,7 @@ function buatEnvironment() {
     const pmrem = new THREE.PMREMGenerator(renderer);
     const rt = pmrem.fromEquirectangular(tex);
     scene.environment = rt.texture;
-    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.9;
+    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.75;
     tex.dispose();
     pmrem.dispose();
   } catch (_) {
@@ -586,18 +581,20 @@ function initTiga() {
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(w, h);
-  renderer.setClearColor(0x000000, 0);
+  renderer.setClearColor(WARNA.latar, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   $('viewport').appendChild(renderer.domElement);
 
   scene = new THREE.Scene();
+  scene.background = new THREE.Color(WARNA.latar);
   camera = new THREE.PerspectiveCamera(40, w / Math.max(1, h), 0.1, 100000);
   buatEnvironment();
 
-  scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x05080c, 0.55));
-  keyLight = new THREE.DirectionalLight(0xfff4e6, 2.15);
+  // pencahayaan studio netral tiga titik (key, fill, rim) tanpa warna neon
+  scene.add(new THREE.HemisphereLight(0xDFE3EA, 0x1A1B1D, 0.55));
+  keyLight = new THREE.DirectionalLight(0xFFFFFF, 1.9);
   keyLight.position.set(70, 110, 80);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
@@ -605,10 +602,10 @@ function initTiga() {
   keyLight.shadow.normalBias = 0.03;
   scene.add(keyLight);
   scene.add(keyLight.target);
-  const fill = new THREE.DirectionalLight(0x7dd3fc, 0.8);
+  const fill = new THREE.DirectionalLight(0xCFD8E3, 0.65);
   fill.position.set(-110, 25, 55);
   scene.add(fill);
-  const rim = new THREE.DirectionalLight(0x67e8f9, 1.45);
+  const rim = new THREE.DirectionalLight(0xFFFFFF, 0.75);
   rim.position.set(-25, 65, -120);
   scene.add(rim);
 
@@ -863,7 +860,7 @@ function bangunGarisTepi() {
   }
   if (!app.edges || !meshObj || !scene) return;
   const eg = new THREE.EdgesGeometry(meshObj.geometry, 32);
-  const em = new THREE.LineBasicMaterial({ color: 0x18222e, transparent: true, opacity: 0.78 });
+  const em = new THREE.LineBasicMaterial({ color: 0x3A3D42, transparent: true, opacity: 0.8 });
   edgeObj = new THREE.LineSegments(eg, em);
   edgeObj.renderOrder = 2;
   scene.add(edgeObj);
@@ -879,7 +876,7 @@ function bersihkanLantai() {
   if (dimGroup) { disposeObjek(dimGroup); dimGroup = null; }
 }
 
-function buatGridRadial(maxDim) {
+function buatGridDatar(maxDim) {
   const S = 1024;
   const kanvas = document.createElement('canvas');
   kanvas.width = S;
@@ -891,29 +888,19 @@ function buatGridRadial(maxDim) {
   for (let i = 0; i <= div; i++) {
     const p = i * sel;
     const mayor = i % 6 === 0;
-    ctx.lineWidth = mayor ? 1.6 : 1;
-    if (i === div / 2) ctx.strokeStyle = 'rgba(6, 182, 212, 0.34)';
-    else if (mayor) ctx.strokeStyle = 'rgba(136, 164, 198, 0.42)';
-    else ctx.strokeStyle = 'rgba(110, 136, 166, 0.26)';
+    ctx.lineWidth = 1;
+    if (i === div / 2) ctx.strokeStyle = 'rgba(163, 168, 176, 0.34)';
+    else if (mayor) ctx.strokeStyle = 'rgba(163, 168, 176, 0.20)';
+    else ctx.strokeStyle = 'rgba(163, 168, 176, 0.09)';
     ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, S); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(S, p); ctx.stroke();
   }
-  // fade radial: grid memudar ke tepi
-  ctx.globalCompositeOperation = 'destination-in';
-  const g = ctx.createRadialGradient(S / 2, S / 2, S * 0.04, S / 2, S / 2, S * 0.50);
-  g.addColorStop(0, 'rgba(0,0,0,1)');
-  g.addColorStop(0.38, 'rgba(0,0,0,0.86)');
-  g.addColorStop(0.72, 'rgba(0,0,0,0.34)');
-  g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, S, S);
-  ctx.globalCompositeOperation = 'source-over';
   const tex = new THREE.CanvasTexture(kanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.minFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
   const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false });
-  const geo = new THREE.PlaneGeometry(maxDim * 4.6, maxDim * 4.6);
+  const geo = new THREE.PlaneGeometry(maxDim * 3.6, maxDim * 3.6);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.rotation.x = -Math.PI / 2;
   mesh.renderOrder = 1;
@@ -930,7 +917,7 @@ function pasangLantai(bbox, maxDim) {
 
   shadowPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(ukuran * 1.6, ukuran * 1.6),
-    new THREE.ShadowMaterial({ opacity: 0.24, transparent: true }),
+    new THREE.ShadowMaterial({ opacity: 0.22, transparent: true }),
   );
   shadowPlane.rotation.x = -Math.PI / 2;
   shadowPlane.position.set(cx, groundY, cz);
@@ -938,7 +925,7 @@ function pasangLantai(bbox, maxDim) {
   shadowPlane.renderOrder = 0;
   scene.add(shadowPlane);
 
-  gridObj = buatGridRadial(maxDim);
+  gridObj = buatGridDatar(maxDim);
   gridObj.position.set(cx, groundY + maxDim * 0.004, cz);
   scene.add(gridObj);
 
@@ -1029,12 +1016,12 @@ async function muatMesh(opsi) {
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
     const mat = new THREE.MeshPhysicalMaterial({
-      color: 0xb9c6d7,
-      roughness: 0.30,
-      metalness: 0.42,
-      clearcoat: 0.28,
-      clearcoatRoughness: 0.38,
-      envMapIntensity: 0.95,
+      color: 0xB4BAC3,
+      roughness: 0.46,
+      metalness: 0.28,
+      clearcoat: 0.08,
+      clearcoatRoughness: 0.50,
+      envMapIntensity: 0.65,
       flatShading: false,
       side: THREE.FrontSide,
       wireframe: !!app.wireframe,
@@ -1095,15 +1082,15 @@ function renderSkills(skills) {
 }
 
 const WARNA_BAHAN = {
-  PET: '#22D3EE',
-  ABS: '#94A3B8',
-  PLA: '#34D399',
-  PETG: '#2DD4BF',
-  aluminium: '#CBD5E1',
-  baja: '#64748B',
-  titanium: '#A8B3C4',
-  air: '#38BDF8',
-  kaca: '#A5F3FC',
+  PET: '#A6B4C2',
+  ABS: '#D2CFC7',
+  PLA: '#9DB79F',
+  PETG: '#90B2AD',
+  aluminium: '#C6CAD0',
+  baja: '#7C828C',
+  titanium: '#A5A9B1',
+  air: '#7F9FBC',
+  kaca: '#B7C7D0',
 };
 
 function renderMaterials(materials) {
@@ -1325,42 +1312,16 @@ function renderParams() {
       row.className = 'param-row';
       row.dataset.nama = p.nama;
 
+      const min = p.min !== undefined ? Number(p.min) : 0;
+      const maks = p.maks !== undefined ? Number(p.maks) : Math.max(100, Math.abs(p.nilai) * 2 + 10);
+      const step = p.langkah !== undefined ? Number(p.langkah) : (p.jenis === 'int' ? 1 : 0.25);
+
       const head = document.createElement('div');
       head.className = 'param-head';
       const label = document.createElement('label');
       label.htmlFor = `param-${p.nama}`;
       label.textContent = p.nama;
       label.title = p.nama;
-
-      const min = p.min !== undefined ? Number(p.min) : 0;
-      const maks = p.maks !== undefined ? Number(p.maks) : Math.max(100, Math.abs(p.nilai) * 2 + 10);
-      const step = p.langkah !== undefined ? Number(p.langkah) : (p.jenis === 'int' ? 1 : 0.25);
-
-      const kotak = document.createElement('div');
-      kotak.className = 'param-value-box';
-      const num = document.createElement('input');
-      num.type = 'text';
-      num.className = 'param-number';
-      num.id = `nilai-${p.nama}`;
-      num.dataset.nama = p.nama;
-      num.value = teksNilaiInput(p, p.nilai);
-      num.inputMode = p.jenis === 'int' ? 'numeric' : 'decimal';
-      num.autocomplete = 'off';
-      num.spellcheck = false;
-      num.setAttribute('aria-label', `Nilai ${p.nama}${p.satuan ? ' dalam ' + p.satuan : ''}`);
-      const satuan = document.createElement('span');
-      satuan.className = 'param-satuan';
-      satuan.textContent = p.satuan || '';
-      kotak.append(num, satuan);
-
-      const reset = document.createElement('button');
-      reset.type = 'button';
-      reset.className = 'param-reset';
-      reset.dataset.reset = p.nama;
-      reset.appendChild(buatIkon('i-undo'));
-      reset.title = `Reset ${p.nama} ke nilai awal`;
-      reset.setAttribute('aria-label', `Reset ${p.nama} ke nilai awal`);
-      head.append(label, kotak, reset);
 
       const range = document.createElement('input');
       range.type = 'range';
@@ -1371,16 +1332,34 @@ function renderParams() {
       range.max = String(maks);
       range.step = String(step);
       range.value = String(p.nilai);
+      range.title = `${p.nama}: ${teksNilaiInput(p, p.nilai)}${p.satuan ? ' ' + p.satuan : ''} (rentang ${teksNilaiInput(p, min)}–${teksNilaiInput(p, maks)})`;
       range.setAttribute('aria-label', `Slider ${p.nama}${p.satuan ? ' dalam ' + p.satuan : ''}`);
       aturIsiSlider(range, min, maks, p.nilai);
 
-      const meta = document.createElement('div');
-      meta.className = 'param-meta';
-      const m1 = document.createElement('span');
-      m1.textContent = `${teksNilaiInput(p, min)}${p.satuan ? ' ' + p.satuan : ''}`;
-      const m2 = document.createElement('span');
-      m2.textContent = `${teksNilaiInput(p, maks)}${p.satuan ? ' ' + p.satuan : ''}`;
-      meta.append(m1, m2);
+      const num = document.createElement('input');
+      num.type = 'text';
+      num.className = 'param-number';
+      num.id = `nilai-${p.nama}`;
+      num.dataset.nama = p.nama;
+      num.value = teksNilaiInput(p, p.nilai);
+      num.inputMode = p.jenis === 'int' ? 'numeric' : 'decimal';
+      num.autocomplete = 'off';
+      num.spellcheck = false;
+      num.setAttribute('aria-label', `Nilai ${p.nama}${p.satuan ? ' dalam ' + p.satuan : ''}`);
+      num.title = `${p.nama} (${teksNilaiInput(p, min)}–${teksNilaiInput(p, maks)}${p.satuan ? ' ' + p.satuan : ''})`;
+
+      const satuan = document.createElement('span');
+      satuan.className = 'param-satuan';
+      satuan.textContent = p.satuan || '';
+
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.className = 'param-reset';
+      reset.dataset.reset = p.nama;
+      reset.appendChild(buatIkon('i-undo'));
+      reset.title = `Reset ${p.nama} ke nilai awal`;
+      reset.setAttribute('aria-label', `Reset ${p.nama} ke nilai awal`);
+      head.append(label, range, num, satuan, reset);
 
       const err = document.createElement('p');
       err.className = 'param-error hidden';
@@ -1448,7 +1427,7 @@ function renderParams() {
         ajukanNilaiParam(p.nama, awal);
       });
 
-      row.append(head, range, meta, err);
+      row.append(head, err);
       sec.appendChild(row);
     }
     wrap.appendChild(sec);
@@ -1536,6 +1515,22 @@ function updateMetrik(j, ms, resolusi, cepat) {
     nama.textContent = namaBerkas(app.desain);
     nama.title = app.desain || '';
   }
+  const crumb = $('crumb-file');
+  if (crumb) {
+    crumb.textContent = namaBerkas(app.desain);
+    crumb.title = app.desain || '';
+  }
+
+  const trisEl = $('status-tris');
+  if (trisEl) {
+    trisEl.textContent = `${Number(mesh.segitiga).toLocaleString('id-ID')} tris`;
+    trisEl.title = `Jumlah segitiga mesh: ${Number(mesh.segitiga).toLocaleString('id-ID')}`;
+  }
+  const bahanEl = $('status-bahan');
+  if (bahanEl) {
+    bahanEl.textContent = j.bahan || '—';
+    bahanEl.title = `Bahan aktif: ${j.bahan || '—'}`;
+  }
 
   const massa = $('massa');
   massa.textContent = `${angkaFormat(m.massa_g, 2)} g`;
@@ -1620,7 +1615,10 @@ function updateMetrik(j, ms, resolusi, cepat) {
   infoBuild.title = `Terakhir dibangun ${sekarang.toLocaleString('id-ID')} (${formatDurasi(ms)})`;
   infoBuild.dataset.rebuildMs = ms.toFixed(0);
   infoBuild.dataset.waktuBangun = sekarang.toISOString();
-  $('param-info').textContent = `${app.params.length} parameter · ${app.desain}`;
+  const infoParam = $('param-info');
+  const teksInfoParam = `${app.params.length} parameter · ${app.desain}`;
+  infoParam.textContent = teksInfoParam;
+  infoParam.title = teksInfoParam;
   document.title = `Flowform — ${namaBerkas(app.desain)}`;
 }
 
@@ -1809,23 +1807,56 @@ function pilihTabKiri(target) {
     if (aktif) p.removeAttribute('hidden'); else p.setAttribute('hidden', '');
   });
 }
+function bukaSidebarKiri() {
+  if (!layout.leftCollapsed) return;
+  layout.leftCollapsed = false;
+  terapkanTataLetak();
+  simpanTataLetak();
+}
 function pasangTabKiri() {
   const tabs = Array.from(document.querySelectorAll('.left-tab'));
   tabs.forEach((b, i) => {
-    b.addEventListener('click', () => pilihTabKiri(b.getAttribute('aria-controls')));
+    b.addEventListener('click', () => {
+      bukaSidebarKiri();
+      pilihTabKiri(b.getAttribute('aria-controls'));
+    });
     b.addEventListener('keydown', (e) => {
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
       e.preventDefault();
       let target = i;
-      if (e.key === 'ArrowRight') target = (i + 1) % tabs.length;
-      else if (e.key === 'ArrowLeft') target = (i - 1 + tabs.length) % tabs.length;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') target = (i + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') target = (i - 1 + tabs.length) % tabs.length;
       else if (e.key === 'Home') target = 0;
       else target = tabs.length - 1;
+      bukaSidebarKiri();
       tabs[target].focus();
       pilihTabKiri(tabs[target].getAttribute('aria-controls'));
     });
   });
   pilihTabKiri('pane-berkas');
+}
+
+function pasangPengaturan() {
+  const btn = $('btn-settings');
+  const pop = $('settings-popover');
+  const tutup = $('btn-settings-close');
+  if (!btn || !pop) return;
+  const atur = (buka) => {
+    pop.classList.toggle('hidden', !buka);
+    btn.setAttribute('aria-expanded', buka ? 'true' : 'false');
+  };
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    atur(pop.classList.contains('hidden'));
+  });
+  if (tutup) tutup.addEventListener('click', () => { atur(false); btn.focus(); });
+  document.addEventListener('pointerdown', (e) => {
+    if (pop.classList.contains('hidden')) return;
+    if (!pop.contains(e.target) && !btn.contains(e.target)) atur(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !pop.classList.contains('hidden')) { atur(false); btn.focus(); }
+  });
 }
 
 function pilihTabSeluler(target) {
@@ -1893,6 +1924,7 @@ async function init() {
   initTiga();
   pasangTabKiri();
   pasangTabSeluler();
+  pasangPengaturan();
   pasangKontrolTampilan();
   $('btn-generate').addEventListener('click', aksiGenerate);
   $('btn-export').addEventListener('click', aksiEkspor);

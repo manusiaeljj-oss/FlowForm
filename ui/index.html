@@ -13,104 +13,71 @@
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 19h16"/></symbol>
-    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/><circle cx="12" cy="12" r="2.2"/></symbol>
     <symbol id="i-mesh" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="M12 12 4 7.5"/><path d="M12 12l8-4.5"/><path d="M12 12v9"/></symbol>
     <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.35-5.65"/><path d="M20 4v5h-5"/><circle cx="12" cy="12" r="1.2"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6Z"/><path d="M14 3v4h4"/><path d="m10 12-2 2.5 2 2.5"/><path d="m14 12 2 2.5-2 2.5"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
-    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5"/><path d="M15 3v5"/><path d="M6 8h12v4a6 6 0 0 1-12 0Z"/><path d="M12 18v3"/></symbol>
     <symbol id="i-atom" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(30 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(-30 12 12)"/></symbol>
     <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
     <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 3 20h18Z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".6" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".7" fill="currentColor" stroke="none"/></symbol>
-    <symbol id="i-btn-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
     <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
     <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2.35 6.3"/><path d="M4 4v7h7"/></symbol>
     <symbol id="i-edges" viewBox="0 0 24 24"><path d="M4 17 12 4l8 13Z"/><path d="M4 17h16"/><path d="M8 11h8"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></symbol>
+    <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M9 4v16"/></symbol>
+    <symbol id="i-panel-right" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M15 4v16"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><path d="m4.9 4.9 2.1 2.1"/><path d="m17 17 2.1 2.1"/><path d="m19.1 4.9-2.1 2.1"/><path d="M7 17l-2.1 2.1"/></symbol>
+    <symbol id="i-close-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M15 4v16"/><path d="m7 9 3 3-3 3"/></symbol>
   </svg>
 
   <div id="app">
-    <header class="topbar">
-      <div class="brand" title="Flowform v0.2.0 — inti Alir 3.7.1">
-        <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
-          <path d="M14 2.5 24.5 8.5v11L14 25.5 3.5 19.5v-11Z" fill="none" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M14 8.2 19.6 11.4v6.4L14 21l-5.6-3.2v-6.4Z" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".65"/>
-          <path d="M14 2.5v5.7M24.5 8.5 19.6 11.4M3.5 8.5l4.9 2.9" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".45"/>
-        </svg>
-        <span class="brand-name">Flowform</span>
-        <span class="brand-ver">0.2</span>
-      </div>
-
-      <nav class="doc-tabs" id="doc-tabs" aria-label="Berkas desain"></nav>
-
-      <div class="topbar-spacer"></div>
-
-      <div class="mode-switch" role="group" aria-label="Mode fisika">
-        <button type="button" class="mode-btn active" id="mode-physics" aria-label="Mode Real Physics (aktif)" aria-pressed="true" title="Mode bawaan; fisika analitik penuh menyusul Fase 5">Real Physics</button>
-        <button type="button" class="mode-btn" id="mode-artistic" disabled aria-label="Mode Artistic (belum tersedia, Rencana Fase 5)" title="Mode Artistic belum tersedia — lihat Peta jalan (Fase 5)">
-          <svg class="icon"><use href="#i-lock"/></svg>Artistic
-        </button>
-      </div>
-
-      <span class="topbar-divider" aria-hidden="true"></span>
-
-      <div class="topbar-actions">
-        <label class="res-picker" for="resolusi">
-          <span>Resolusi</span>
-          <select id="resolusi" aria-label="Resolusi grid">
-            <option value="24">24³</option>
-            <option value="32">32³</option>
-            <option value="48">48³</option>
-            <option value="64" selected>64³</option>
-            <option value="96">96³</option>
-            <option value="128">128³</option>
-          </select>
-        </label>
-        <button type="button" class="btn btn-primary" id="btn-generate" title="Bangun ulang mesh dari sumber saat ini" aria-label="Generate Mesh">
-          <svg class="icon"><use href="#i-refresh"/></svg><span>Generate Mesh</span>
-        </button>
-        <div class="split-action">
-          <select id="format" aria-label="Format ekspor">
-            <option value="stl" selected>STL</option>
-            <option value="stl-ascii">STL ASCII</option>
-            <option value="obj">OBJ</option>
-            <option value="glb">GLB</option>
-          </select>
-          <button type="button" class="btn" id="btn-export" title="Ekspor mesh dengan format terpilih" aria-label="Export mesh">
-            <svg class="icon"><use href="#i-download"/></svg><span>Export</span>
-          </button>
-        </div>
-      </div>
-    </header>
-
     <main class="workspace">
-      <!-- KIRI -->
-      <aside class="panel panel-left" id="panel-left" aria-label="Panel kiri">
-        <div class="left-tabs" role="tablist" aria-label="Navigasi panel kiri">
-          <button type="button" class="left-tab aktif" id="tab-berkas" role="tab" aria-selected="true" aria-controls="pane-berkas" aria-label="Tab berkas desain" title="Berkas desain">
-            <svg class="icon"><use href="#i-file"/></svg><span>Berkas</span>
+
+      <!-- LEFT RIBBON BAR (40px) -->
+      <nav class="ribbon" aria-label="Bilah aktivitas">
+        <button type="button" class="ribbon-btn ribbon-toggle" id="toggle-left" aria-label="Lipat panel kiri" aria-controls="panel-left" aria-expanded="true" title="Lipat panel kiri ([)">
+          <svg class="icon"><use href="#i-sidebar"/></svg>
+        </button>
+        <div class="ribbon-nav" role="tablist" aria-label="Panel kiri" aria-orientation="vertical">
+          <button type="button" class="ribbon-btn left-tab aktif" id="tab-berkas" role="tab" aria-selected="true" aria-controls="pane-berkas" aria-label="Explorer: berkas .alir" title="Explorer — berkas .alir">
+            <svg class="icon"><use href="#i-file"/></svg>
           </button>
-          <button type="button" class="left-tab" id="tab-skills" role="tab" aria-selected="false" aria-controls="pane-skills" aria-label="Tab AI skills" title="AI skills" tabindex="-1">
-            <svg class="icon"><use href="#i-layers"/></svg><span>Skills</span>
+          <button type="button" class="ribbon-btn left-tab" id="tab-bahan" role="tab" aria-selected="false" aria-controls="pane-bahan" aria-label="Materials: bahan dan densitas" title="Materials — bahan &amp; densitas" tabindex="-1">
+            <svg class="icon"><use href="#i-atom"/></svg>
           </button>
-          <button type="button" class="left-tab" id="tab-bahan" role="tab" aria-selected="false" aria-controls="pane-bahan" aria-label="Tab bahan dan densitas" title="Bahan dan densitas" tabindex="-1">
-            <svg class="icon"><use href="#i-atom"/></svg><span>Bahan</span>
+          <button type="button" class="ribbon-btn left-tab" id="tab-skills" role="tab" aria-selected="false" aria-controls="pane-skills" aria-label="AI Skills" title="AI Skills" tabindex="-1">
+            <svg class="icon"><use href="#i-layers"/></svg>
           </button>
         </div>
+        <div class="ribbon-spacer"></div>
+        <button type="button" class="ribbon-btn" id="btn-settings" aria-label="Buka pengaturan dan peta jalan" aria-controls="settings-popover" aria-expanded="false" title="Pengaturan &amp; peta jalan">
+          <svg class="icon"><use href="#i-settings"/></svg>
+        </button>
+      </nav>
 
+      <!-- LEFT SIDEBAR (230px) -->
+      <aside class="panel panel-left" id="panel-left" aria-label="Sidebar kiri">
         <div class="left-panes">
           <section class="left-pane aktif" id="pane-berkas" role="tabpanel" aria-labelledby="tab-berkas">
             <header class="pane-head">
-              <span class="pane-title">.alir Code Tree</span>
+              <span class="pane-title">Explorer</span>
               <span id="tree-count" class="count"></span>
             </header>
             <ul id="code-tree" class="tree-list"></ul>
-            <p id="tree-meta" class="muted small"></p>
+            <p id="tree-meta" class="pane-meta"></p>
+          </section>
+
+          <section class="left-pane" id="pane-bahan" role="tabpanel" aria-labelledby="tab-bahan" hidden>
+            <header class="pane-head">
+              <span class="pane-title">Materials</span>
+              <span class="count">g/cm³</span>
+            </header>
+            <ul id="material-list" class="material-list"></ul>
           </section>
 
           <section class="left-pane" id="pane-skills" role="tabpanel" aria-labelledby="tab-skills" hidden>
@@ -120,23 +87,172 @@
             </header>
             <ul id="skill-list" class="skill-list"></ul>
           </section>
+        </div>
+      </aside>
 
-          <section class="left-pane" id="pane-bahan" role="tabpanel" aria-labelledby="tab-bahan" hidden>
-            <header class="pane-head">
-              <span class="pane-title">Bahan</span>
-              <span class="tag tag-ok"><i class="dot"></i>Bersumber</span>
-            </header>
-            <ul id="material-list" class="material-list"></ul>
-            <p class="pane-note">Kerapatan g/cm³; sumber &amp; lisensi tercatat per baris.</p>
-          </section>
+      <div class="resizer" id="resizer-left" role="separator" aria-orientation="vertical" aria-label="Ubah lebar sidebar kiri" aria-controls="panel-left" aria-valuemin="180" aria-valuemax="360" aria-valuenow="230" tabindex="0" title="Tarik atau gunakan panah kiri/kanan untuk mengubah lebar sidebar kiri"></div>
+
+      <!-- CENTER: doc tabs + breadcrumb + viewport -->
+      <section class="center" aria-label="Ruang kerja">
+        <div class="doc-tabbar">
+          <div class="brand" title="Flowform v0.2.0 — inti Alir 3.7.1">
+            <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+              <path d="M14 2.5 24.5 8.5v11L14 25.5 3.5 19.5v-11Z" fill="none" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M14 8.2 19.6 11.4v6.4L14 21l-5.6-3.2v-6.4Z" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".65"/>
+            </svg>
+            <span class="brand-name">Flowform</span>
+          </div>
+          <nav class="doc-tabs" id="doc-tabs" aria-label="Berkas desain"></nav>
+          <div class="doc-tabbar-spacer"></div>
+          <span class="brand-ver" title="Versi Flowform">v0.2.0</span>
+          <button type="button" class="icon-btn docbar-toggle" id="toggle-right" aria-label="Lipat panel kanan" aria-controls="panel-right" aria-expanded="true" title="Lipat panel kanan (])">
+            <svg class="icon"><use href="#i-panel-right"/></svg>
+          </button>
         </div>
 
-        <section class="section section-quiet section-roadmap">
-          <details class="roadmap" id="peta-jalan">
+        <div class="breadcrumb-bar">
+          <nav class="breadcrumb" aria-label="Lokasi berkas">
+            <span class="crumb">Workspace</span>
+            <span class="crumb-sep" aria-hidden="true">/</span>
+            <span class="crumb crumb-file" id="crumb-file" title="examples/botol.alir">botol.alir</span>
+          </nav>
+          <div class="breadcrumb-controls">
+            <div class="mode-switch" role="group" aria-label="Mode fisika">
+              <button type="button" class="mode-btn active" id="mode-physics" aria-label="Mode Real Physics (aktif)" aria-pressed="true" title="Mode bawaan; fisika analitik penuh menyusul Fase 5">Real Physics</button>
+              <button type="button" class="mode-btn" id="mode-artistic" disabled aria-label="Mode Artistic (belum tersedia, Rencana Fase 5)" title="Mode Artistic belum tersedia — lihat Peta jalan (Fase 5)">
+                <svg class="icon"><use href="#i-lock"/></svg>Artistic
+              </button>
+            </div>
+            <label class="res-picker" for="resolusi">
+              <span>Resolusi</span>
+              <select id="resolusi" aria-label="Resolusi grid">
+                <option value="24">24³</option>
+                <option value="32">32³</option>
+                <option value="48">48³</option>
+                <option value="64" selected>64³</option>
+                <option value="96">96³</option>
+                <option value="128">128³</option>
+              </select>
+            </label>
+            <button type="button" class="btn btn-primary" id="btn-generate" title="Bangun ulang mesh dari sumber saat ini" aria-label="Generate Mesh">
+              <svg class="icon"><use href="#i-refresh"/></svg><span>Generate Mesh</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="viewport-panel" id="viewport-panel" aria-label="Viewport 3D">
+          <div id="viewport"></div>
+
+          <div class="viewport-toolbar" role="toolbar" aria-label="Kontrol tampilan">
+            <button type="button" class="icon-btn" id="view-wireframe" title="Tampilan wireframe" aria-label="Tampilan wireframe" aria-pressed="false">
+              <svg class="icon"><use href="#i-mesh"/></svg>
+            </button>
+            <button type="button" class="icon-btn" id="view-edges" title="Tampilkan garis tepi" aria-label="Tampilkan garis tepi" aria-pressed="false">
+              <svg class="icon"><use href="#i-edges"/></svg>
+            </button>
+            <button type="button" class="icon-btn" id="view-rotate" title="Putar otomatis" aria-label="Putar otomatis" aria-pressed="false">
+              <svg class="icon"><use href="#i-rotate"/></svg>
+            </button>
+          </div>
+
+          <div class="view-bar" role="group" aria-label="Tampilan kamera baku">
+            <button type="button" class="view-btn" id="view-front" data-view="depan" title="Tampilan depan" aria-label="Tampilan depan">Depan</button>
+            <button type="button" class="view-btn" id="view-top" data-view="atas" title="Tampilan atas" aria-label="Tampilan atas">Atas</button>
+            <button type="button" class="view-btn" id="view-right" data-view="kanan" title="Tampilan kanan" aria-label="Tampilan kanan">Kanan</button>
+            <button type="button" class="view-btn" id="view-iso" data-view="isometrik" title="Tampilan isometrik" aria-label="Tampilan isometrik">Iso</button>
+            <button type="button" class="view-btn" id="view-fit" data-view="fit" title="Paskan kamera ke objek" aria-label="Paskan kamera ke objek">Fit</button>
+          </div>
+
+          <div class="viewport-footer">
+            <svg id="gizmo" class="gizmo" viewBox="0 0 84 84" aria-hidden="true">
+              <circle cx="42" cy="42" r="33" class="gizmo-ring"/>
+              <line id="gizmo-x" x1="42" y1="42" x2="42" y2="42" class="gx"/>
+              <line id="gizmo-y" x1="42" y1="42" x2="42" y2="42" class="gy"/>
+              <line id="gizmo-z" x1="42" y1="42" x2="42" y2="42" class="gz"/>
+              <text id="gizmo-lx" class="gl gx-t">X</text>
+              <text id="gizmo-ly" class="gl gy-t">Y</text>
+              <text id="gizmo-lz" class="gl gz-t">Z</text>
+            </svg>
+            <span class="viewport-hint">Seret: orbit · roda: zoom · seret kanan: geser</span>
+          </div>
+
+          <div id="busy" class="busy hidden" role="status" aria-live="polite">
+            <div class="busy-card">
+              <div class="spinner" aria-hidden="true"></div>
+              <div class="busy-copy">
+                <strong id="busy-title">Membangun mesh</strong>
+                <span id="busy-text">Membangun mesh…</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="toast-stack" class="toast-stack" aria-live="assertive" aria-atomic="false"></div>
+        </div>
+      </section>
+
+      <div class="resizer" id="resizer-right" role="separator" aria-orientation="vertical" aria-label="Ubah lebar panel kanan" aria-controls="panel-right" aria-valuemin="220" aria-valuemax="420" aria-valuenow="260" tabindex="0" title="Tarik atau gunakan panah kiri/kanan untuk mengubah lebar inspector"></div>
+
+      <!-- RIGHT CAD PROPERTIES INSPECTOR (260px) -->
+      <aside class="panel panel-right" id="panel-right" aria-label="Inspector properti">
+        <section class="section section-grow inspector">
+          <header class="section-head inspector-head">
+            <h2><svg class="icon section-icon"><use href="#i-sliders"/></svg>Parametric Inspector</h2>
+            <div class="inspector-actions">
+              <span id="param-count" class="count"></span>
+              <button type="button" class="btn btn-ghost btn-small" id="reset-semua" disabled title="Kembalikan semua parameter ke nilai awal" aria-label="Reset semua parameter ke nilai awal">
+                <svg class="icon"><use href="#i-undo"/></svg><span>Reset</span>
+              </button>
+            </div>
+          </header>
+          <div id="params"><p class="muted small">Pilih desain…</p></div>
+          <p id="param-info" class="param-foot"></p>
+        </section>
+
+        <section class="section export-section">
+          <header class="section-head">
+            <h2>Ekspor</h2>
+          </header>
+          <div class="export-row">
+            <select id="format" aria-label="Format ekspor">
+              <option value="stl" selected>STL</option>
+              <option value="stl-ascii">STL ASCII</option>
+              <option value="obj">OBJ</option>
+              <option value="glb">GLB</option>
+            </select>
+            <button type="button" class="btn" id="btn-export" title="Ekspor mesh dengan format terpilih" aria-label="Export mesh">
+              <svg class="icon"><use href="#i-download"/></svg><span>Export</span>
+            </button>
+          </div>
+          <p id="export-info" class="export-info">Belum ada ekspor.</p>
+          <a id="download-link" class="btn btn-small hidden" href="#" download>
+            <svg class="icon"><use href="#i-download"/></svg><span>Unduh berkas</span>
+          </a>
+        </section>
+      </aside>
+
+      <nav class="mobile-tabs" id="mobile-tabs" aria-label="Panel bawah (ponsel)">
+        <button type="button" class="mobile-tab aktif" data-panel="panel-right" aria-label="Tab Inspector dan Ekspor" aria-pressed="true">
+          <svg class="icon"><use href="#i-sliders"/></svg><span>Inspector</span>
+        </button>
+        <button type="button" class="mobile-tab" data-panel="panel-left" aria-label="Tab berkas, bahan, dan skills" aria-pressed="false">
+          <svg class="icon"><use href="#i-layers"/></svg><span>Berkas &amp; bahan</span>
+        </button>
+      </nav>
+
+      <!-- SETTINGS POPOVER -->
+      <div class="settings-popover hidden" id="settings-popover" role="dialog" aria-label="Pengaturan dan peta jalan">
+        <header class="settings-head">
+          <span>Settings</span>
+          <button type="button" class="icon-btn" id="btn-settings-close" aria-label="Tutup pengaturan" title="Tutup pengaturan">
+            <svg class="icon"><use href="#i-x"/></svg>
+          </button>
+        </header>
+        <div class="settings-body">
+          <p class="settings-meta">Flowform 0.2.0 · inti Alir 3.7.1</p>
+          <details class="roadmap" id="peta-jalan" open>
             <summary>
               <span class="roadmap-title">Peta jalan</span>
               <span class="roadmap-count">6 tahap</span>
-              <svg class="icon roadmap-chevron"><use href="#i-chevron-down"/></svg>
             </summary>
             <ul class="roadmap-list">
               <li title="Agen MCP &amp; chat — Fase 3 (belum tersedia)"><span>Agen MCP &amp; chat</span><em>Fase 3</em></li>
@@ -146,136 +262,37 @@
               <li title="Simulasi dinamis — Fase 6 (belum tersedia)"><span>Simulasi dinamis</span><em>Fase 6</em></li>
               <li title="Registry komunitas — Fase 7 (belum tersedia)"><span>Registry komunitas</span><em>Fase 7</em></li>
             </ul>
-            <p class="roadmap-note">BYOK (kunci model) ditunda. Fitur di atas belum tersedia.</p>
           </details>
-        </section>
-      </aside>
-
-      <div class="resizer" id="resizer-left" role="separator" aria-orientation="vertical" aria-label="Ubah lebar panel kiri" aria-controls="panel-left" aria-valuemin="200" aria-valuemax="420" aria-valuenow="246" tabindex="0" title="Tarik atau gunakan panah kiri/kanan untuk mengubah lebar panel kiri"></div>
-
-      <!-- TENGAH -->
-      <section class="viewport-panel" id="viewport-panel" aria-label="Viewport 3D">
-        <div id="viewport"></div>
-        <div class="viewport-vignette" aria-hidden="true"></div>
-
-        <button type="button" class="panel-toggle panel-toggle-left" id="toggle-left" aria-label="Lipat panel kiri" aria-controls="panel-left" aria-expanded="true" title="Lipat panel kiri ([)">
-          <svg class="icon"><use href="#i-chevron-left"/></svg>
-        </button>
-        <button type="button" class="panel-toggle panel-toggle-right" id="toggle-right" aria-label="Lipat panel kanan" aria-controls="panel-right" aria-expanded="true" title="Lipat panel kanan (])">
-          <svg class="icon"><use href="#i-chevron-right"/></svg>
-        </button>
-
-        <div class="viewport-toolbar" role="toolbar" aria-label="Kontrol tampilan">
-          <button type="button" class="icon-btn" id="view-wireframe" title="Tampilan wireframe" aria-label="Tampilan wireframe" aria-pressed="false">
-            <svg class="icon"><use href="#i-mesh"/></svg>
-          </button>
-          <button type="button" class="icon-btn" id="view-edges" title="Tampilkan garis tepi" aria-label="Tampilkan garis tepi" aria-pressed="false">
-            <svg class="icon"><use href="#i-edges"/></svg>
-          </button>
-          <button type="button" class="icon-btn" id="view-rotate" title="Putar otomatis" aria-label="Putar otomatis" aria-pressed="false">
-            <svg class="icon"><use href="#i-rotate"/></svg>
-          </button>
+          <p class="roadmap-note">BYOK (kunci model) ditunda. Fitur di atas belum tersedia.</p>
         </div>
-
-        <div class="view-bar" role="group" aria-label="Tampilan kamera baku">
-          <button type="button" class="view-btn" id="view-front" data-view="depan" title="Tampilan depan" aria-label="Tampilan depan">Depan</button>
-          <button type="button" class="view-btn" id="view-top" data-view="atas" title="Tampilan atas" aria-label="Tampilan atas">Atas</button>
-          <button type="button" class="view-btn" id="view-right" data-view="kanan" title="Tampilan kanan" aria-label="Tampilan kanan">Kanan</button>
-          <button type="button" class="view-btn" id="view-iso" data-view="isometrik" title="Tampilan isometrik" aria-label="Tampilan isometrik">Iso</button>
-          <button type="button" class="view-btn" id="view-fit" data-view="fit" title="Paskan kamera ke objek" aria-label="Paskan kamera ke objek">Fit</button>
-        </div>
-
-        <div class="hud" aria-label="Metrik mesh">
-          <div class="hud-top">
-            <span class="hud-kicker">Mesh aktif</span>
-            <span class="hud-name" id="hud-name">—</span>
-          </div>
-          <div class="hud-metrics">
-            <div class="hud-metric">
-              <span>Massa</span>
-              <strong id="massa" data-nilai="">—</strong>
-            </div>
-            <div class="hud-metric">
-              <span>Volume</span>
-              <strong id="volume" data-nilai="">—</strong>
-            </div>
-          </div>
-          <div class="hud-dims" id="hud-dimensi" title="Dimensi kotak pembatas: panjang × lebar × tinggi (mm)">—</div>
-          <div class="hud-status">
-            <span class="status-dot" aria-hidden="true"></span>
-            <strong id="status" data-nilai="">—</strong>
-            <span class="hud-thickness" id="hud-thickness"></span>
-          </div>
-          <div class="hud-warning hidden" id="hud-peringatan" role="status" aria-live="polite"></div>
-        </div>
-
-        <div class="viewport-footer">
-          <svg id="gizmo" class="gizmo" viewBox="0 0 84 84" aria-hidden="true">
-            <circle cx="42" cy="42" r="33" class="gizmo-ring"/>
-            <line id="gizmo-x" x1="42" y1="42" x2="42" y2="42" class="gx"/>
-            <line id="gizmo-y" x1="42" y1="42" x2="42" y2="42" class="gy"/>
-            <line id="gizmo-z" x1="42" y1="42" x2="42" y2="42" class="gz"/>
-            <text id="gizmo-lx" class="gl gx-t">X</text>
-            <text id="gizmo-ly" class="gl gy-t">Y</text>
-            <text id="gizmo-lz" class="gl gz-t">Z</text>
-          </svg>
-          <div class="viewport-meta">
-            <span id="build-info" data-rebuild-ms="">Memuat…</span>
-            <span class="viewport-hint">Seret: orbit · roda: zoom · seret kanan: geser</span>
-          </div>
-        </div>
-
-        <div id="busy" class="busy hidden" role="status" aria-live="polite">
-          <div class="busy-card">
-            <div class="spinner" aria-hidden="true"></div>
-            <div class="busy-copy">
-              <strong id="busy-title">Membangun mesh</strong>
-              <span id="busy-text">Membangun mesh…</span>
-            </div>
-          </div>
-        </div>
-
-        <div id="toast-stack" class="toast-stack" aria-live="assertive" aria-atomic="false"></div>
-      </section>
-
-      <nav class="mobile-tabs" id="mobile-tabs" aria-label="Panel bawah (ponsel)">
-        <button type="button" class="mobile-tab aktif" data-panel="panel-right" aria-label="Tab Inspector dan Ekspor" aria-pressed="true">
-          <svg class="icon"><use href="#i-sliders"/></svg><span>Inspector</span>
-        </button>
-        <button type="button" class="mobile-tab" data-panel="panel-left" aria-label="Tab berkas, bahan, dan peta jalan" aria-pressed="false">
-          <svg class="icon"><use href="#i-layers"/></svg><span>Berkas &amp; bahan</span>
-        </button>
-      </nav>
-
-      <div class="resizer" id="resizer-right" role="separator" aria-orientation="vertical" aria-label="Ubah lebar panel kanan" aria-controls="panel-right" aria-valuemin="260" aria-valuemax="480" aria-valuenow="304" tabindex="0" title="Tarik atau gunakan panah kiri/kanan untuk mengubah lebar panel kanan"></div>
-
-      <!-- KANAN -->
-      <aside class="panel panel-right mobile-aktif" id="panel-right" aria-label="Panel kanan">
-        <section class="section section-grow inspector">
-          <header class="section-head inspector-head">
-            <h2><svg class="icon section-icon"><use href="#i-sliders"/></svg>Parametric Inspector</h2>
-            <div class="inspector-actions">
-              <span id="param-count" class="count"></span>
-              <button type="button" class="btn btn-ghost btn-small" id="reset-semua" disabled title="Kembalikan semua parameter ke nilai awal" aria-label="Reset semua parameter ke nilai awal">
-                <svg class="icon"><use href="#i-undo"/></svg><span>Reset semua</span>
-              </button>
-            </div>
-          </header>
-          <div id="params"><p class="muted small">Pilih desain…</p></div>
-          <p id="param-info" class="muted small param-foot"></p>
-        </section>
-
-        <section class="section export-section">
-          <header class="section-head">
-            <h2>Ekspor</h2>
-          </header>
-          <p id="export-info" class="muted small export-info">Belum ada ekspor.</p>
-          <a id="download-link" class="btn btn-small hidden" href="#" download>
-            <svg class="icon"><use href="#i-download"/></svg><span>Unduh berkas</span>
-          </a>
-        </section>
-      </aside>
+      </div>
     </main>
+
+    <!-- OBSIDIAN STATUS BAR (24px) -->
+    <footer class="statusbar" aria-label="Status mesh">
+      <div class="status-group status-left">
+        <span class="status-item status-mesh">
+          <span class="status-key">Mesh aktif</span>
+          <span class="hud-name" id="hud-name" title="Mesh aktif">—</span>
+        </span>
+        <span class="status-item hud-status">
+          <i class="status-dot" aria-hidden="true"></i>
+          <strong id="status" data-nilai="">—</strong>
+          <span class="hud-thickness" id="hud-thickness" title="Ketebalan dinding minimum"></span>
+        </span>
+        <span class="status-item status-dims">
+          <span id="hud-dimensi" title="Dimensi kotak pembatas: panjang × lebar × tinggi (mm)">—</span>
+        </span>
+        <span class="status-item status-warning hidden" id="hud-peringatan" role="status" aria-live="polite"></span>
+      </div>
+      <div class="status-group status-right">
+        <span class="status-item status-tris"><span class="status-key">Tris</span><span id="status-tris" title="Jumlah segitiga mesh">—</span></span>
+        <span class="status-item status-vol"><span class="status-key">Volume</span><strong id="volume" data-nilai="" title="Volume mesh">—</strong></span>
+        <span class="status-item status-massa"><span class="status-key">Massa</span><strong id="massa" data-nilai="" title="Massa mesh">—</strong></span>
+        <span class="status-item status-bahan"><span class="status-key">Bahan</span><span id="status-bahan" title="Bahan aktif">—</span></span>
+        <span class="status-item status-build"><span id="build-info" data-rebuild-ms="" title="Informasi pembangunan mesh">Memuat…</span></span>
+      </div>
+    </footer>
   </div>
 
   <script type="module" src="./app.js"></script>
