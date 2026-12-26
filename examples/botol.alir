@@ -1,6 +1,8 @@
-# examples/botol.alir — botol PET berdinding, leher berulir sederhana, pegangan.
+# examples/botol.alir — botol PET berdinding tebal, leher berulir sederhana,
+# pegangan. Dinding 5 mm dipilih agar contoh konvergen antara 64^3 dan 128^3
+# (sel ~3.2 mm di 64^3; dinding < 1 sel memicu W_DINDING_TIPIS).
 # Satuan mm; Z ke atas, dasar botol di z = 0.
-# Jalankan: flowform ukur examples/botol.alir --resolusi 128
+# Jalankan: flowform ukur examples/botol.alir --resolusi 64
 #           flowform bangun examples/botol.alir --resolusi 128 --keluar out/
 impor "../lib/ff_alir.alir";
 
@@ -8,8 +10,8 @@ impor "../lib/ff_alir.alir";
 state radius_badan: float = 36.5;
 # @param tinggi_badan min=80 maks=160 langkah=1 satuan=mm
 state tinggi_badan: float = 125.0;
-# @param tebal_dinding min=1.5 maks=6 langkah=0.25 satuan=mm
-state tebal_dinding: float = 2.5;
+# @param tebal_dinding min=2 maks=8 langkah=0.25 satuan=mm
+state tebal_dinding: float = 5.0;
 # @param radius_leher min=10 maks=24 langkah=0.5 satuan=mm
 state radius_leher: float = 14.0;
 # @param tinggi_leher min=15 maks=45 langkah=1 satuan=mm
@@ -18,8 +20,10 @@ state tinggi_leher: float = 25.0;
 state tinggi_bahu: float = 35.0;
 # @param lebar_pegangan min=12 maks=40 langkah=0.5 satuan=mm
 state lebar_pegangan: float = 20.0;
-# @param tebal_pegangan min=2 maks=12 langkah=0.25 satuan=mm
-state tebal_pegangan: float = 5.0;
+# @param tebal_pegangan min=3 maks=14 langkah=0.25 satuan=mm
+state tebal_pegangan: float = 7.0;
+# @param tebal_ulir min=1 maks=4 langkah=0.1 satuan=mm
+state tebal_ulir: float = 2.2;
 
 ff_bahan("PET");
 
@@ -34,9 +38,9 @@ state bahu_luar: int = ff_sdf_kerucut(0.0, 0.0, tinggi_badan + tinggi_bahu * 0.5
 state leher_luar: int = ff_sdf_silinder(0.0, 0.0, z_bahu + tinggi_leher * 0.5,
                                         radius_leher, tinggi_leher, 2);
 state ulir_1: int = ff_sdf_torus(0.0, 0.0, z_bahu + tinggi_leher * 0.35,
-                                 radius_leher + 1.2, 1.2, 2);
+                                 radius_leher + tebal_ulir, tebal_ulir, 2);
 state ulir_2: int = ff_sdf_torus(0.0, 0.0, z_bahu + tinggi_leher * 0.70,
-                                 radius_leher + 1.2, 1.2, 2);
+                                 radius_leher + tebal_ulir, tebal_ulir, 2);
 # Pegangan: cincin di bidang XZ (sumbu Y) yang menyatu dengan dinding botol.
 state pegangan: int = ff_sdf_torus(radius_badan + lebar_pegangan * 0.8, 0.0,
                                    tinggi_badan * 0.66,

@@ -1,0 +1,8 @@
+# tests/fixtures/tipis.alir — cangkang bola berdinding 0.6 mm untuk menguji
+# peringatan W_DINDING_TIPIS pada resolusi rendah dan lulus pada resolusi tinggi.
+impor "../../lib/ff_alir.alir";
+
+ff_bahan("PET");
+state akar: int = ff_sdf_cangkang(ff_sdf_bola(0.0, 0.0, 0.0, 12.0), 0.6);
+ff_bentuk(akar);
+keluar(ff_cli_main());

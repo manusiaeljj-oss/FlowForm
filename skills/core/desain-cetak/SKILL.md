@@ -25,14 +25,34 @@ Kode keluar: 0 sukses; 2 argumen CLI; 3 desain/bahan; 4 geometri/mesh;
  "metrik":{"volume_mm3":...,"massa_g":...,"tebal_dinding_min_mm":...},
  "mesh":{"titik":...,"segitiga":...,"tertutup":true,"manifold":true,
          "orientasi_keluar":true,"sisi_batas":0,"sisi_tak_manifold":0},
+ "peringatan":[],
  "pemeriksaan":{"mesh_tertutup":true,"manifold":true,"orientasi_keluar":true,
                 "tanpa_segitiga_degenerat":true,"bahan_dikenal":true,
-                "tebal_dinding_terdeteksi":true}}
+                "tebal_dinding_terdeteksi":true,
+                "tanpa_peringatan_dinding_tipis":true}}
 ```
 
 `lulus:true` berarti semua pemeriksaan di atas lolos. Itu **bukan** jaminan
 cetak: belum ada pemeriksaan overhang, jembatan, dukungan, atau mode Real
 Physics (Fase 5).
+
+## Peringatan dinding tipis (`W_DINDING_TIPIS`)
+
+Bila `tebal_dinding_min_mm < ukuran sel grid` (`sel_mm`), dinding berisiko
+belum terwakili dan volume belum konvergen. Semua perintah JSON memuat
+`peringatan` (array; kosong bila aman):
+
+```json
+"peringatan":[{"kode":"W_DINDING_TIPIS","tebal_min_mm":0.326,
+  "sel_mm":1.2368,"rasio_tebal_sel":0.2635,"resolusi_saran":114}]
+```
+
+- `periksa` memberi `lulus:false` + kode keluar 6 bila ada peringatan.
+- Tindakan: naikkan `--resolusi` minimal ke `resolusi_saran` (maks 160) atau
+  pertebal dinding di desain; jalankan ulang `periksa` sampai `peringatan:[]`.
+- Contoh: `examples/botol.alir` memakai dinding 5 mm agar lulus di 64³ dan
+  128³ (selisih volume 0,41%). Desain dinding 2.5 mm akan memperingatkan pada
+  resolusi rendah — itu benar, bukan bug.
 
 ## Ekspor
 
@@ -47,8 +67,9 @@ Physics (Fase 5).
 `tebal_dinding_min_mm` adalah **aproksimasi** (192 sampel titik permukaan,
 berjalan ke dalam sepanjang -gradien SDF sampai field kembali >= 0, batas
 50 mm). Galat bergantung resolusi grid dan bentuk; detail di
-`docs/KETEBALAN.md`. Untuk dinding 2.5 mm gunakan resolusi >= 96; di bawah
-itu dinding dapat tidak terdeteksi atau berubah bentuk.
+`docs/KETEBALAN.md`. Jika `tebal_dinding_min_mm` lebih kecil dari `sel_mm`,
+JSON memuat peringatan `W_DINDING_TIPIS` dengan `resolusi_saran`; naikkan
+resolusi ke nilai itu atau pertebal dinding sampai peringatan hilang.
 
 ## Jebakan
 

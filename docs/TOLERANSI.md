@@ -41,7 +41,21 @@ platform, ambang tetap berlaku (uji yang menentukan lulus/gagal).
   resolusi rendah. Contoh `examples/braket.alir` pada 48^3 menunjukkan galat
   ~10% terhadap perhitungan tangan karena tepi tajam 6 mm; naikkan resolusi
   (96^3 atau lebih) untuk ketelitian lebih baik.
-- Dinding lebih tipis dari ~1.5 sel grid tidak terwakili; contoh botol
-  berdinding 2.5 mm memerlukan 128^3 untuk konvergensi.
-- Rumus ini bukan batas matematis ketat; ia gerbang regresi agar perubahan
-  masa depan tidak diam-diam merusak akurasi.
+- Dinding lebih tipis dari ~1 sel grid tidak terwakili dan memicu peringatan
+  `W_DINDING_TIPIS` (lihat `docs/KETEBALAN.md`). Contoh `examples/botol.alir`
+  memakai dinding 5 mm + ulir 2.2 mm agar konvergen di 64^3 dan 128^3.
+
+## Konvergensi contoh botol (setelah perbaikan)
+
+| Resolusi | `h` (mm) | Volume (mm3) | Tebal min (mm) | `peringatan` |
+|---|---:|---:|---:|---|
+| 64^3 | 3.1869 | 200.773,4 | 4.021 | `[]` |
+| 128^3 | 1.5483 | 201.609,4 | 4.196 | `[]` |
+
+Selisih volume relatif 64^3 vs 128^3 = **0,41%** (ambang uji e2e ≤ 2,5%).
+Sebelum perbaikan, botol berdinding 2.5 mm menghasilkan 48.438,7 mm³ (64^3)
+vs 104.701,9 mm³ (128^3) — belum konvergen dan sekarang akan memicu
+`W_DINDING_TIPIS` pada kedua resolusi tersebut karena `tebal_min < h`.
+
+- Rumus toleransi dan ambang peringatan bukan batas matematis ketat; keduanya
+  gerbang regresi agar perubahan masa depan tidak diam-diam merusak akurasi.
