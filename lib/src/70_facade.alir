@@ -1,7 +1,7 @@
 # ff_facade — antarmuka desain tingkat tinggi (Fase 1).
 # Desain memanggil fungsi ff_sdf_* (dari ff_geom), ff_bahan, ff_bentuk.
 
-publik state FF_VERSI: teks = "0.1.0";
+publik state FF_VERSI: teks = "0.2.0";
 publik state FF_ROOT: int = -1;
 publik state FF_BAHAN: teks = "PET";
 publik state FF_BAHAN_DISET: int = 0;

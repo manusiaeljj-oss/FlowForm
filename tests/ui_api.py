@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Uji API cangkang HTTP Flowform Fase 2 (tanpa browser).
+
+Menjalankan build/flowformd --root . --port 0, lalu menguji:
+- penyajian UI statis & data.json;
+- /api/proyek, /api/param GET/POST (tulis ulang literal @param), /api/pantau;
+- /api/ukur, /api/bangun, /api/mesh, /api/ekspor, /api/unduh;
+- metrik /api/ukur == `bin/flowform ukur` (sumber sama);
+- keamanan jalur: ../, absolut, tautan simbolik keluar, traversal statis;
+- batas ukuran body & JSON rusak.
+"""
+import http.client
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.parse
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SERVER = ROOT / "build" / "flowformd"
+WORK = ROOT / ".flowform" / "ui-test"
+DESAIN = ".flowform/ui-test/braket.alir"
+DESAIN_ABS = ROOT / DESAIN
+
+
+def gagal(msg):
+    print(f"ui-api: GAGAL: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def req(url_base, method, path, body=None, raw_body=None, timeout=180):
+    parsed = urllib.parse.urlparse(url_base)
+    conn = http.client.HTTPConnection(parsed.hostname, parsed.port, timeout=timeout)
+    headers = {}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers["Content-Type"] = "application/json"
+    elif raw_body is not None:
+        data = raw_body if isinstance(raw_body, bytes) else raw_body.encode()
+        headers["Content-Type"] = "application/json"
+    conn.request(method, path, body=data, headers=headers)
+    r = conn.getresponse()
+    raw = r.read()
+    status = r.status
+    hdrs = dict(r.getheaders())
+    conn.close()
+    return status, hdrs, raw
+
+
+def req_json(url_base, method, path, body=None, expect=200):
+    status, hdrs, raw = req(url_base, method, path, body)
+    if status != expect:
+        gagal(f"{method} {path}: HTTP {status} != {expect}; body={raw[:300]!r}")
+    try:
+        return json.loads(raw)
+    except Exception as e:
+        gagal(f"{method} {path}: bukan JSON: {e}; {raw[:200]!r}")
+
+
+def main():
+    if not SERVER.is_file():
+        gagal("build/flowformd belum dibangun (make shell)")
+    if WORK.exists():
+        shutil.rmtree(WORK)
+    WORK.mkdir(parents=True)
+
+    # salin desain uji dengan jalur impor disesuaikan
+    src = (ROOT / "examples" / "braket.alir").read_text(encoding="utf-8")
+    src = src.replace('impor "../lib/ff_alir.alir";', 'impor "../../lib/ff_alir.alir";', 1)
+    DESAIN_ABS.write_text(src, encoding="utf-8")
+    asli = DESAIN_ABS.read_text(encoding="utf-8")
+
+    env = dict(os.environ)
+    proc = subprocess.Popen(
+        [str(SERVER), "--root", str(ROOT), "--port", "0"],
+        cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    try:
+        baris = proc.stdout.readline().strip()
+        if not baris.startswith("FLOWFORM_URL="):
+            err = proc.stderr.read() if proc.poll() is not None else ""
+            gagal(f"server tidak mencetak FLOWFORM_URL: {baris!r} err={err[:300]!r}")
+        base = baris.split("=", 1)[1].rstrip("/")
+        print("ui-api: server", base)
+
+        # 1) statis
+        st, hdr, raw = req(base, "GET", "/")
+        assert st == 200 and b"<title>Flowform" in raw and b"Parametric Inspector" in raw, (st, raw[:100])
+        st, hdr, raw = req(base, "GET", "/style.css")
+        assert st == 200 and b"--accent" in raw
+        st, hdr, raw = req(base, "GET", "/app.js")
+        assert st == 200 and b"three.module.min.js" in raw
+        st, hdr, raw = req(base, "GET", "/vendor/three.module.min.js")
+        assert st == 200 and len(raw) > 500000, len(raw)
+        d = req_json(base, "GET", "/data.json")
+        assert len(d["material"]) >= 8 and len(d["skill"]) >= 3, d
+        print("ui-api: statis + data.json OK")
+
+        # 2) proyek
+        p = req_json(base, "GET", "/api/proyek")
+        assert p["ok"] and any(x["path"] == "examples/braket.alir" for x in p["desain"]), p
+        assert any(x["path"] == "examples/botol.alir" for x in p["desain"]), p
+        print("ui-api: /api/proyek OK")
+
+        # 3) param GET
+        pr = req_json(base, "GET", "/api/param?desain=" + urllib.parse.quote(DESAIN))
+        assert pr["ok"] and pr["desain"] == DESAIN
+        nama = [x["nama"] for x in pr["params"]]
+        assert nama == ["panjang", "lebar", "tebal", "tinggi", "radius_lubang"], nama
+        pj = pr["params"][0]
+        assert pj["nilai"] == 80 and pj["min"] == 40 and pj["maks"] == 160 and pj["satuan"] == "mm", pj
+        assert pr["sumber"] == asli and pr["ukuran"] == len(asli.encode()), (pr["ukuran"], len(asli))
+        print("ui-api: /api/param GET OK")
+
+        # 4) param POST tulis ulang literal
+        r = req_json(base, "POST", "/api/param", {"desain": DESAIN, "nama": "panjang", "nilai": 95})
+        assert r["ok"] and r["nilai"] == 95.0 and r["params"][0]["nilai"] == 95, r
+        teks = DESAIN_ABS.read_text(encoding="utf-8")
+        assert "state panjang: float = 95.0;" in teks and "# @param panjang min=40 maks=160 langkah=1 satuan=mm" in teks
+        assert teks.replace("state panjang: float = 95.0;", "state panjang: float = 80.0;", 1) == asli, "ubah selain literal!"
+        r = req_json(base, "POST", "/api/param", {"desain": DESAIN, "nama": "tebal", "nilai": 6.5})
+        assert "state tebal: float = 6.5;" in DESAIN_ABS.read_text(encoding="utf-8")
+        # di luar rentang
+        st, hdr, raw = req(base, "POST", "/api/param", {"desain": DESAIN, "nama": "panjang", "nilai": 999})
+        assert st == 400 and json.loads(raw)["galat"]["kode"] == "E_RENTANG_PARAM", (st, raw)
+        assert "state panjang: float = 95.0;" in DESAIN_ABS.read_text(encoding="utf-8")
+        st, hdr, raw = req(base, "POST", "/api/param", {"desain": DESAIN, "nama": "tidak_ada", "nilai": 1})
+        assert st == 404 and json.loads(raw)["galat"]["kode"] == "E_PARAM_TIDAK_ADA", (st, raw)
+        st, hdr, raw = req(base, "POST", "/api/param", raw_body='{"desain":"%s","nama":"panjang","nilai":"abc"}' % DESAIN)
+        assert st == 400 and json.loads(raw)["galat"]["kode"] == "E_JSON", (st, raw)
+        # kembalikan ke nilai asli
+        req_json(base, "POST", "/api/param", {"desain": DESAIN, "nama": "panjang", "nilai": 80})
+        req_json(base, "POST", "/api/param", {"desain": DESAIN, "nama": "tebal", "nilai": 6})
+        assert DESAIN_ABS.read_text(encoding="utf-8") == asli, "berkas uji tidak kembali identik"
+        print("ui-api: /api/param POST (tulis ulang literal + validasi) OK")
+
+        # 5) pantau
+        pn = req_json(base, "GET", "/api/pantau?desain=" + urllib.parse.quote(DESAIN))
+        stat = DESAIN_ABS.stat()
+        assert pn["ok"] and pn["ukuran"] == stat.st_size and pn["mtime"] > 0, pn
+        print("ui-api: /api/pantau OK")
+
+        # 6) ukur == CLI
+        u = req_json(base, "POST", "/api/ukur", {"desain": DESAIN, "resolusi": 32})
+        assert u["ok"] and u["mesh"]["tertutup"] and u["resolusi"] == 32, u
+        cli = subprocess.run(
+            [str(ROOT / "bin" / "flowform"), "ukur", DESAIN, "--resolusi", "32"],
+            cwd=ROOT, capture_output=True, text=True, timeout=300,
+        )
+        assert cli.returncode == 0, cli.stderr[:300]
+        cj = json.loads(cli.stdout)
+        for k in ("volume_mm3", "massa_g", "luas_permukaan_mm2", "tebal_dinding_min_mm"):
+            assert abs(u["metrik"][k] - cj["metrik"][k]) < 1e-9, (k, u["metrik"][k], cj["metrik"][k])
+        assert u["mesh"]["segitiga"] == cj["mesh"]["segitiga"], (u["mesh"], cj["mesh"])
+        print("ui-api: /api/ukur == bin/flowform ukur OK")
+
+        # 7) bangun + mesh
+        b = req_json(base, "POST", "/api/bangun", {"desain": DESAIN, "resolusi": 32})
+        assert b["ok"] and b["mesh"]["tertutup"], b
+        assert b["berkas"]["format"] == "stl" and b["berkas"]["byte"] > 84, b["berkas"]
+        st, hdr, raw = req(base, "GET", "/api/mesh")
+        assert st == 200 and len(raw) == b["berkas"]["byte"], (st, len(raw), b["berkas"])
+        import struct
+        nt = struct.unpack_from("<I", raw, 80)[0]
+        assert nt == b["mesh"]["segitiga"], (nt, b["mesh"])
+        print("ui-api: /api/bangun + /api/mesh OK")
+
+        # 8) ekspor + unduh
+        for fmt, nama_file, magic in [("glb", "mesh.glb", b"glTF"), ("obj", "mesh.obj", b"# Flowform")]:
+            e = req_json(base, "POST", "/api/ekspor", {"desain": DESAIN, "resolusi": 32, "format": fmt})
+            assert e["ok"] and e["berkas"]["format"] == fmt and e["berkas"]["byte"] > 100, e
+            f = ROOT / ".flowform" / "ui" / "ekspor" / nama_file
+            assert f.is_file() and f.read_bytes()[:len(magic)] == magic, (f, f.exists())
+            st, hdr, raw = req(base, "GET", "/api/unduh?format=" + fmt)
+            assert st == 200 and len(raw) == e["berkas"]["byte"] and raw[:len(magic)] == magic, (st, len(raw))
+            assert "attachment" in hdr.get("Content-Disposition", ""), hdr
+            if fmt == "glb":
+                # validasi struktur GLB dengan pembaca uji repo
+                v = subprocess.run([sys.executable, str(ROOT / "scripts" / "validasi_ekspor.py"), "glb", str(f)],
+                                   capture_output=True, text=True)
+                assert v.returncode == 0 and json.loads(v.stdout)["ok"], v.stdout + v.stderr
+        print("ui-api: /api/ekspor + /api/unduh OK")
+
+        # 9) keamanan jalur & batas
+        st, hdr, raw = req(base, "GET", "/api/param?desain=" + urllib.parse.quote("../../etc/passwd"))
+        assert st == 403 and json.loads(raw)["galat"]["kode"] == "E_JALUR", (st, raw)
+        st, hdr, raw = req(base, "GET", "/api/param?desain=" + urllib.parse.quote("/etc/passwd"))
+        assert st == 403 and json.loads(raw)["galat"]["kode"] == "E_JALUR", (st, raw)
+        st, hdr, raw = req(base, "POST", "/api/bangun", {"desain": "../README.md", "resolusi": 16})
+        assert st == 403 and json.loads(raw)["galat"]["kode"] == "E_JALUR", (st, raw)
+        for path in ("/%2e%2e/README.md", "/../README.md", "/vendor/..%2f..%2fREADME.md"):
+            st, hdr, raw = req(base, "GET", path)
+            assert st in (403, 404) and b"# Flowform" not in raw, (path, st, raw[:80])
+        # tautan simbolik keluar proyek
+        luar = ROOT.parent / "flowform-luar-uji.alir"
+        luar.write_text("state x: int = 1;\n", encoding="utf-8")
+        link = WORK / "tautan.alir"
+        try:
+            if link.exists() or link.is_symlink():
+                link.unlink()
+            link.symlink_to(luar)
+            st, hdr, raw = req(base, "GET", "/api/param?desain=" + urllib.parse.quote(".flowform/ui-test/tautan.alir"))
+            assert st == 403 and json.loads(raw)["galat"]["kode"] == "E_JALUR", (st, raw)
+            print("ui-api: tolak tautan simbolik keluar proyek OK")
+        except OSError as e:
+            print("ui-api: symlink tidak didukung di sini; dilewati:", e)
+        finally:
+            luar.unlink(missing_ok=True)
+        # body terlalu besar
+        st, hdr, raw = req(base, "POST", "/api/param", raw_body=b"{" + b" " * 70000 + b"}")
+        assert st == 413 and json.loads(raw)["galat"]["kode"] == "E_BODY_BESAR", (st, raw[:120])
+        # JSON rusak
+        st, hdr, raw = req(base, "POST", "/api/param", raw_body="{rusak")
+        assert st == 400 and json.loads(raw)["galat"]["kode"] == "E_JSON", (st, raw)
+        # endpoint tidak dikenal
+        st, hdr, raw = req(base, "GET", "/api/tidak-ada")
+        assert st == 404 and json.loads(raw)["ok"] is False, (st, raw)
+        print("ui-api: batas body, JSON rusak, traversal, dan jalur terlarang OK")
+
+        print("ui-api: SEMUA LULUS")
+        return 0
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            proc.kill()
+        shutil.rmtree(WORK, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

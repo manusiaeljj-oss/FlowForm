@@ -20,12 +20,14 @@ jobs:
         run: make toolchain CC=${{ matrix.cc }}
       - name: Audit lisensi
         run: make audit-lisensi
-      - name: Berkas gabungan inti & tabel MC mutakhir
+      - name: Berkas gabungan inti, tabel MC, dan data UI mutakhir
         run: |
           sh scripts/gabung-inti.sh --check
           python3 scripts/gen_mc_tables.py
           git diff --exit-code -- lib/src/40_mc_tabel.alir
-      - name: Uji inti + e2e + skills
+          make ui-data
+          git diff --exit-code -- ui/data.json
+      - name: Uji inti + e2e + skills + UI API
         run: make test CC=${{ matrix.cc }}
       - name: Fuzz berkas desain
         run: make test-fuzz CC=${{ matrix.cc }}
@@ -52,6 +54,35 @@ jobs:
           cat artifacts/hash-clang/hash-clang.txt
           diff -u artifacts/hash-gcc/hash-gcc.txt artifacts/hash-clang/hash-clang.txt
 
+  ui-browser:
+    needs: uji
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Toolchain Alir terkunci (SHA-256)
+        run: make toolchain CC=gcc
+      - name: Pasang dependensi uji browser
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Bangun cangkang HTTP dan data UI
+        run: make shell ui-data
+      - name: Uji browser headless (Playwright/Chromium)
+        env:
+          UI_REQUIRE_PLAYWRIGHT: '1'
+        run: node tests/ui_playwright.mjs
+      - name: Simpan artefak UI (tangkapan layar + waktu bangun ulang)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-artefak
+          path: artifacts/ui/
+
   bench:
     needs: uji
     runs-on: ubuntu-latest
@@ -67,10 +98,10 @@ jobs:
           name: bench
           path: docs/BENCH.md
 
-  ui-mcp:
-    # Fase 2/3 belum ada pada v0.1; job ini sengaja tidak dijalankan
-    # sampai perangkat UI/MCP tersedia (lihat docs/KELAYAKAN.md).
+  mcp:
+    # Fase 3 belum ada pada v0.2; job ini sengaja dilewati sampai server MCP
+    # dan tes JSON-nya tersedia (lihat docs/KELAYAKAN.md).
     if: false
     runs-on: ubuntu-latest
     steps:
-      - run: echo "aktif pada Fase 2/3"
+      - run: echo "aktif pada Fase 3"

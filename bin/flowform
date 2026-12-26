@@ -54,7 +54,7 @@ fi
 
 case "$1" in
     --versi|-v|version)
-        printf 'flowform 0.1.0 (Alir %s)\n' "$alir_versi"
+        printf 'flowform 0.2.0 (Alir %s)\n' "$alir_versi"
         exit 0
         ;;
     --help|-h|help)

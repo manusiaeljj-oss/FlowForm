@@ -64,7 +64,7 @@ publik fungsi ff_ekspor_stl_biner(path: teks) -> int {
     state nl: float = 0.0;
     state hasil: int = 0;
 
-    pb_tambah_teks(pb, "Flowform 0.1.0 STL biner (mm)");
+    pb_tambah_teks(pb, "Flowform 0.2.0 STL biner (mm)");
     selama (pb_panjang(pb) < 80) { pb_tambah_byte(pb, 32); }
     ex_u32(pb, nt);
     i = 0;
@@ -168,7 +168,7 @@ publik fungsi ff_ekspor_obj(path: teks) -> int {
     state c: int = 0;
     state hasil: int = 0;
 
-    pb_tambah_teks(pb, "# Flowform 0.1.0 OBJ (mm, Z-atas)\no mesh\n");
+    pb_tambah_teks(pb, "# Flowform 0.2.0 OBJ (mm, Z-atas)\no mesh\n");
     i = 0;
     selama (i < nv) {
         pb_tambah_teks(pb, "v ");
@@ -253,7 +253,7 @@ publik fungsi ff_ekspor_glb(path: teks) -> int {
     json_pb_kunci(js, "asset");
     json_pb_objek_awal(js);
     json_pb_kunci(js, "version"); json_pb_teks(js, "2.0"); json_pb_koma(js);
-    json_pb_kunci(js, "generator"); json_pb_teks(js, "Flowform 0.1.0");
+    json_pb_kunci(js, "generator"); json_pb_teks(js, "Flowform 0.2.0");
     json_pb_objek_tutup(js); json_pb_koma(js);
     json_pb_kunci(js, "scene"); json_pb_int(js, 0); json_pb_koma(js);
     json_pb_kunci(js, "scenes"); json_pb_array_awal(js);
