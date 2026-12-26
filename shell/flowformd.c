@@ -45,6 +45,7 @@
 
 int flowform_subperintah(int argc, char **argv);
 void flowform_sha256_hex(const void *data, size_t n, char out[65]);
+static const char *bin_flowform_ui(const char *root_real);
 
 #define MAX_HEADER      32768
 #define MAX_BODY        65536
@@ -735,10 +736,7 @@ static void penangan_cli(int fd, const char *root_real, const char *perintah,
                          const char *desain_rel, const char *resolusi,
                          const char *format, const char *keluar_rel) {
     char bin[PATH_MAX];
-    if (snprintf(bin, sizeof(bin), "%s/bin/flowform", root_real) >= (int)sizeof(bin)) {
-        kirim_json_galat(fd, 500, "Internal Server Error", "E_INTERNAL", "jalur bin/flowform terlalu panjang", "periksa lokasi proyek");
-        return;
-    }
+    salin_teks(bin, sizeof(bin), bin_flowform_ui(root_real));
     char arg_cmd[32], arg_res[32], arg_fmt[32], arg_keluar[PATH_MAX + 32];
     salin_teks(arg_cmd, sizeof(arg_cmd), perintah);
     salin_teks(arg_res, sizeof(arg_res), resolusi);
