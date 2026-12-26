@@ -1167,6 +1167,7 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
 .status-warning span + span { display: none; }
 #status-tris, #status-bahan, #build-info { font-family: var(--font-mono); font-size: 10.5px; }
 #status-tris { color: var(--text-secondary); }
+.status-tris .status-key { display: none; }
 #status-bahan { color: var(--text-primary); }
 #build-info { color: var(--text-faint); font-variant-numeric: tabular-nums; }
 
@@ -1223,7 +1224,7 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
   .left-panes, #params { overflow: visible; }
   .section-grow { overflow: visible; }
   .param-foot { white-space: normal; overflow-wrap: anywhere; }
-  .status-dims { display: none; }
+  .status-dims, .status-massa { display: none; }
   .toast-stack { bottom: 10px; }
 }
 
@@ -1346,7 +1347,6 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
   .status-massa,
   .status-dims,
   .status-build { display: none; }
-  .status-tris .status-key,
   .status-vol .status-key { display: none; }
   .status-item { padding: 0 6px; }
   .status-left .status-item:first-child { padding-left: 0; }
