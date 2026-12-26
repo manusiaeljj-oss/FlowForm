@@ -1006,6 +1006,7 @@ function renderSkills(skills) {
     b.textContent = s.nama;
     const sp = document.createElement('span');
     sp.textContent = s.deskripsi || '';
+    sp.title = s.deskripsi || s.nama;
     li.append(b, sp);
     ul.appendChild(li);
   }
@@ -1036,6 +1037,8 @@ function renderDocTabs() {
     b.className = 'doc-tab';
     b.dataset.path = d.path;
     b.title = d.path;
+    b.setAttribute('aria-label', `Buka berkas desain ${d.path}`);
+    if (d.path === app.desain) b.setAttribute('aria-current', 'true');
     b.append(buatIkon('i-file'), document.createTextNode(namaBerkas(d.path)));
     if (d.path === app.desain) b.classList.add('active');
     b.addEventListener('click', () => {
@@ -1055,6 +1058,8 @@ function renderTree() {
     b.type = 'button';
     b.dataset.path = d.path;
     b.title = d.path;
+    b.setAttribute('aria-label', `Buka berkas desain ${d.path}`);
+    if (d.path === app.desain) b.setAttribute('aria-current', 'true');
     b.append(buatIkon('i-file'), document.createTextNode(d.path));
     if (d.path === app.desain) b.classList.add('active');
     b.addEventListener('click', () => {
