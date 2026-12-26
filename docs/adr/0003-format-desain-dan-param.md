@@ -48,7 +48,7 @@ sumber **tanpa mengurai seluruh Alir**. Konvensi:
 
 - Komentar satu baris tepat di atas deklarasi `state` (boleh diselingi
   komentar lain yang juga berawalan `# @`), dengan bentuk:
-  `# @param <nama> [min=<float>] [maks=<float>] [langkah=<float>] [satuan=<teks>]`
+  `# @param <nama> [min=<float>] [maks=<float>] [langkah=<float>] [satuan=<teks>] [grup=<teks>]`
 - `<nama>` harus sama dengan nama `state` pada baris deklarasi berikutnya.
 - Hanya `state` bertipe `float` atau `int` dengan literal numerik yang
   didukung untuk penulisan ulang Fase 2.
@@ -56,6 +56,9 @@ sumber **tanpa mengurai seluruh Alir**. Konvensi:
   berkas tidak berubah.
 - Batas `min`/`maks` adalah rentang slider UI; tidak menggantikan validasi
   domain di inti.
+- `grup=<teks>` opsional untuk mengelompokkan parameter di Parametric
+  Inspector (UI mem-parse komentar dari sumber yang dikembalikan
+  `/api/param`; API tidak berubah). Tanpa `grup`, parameter masuk grup "Umum".
 
 ## Keterbatasan Fase 1
 

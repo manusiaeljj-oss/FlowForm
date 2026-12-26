@@ -6,23 +6,23 @@
 #           flowform bangun examples/botol.alir --resolusi 128 --keluar out/
 impor "../lib/ff_alir.alir";
 
-# @param radius_badan min=25 maks=55 langkah=0.5 satuan=mm
+# @param radius_badan min=25 maks=55 langkah=0.5 satuan=mm grup=badan
 state radius_badan: float = 36.5;
-# @param tinggi_badan min=80 maks=160 langkah=1 satuan=mm
+# @param tinggi_badan min=80 maks=160 langkah=1 satuan=mm grup=badan
 state tinggi_badan: float = 125.0;
-# @param tebal_dinding min=2 maks=8 langkah=0.25 satuan=mm
+# @param tebal_dinding min=2 maks=8 langkah=0.25 satuan=mm grup=badan
 state tebal_dinding: float = 5.0;
-# @param radius_leher min=10 maks=24 langkah=0.5 satuan=mm
+# @param radius_leher min=10 maks=24 langkah=0.5 satuan=mm grup=leher
 state radius_leher: float = 14.0;
-# @param tinggi_leher min=15 maks=45 langkah=1 satuan=mm
+# @param tinggi_leher min=15 maks=45 langkah=1 satuan=mm grup=leher
 state tinggi_leher: float = 25.0;
-# @param tinggi_bahu min=10 maks=50 langkah=1 satuan=mm
+# @param tinggi_bahu min=10 maks=50 langkah=1 satuan=mm grup=leher
 state tinggi_bahu: float = 35.0;
-# @param lebar_pegangan min=12 maks=40 langkah=0.5 satuan=mm
+# @param lebar_pegangan min=12 maks=40 langkah=0.5 satuan=mm grup=pegangan
 state lebar_pegangan: float = 20.0;
-# @param tebal_pegangan min=3 maks=14 langkah=0.25 satuan=mm
+# @param tebal_pegangan min=3 maks=14 langkah=0.25 satuan=mm grup=pegangan
 state tebal_pegangan: float = 7.0;
-# @param tebal_ulir min=1 maks=4 langkah=0.1 satuan=mm
+# @param tebal_ulir min=1 maks=4 langkah=0.1 satuan=mm grup=leher
 state tebal_ulir: float = 2.2;
 
 ff_bahan("PET");

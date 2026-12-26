@@ -3,15 +3,15 @@
 # atau: flowform bangun examples/braket.alir --keluar out/
 impor "../lib/ff_alir.alir";
 
-# @param panjang min=40 maks=160 langkah=1 satuan=mm
+# @param panjang min=40 maks=160 langkah=1 satuan=mm grup=pelat
 state panjang: float = 80.0;
-# @param lebar min=20 maks=80 langkah=1 satuan=mm
+# @param lebar min=20 maks=80 langkah=1 satuan=mm grup=pelat
 state lebar: float = 40.0;
-# @param tebal min=2 maks=12 langkah=0.5 satuan=mm
+# @param tebal min=2 maks=12 langkah=0.5 satuan=mm grup=pelat
 state tebal: float = 6.0;
-# @param tinggi min=20 maks=120 langkah=1 satuan=mm
+# @param tinggi min=20 maks=120 langkah=1 satuan=mm grup=pelat
 state tinggi: float = 50.0;
-# @param radius_lubang min=1 maks=10 langkah=0.5 satuan=mm
+# @param radius_lubang min=1 maks=10 langkah=0.5 satuan=mm grup=lubang
 state radius_lubang: float = 4.0;
 
 ff_bahan("aluminium");
