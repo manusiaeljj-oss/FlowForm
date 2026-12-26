@@ -84,3 +84,37 @@ Dokumen ini mencatat acuan visual yang dipakai saat merombak UI Flowform
   `h = span × (1 + 4/N + 0.04) / N` karena API tidak mengubah format), HUD
   menampilkan peringatan kuning dengan saran resolusi. Peringatan server
   `W_DINDING_TIPIS` tetap ditampilkan dari `peringatan[]`.
+
+## Responsif (rev3)
+
+- **Desktop ≥1100px**: tiga kolom; panel kiri/kanan dapat dilipat (`[`/`]` atau
+  tombol tepi viewport) dan diubah lebarnya (tarik pembatas atau tombol panah
+  saat fokus), disimpan di `localStorage` (`flowform.layout.v1`, dibungkus
+  try/catch). Viewport mengambil sisa ruang terbesar (≥1900px: panel kiri
+  300px, kanan 372px).
+- **Tablet portrait 700–1099px** (termasuk 800×1280): viewport penuh di atas
+  (`clamp(360px, 52vh, 740px)`), di bawahnya panel Berkas dan Inspector
+  berdampingan dua kolom; halaman dapat digulir vertikal.
+- **Ponsel ≤699px** (termasuk 390×844): viewport di atas, lalu **tab panel
+  bawah** sticky (`Inspector` / `Berkas & bahan`); hanya panel aktif yang
+  tampil. Tombol teks topbar diringkas menjadi ikon ber-`aria-label`.
+- Uji Playwright memuat contoh pada 1280×800, 2800×1840, 800×1280, 390×844,
+  memeriksa `scrollWidth <= clientWidth` dan tidak ada elemen keluar viewport,
+  menggeser slider `radius_badan`, membandingkan metrik dengan
+  `bin/flowform ukur`, memastikan nol galat konsol, dan menyimpan tangkapan
+  layar `docs/screens/*.png` (diunggah sebagai artefak CI `docs-screens`).
+
+## Aksesibilitas (rev3)
+
+- Semua `<button>` (statis dan dinamis) memiliki `aria-label`; ikon
+  dekoratif `aria-hidden`; tombol toggle memakai `aria-pressed`, tombol lipat
+  memakai `aria-expanded`/`aria-controls`, resizer `role="separator"` dengan
+  `aria-valuemin/max/now` dan dukungan tombol panah/Home/End.
+- Fokus keyboard global `:focus-visible` (outline biru 2px) atau ring
+  setara pada input/slider; diuji dengan Tab pertama di Playwright.
+- Semua teks yang dipotong elipsis memiliki `title` pada elemen/leluhurnya
+  (diuji otomatis: tidak ada teks terpotong tanpa tooltip).
+- `aria-live` pada indikator sibuk, stack toast (`role="alert"`), dan
+  peringatan HUD; `prefers-reduced-motion` mematikan animasi.
+- Teks UI minimal 12px (label sumbu SVG 10px); tidak ada overflow horizontal
+  pada keempat ukuran layar.

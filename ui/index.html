@@ -51,8 +51,8 @@
       <div class="topbar-spacer"></div>
 
       <div class="mode-switch" role="group" aria-label="Mode fisika">
-        <button type="button" class="mode-btn active" id="mode-physics" aria-pressed="true" title="Mode bawaan; fisika analitik penuh menyusul Fase 5">Real Physics</button>
-        <button type="button" class="mode-btn" id="mode-artistic" disabled title="Mode Artistic belum tersedia — lihat Peta jalan (Fase 5)">
+        <button type="button" class="mode-btn active" id="mode-physics" aria-label="Mode Real Physics (aktif)" aria-pressed="true" title="Mode bawaan; fisika analitik penuh menyusul Fase 5">Real Physics</button>
+        <button type="button" class="mode-btn" id="mode-artistic" disabled aria-label="Mode Artistic (belum tersedia, Rencana Fase 5)" title="Mode Artistic belum tersedia — lihat Peta jalan (Fase 5)">
           <svg class="icon"><use href="#i-lock"/></svg>Artistic
         </button>
       </div>
@@ -134,7 +134,7 @@
         </section>
       </aside>
 
-      <div class="resizer" id="resizer-left" role="separator" aria-orientation="vertical" aria-label="Ubah lebar panel kiri" aria-controls="panel-left" tabindex="0" title="Tarik untuk mengubah lebar panel kiri"></div>
+      <div class="resizer" id="resizer-left" role="separator" aria-orientation="vertical" aria-label="Ubah lebar panel kiri" aria-controls="panel-left" aria-valuemin="200" aria-valuemax="420" aria-valuenow="246" tabindex="0" title="Tarik atau gunakan panah kiri/kanan untuk mengubah lebar panel kiri"></div>
 
       <!-- TENGAH -->
       <section class="viewport-panel" id="viewport-panel" aria-label="Viewport 3D">
@@ -222,15 +222,15 @@
       </section>
 
       <nav class="mobile-tabs" id="mobile-tabs" aria-label="Panel bawah (ponsel)">
-        <button type="button" class="mobile-tab aktif" data-panel="panel-right" aria-pressed="true">
+        <button type="button" class="mobile-tab aktif" data-panel="panel-right" aria-label="Tab Inspector dan Ekspor" aria-pressed="true">
           <svg class="icon"><use href="#i-sliders"/></svg><span>Inspector</span>
         </button>
-        <button type="button" class="mobile-tab" data-panel="panel-left" aria-pressed="false">
+        <button type="button" class="mobile-tab" data-panel="panel-left" aria-label="Tab berkas, bahan, dan peta jalan" aria-pressed="false">
           <svg class="icon"><use href="#i-layers"/></svg><span>Berkas &amp; bahan</span>
         </button>
       </nav>
 
-      <div class="resizer" id="resizer-right" role="separator" aria-orientation="vertical" aria-label="Ubah lebar panel kanan" aria-controls="panel-right" tabindex="0" title="Tarik untuk mengubah lebar panel kanan"></div>
+      <div class="resizer" id="resizer-right" role="separator" aria-orientation="vertical" aria-label="Ubah lebar panel kanan" aria-controls="panel-right" aria-valuemin="260" aria-valuemax="480" aria-valuenow="304" tabindex="0" title="Tarik atau gunakan panah kiri/kanan untuk mengubah lebar panel kanan"></div>
 
       <!-- KANAN -->
       <aside class="panel panel-right mobile-aktif" id="panel-right" aria-label="Panel kanan">

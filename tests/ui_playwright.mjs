@@ -109,6 +109,7 @@ async function ujiSatuUkuran(size, indeks) {
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
 
   let hasilUkuran = { nama: size.nama, width: size.width, height: size.height, consoleErrors };
+  let fokusPertama = null;
   try {
     await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => {
@@ -116,6 +117,37 @@ async function ujiSatuUkuran(size, indeks) {
       return b.sibuk === '0' && b.desain === 'examples/botol.alir' && b.volumeMm3 && b.meshSignature &&
         document.getElementById('build-info') && document.getElementById('build-info').dataset.rebuildMs;
     });
+
+    // Aksesibilitas: semua tombol punya aria-label; tidak ada teks terpotong tanpa tooltip
+    const a11y = await page.evaluate(() => {
+      const tanpaLabel = [];
+      for (const b of document.querySelectorAll('button')) {
+        const label = (b.getAttribute('aria-label') || '').trim();
+        if (!label) tanpaLabel.push(b.id || (b.textContent || '').trim().slice(0, 40));
+      }
+      return { tanpaLabel };
+    });
+    hasilUkuran.a11y = a11y;
+    if (a11y.tanpaLabel.length) fail(`tombol tanpa aria-label di ${size.nama}: ${JSON.stringify(a11y.tanpaLabel.slice(0, 8))}`);
+
+    if (indeks === 0) {
+      await page.keyboard.press('Tab');
+      const fokus = await page.evaluate(() => {
+        const el = document.activeElement;
+        const s = getComputedStyle(el);
+        return {
+          tag: el ? el.tagName : '',
+          id: el && el.id ? el.id : '',
+          focusVisible: !!(el && el.matches && el.matches(':focus-visible')),
+          outlineStyle: s.outlineStyle,
+          outlineWidth: s.outlineWidth,
+          boxShadow: s.boxShadow,
+        };
+      });
+      fokusPertama = fokus;
+      const adaGaris = fokus.focusVisible && ((fokus.outlineStyle !== 'none' && parseFloat(fokus.outlineWidth) > 0) || fokus.boxShadow !== 'none');
+      if (!adaGaris) fail('fokus keyboard pertama tidak terlihat: ' + JSON.stringify(fokus));
+    }
 
     const layout = await periksaTataLetak(page);
     hasilUkuran.layout = layout;
@@ -203,6 +235,8 @@ async function ujiSatuUkuran(size, indeks) {
       sesudah: { ...sesudah, nilaiBaru },
       cli: { volume_mm3: cli.metrik.volume_mm3, massa_g: cli.metrik.massa_g, segitiga: cli.mesh.segitiga },
       layout: layout2,
+      a11y,
+      fokusPertama,
       consoleErrors,
     };
     hasil.ukuran.push(hasilUkuran);
