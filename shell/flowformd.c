@@ -152,6 +152,23 @@ static int tulis_semua(int fd, const char *buf, size_t len) {
     return 0;
 }
 
+static void salin_teks(char *dst, size_t cap, const char *src) {
+    if (!cap) return;
+    size_t n = strlen(src);
+    if (n >= cap) n = cap - 1;
+    memcpy(dst, src, n);
+    dst[n] = '\0';
+}
+
+static char *jalur_gabung_dua(const char *a, const char *b) {
+    size_t la = strlen(a), lb = strlen(b);
+    char *out = (char *)malloc(la + lb + 1);
+    if (!out) { perror("malloc"); exit(1); }
+    memcpy(out, a, la);
+    memcpy(out + la, b, lb + 1);
+    return out;
+}
+
 static char *baca_berkas_penuh(const char *path, size_t maks, size_t *ukuran) {
     int fd = open(path, O_RDONLY);
     if (fd < 0) return NULL;
@@ -535,12 +552,11 @@ static int parse_param(const char *src, daftar_param_t *dp) {
                         char *eq = strchr(key, '=');
                         if (eq) {
                             *eq = '\0';
-                            strncpy(val, eq + 1, sizeof(val) - 1);
-                            val[sizeof(val) - 1] = '\0';
+                            salin_teks(val, sizeof(val), eq + 1);
                             if (strcmp(key, "min") == 0) { pt.ada_min = 1; pt.min = strtod(val, NULL); }
                             else if (strcmp(key, "maks") == 0) { pt.ada_maks = 1; pt.maks = strtod(val, NULL); }
                             else if (strcmp(key, "langkah") == 0) { pt.ada_langkah = 1; pt.langkah = strtod(val, NULL); }
-                            else if (strcmp(key, "satuan") == 0) { strncpy(pt.satuan, val, sizeof(pt.satuan) - 1); }
+                            else if (strcmp(key, "satuan") == 0) { salin_teks(pt.satuan, sizeof(pt.satuan), val); }
                         }
                         q = ke;
                     }
@@ -721,9 +737,9 @@ static void penangan_cli(int fd, const char *root_real, const char *perintah,
         return;
     }
     char arg_cmd[32], arg_res[32], arg_fmt[32], arg_keluar[PATH_MAX + 32];
-    strncpy(arg_cmd, perintah, sizeof(arg_cmd) - 1); arg_cmd[sizeof(arg_cmd) - 1] = '\0';
-    strncpy(arg_res, resolusi, sizeof(arg_res) - 1); arg_res[sizeof(arg_res) - 1] = '\0';
-    strncpy(arg_fmt, format ? format : "stl", sizeof(arg_fmt) - 1); arg_fmt[sizeof(arg_fmt) - 1] = '\0';
+    salin_teks(arg_cmd, sizeof(arg_cmd), perintah);
+    salin_teks(arg_res, sizeof(arg_res), resolusi);
+    salin_teks(arg_fmt, sizeof(arg_fmt), format ? format : "stl");
     char *argv_child[16];
     int ai = 0;
     argv_child[ai++] = bin;
@@ -732,7 +748,7 @@ static void penangan_cli(int fd, const char *root_real, const char *perintah,
     argv_child[ai++] = "--resolusi";
     argv_child[ai++] = arg_res;
     if (keluar_rel) {
-        snprintf(arg_keluar, sizeof(arg_keluar), "%s", keluar_rel);
+        salin_teks(arg_keluar, sizeof(arg_keluar), keluar_rel);
         argv_child[ai++] = "--keluar";
         argv_child[ai++] = arg_keluar;
     }
@@ -1208,11 +1224,9 @@ static void tangani_klien(int fd, const char *root_real, const char *ui_root_rea
             size_t pl = (size_t)(q - target);
             if (pl >= sizeof(pathraw)) pl = sizeof(pathraw) - 1;
             memcpy(pathraw, target, pl); pathraw[pl] = '\0';
-            strncpy(query, q + 1, sizeof(query) - 1);
-            query[sizeof(query) - 1] = '\0';
+            salin_teks(query, sizeof(query), q + 1);
         } else {
-            strncpy(pathraw, target, sizeof(pathraw) - 1);
-            pathraw[sizeof(pathraw) - 1] = '\0';
+            salin_teks(pathraw, sizeof(pathraw), target);
         }
     }
     char pathdec[2048];
@@ -1295,26 +1309,32 @@ int main(int argc, char **argv) {
             exe[n] = '\0';
             /* exe = <root>/build/flowformd */
             char *s1 = strrchr(exe, '/');
-            if (s1) { *s1 = '\0'; char *s2 = strrchr(exe, '/'); if (s2) { *s2 = '\0'; snprintf(root_cand, sizeof(root_cand), "%s", exe); } else snprintf(root_cand, sizeof(root_cand), "."); }
+            if (s1) { *s1 = '\0'; char *s2 = strrchr(exe, '/'); if (s2) { *s2 = '\0'; salin_teks(root_cand, sizeof(root_cand), exe); } else salin_teks(root_cand, sizeof(root_cand), "."); }
             else snprintf(root_cand, sizeof(root_cand), ".");
         } else {
             if (!getcwd(root_cand, sizeof(root_cand))) strcpy(root_cand, ".");
         }
     } else {
-        snprintf(root_cand, sizeof(root_cand), "%s", root_arg);
+        salin_teks(root_cand, sizeof(root_cand), root_arg);
     }
     char root_real[PATH_MAX];
     if (!realpath(root_cand, root_real)) { fprintf(stderr, "flowformd: root tidak ditemukan: %s\n", root_cand); return 1; }
 
-    char ui_cand[PATH_MAX];
+    char *ui_cand = NULL;
     if (ui_arg) {
-        if (ui_arg[0] == '/') snprintf(ui_cand, sizeof(ui_cand), "%s", ui_arg);
-        else snprintf(ui_cand, sizeof(ui_cand), "%s/%s", root_real, ui_arg);
+        if (ui_arg[0] == '/') {
+            ui_cand = jalur_gabung_dua("", ui_arg);
+        } else {
+            char *tmp_ui = jalur_gabung_dua(root_real, "/");
+            ui_cand = jalur_gabung_dua(tmp_ui, ui_arg);
+            free(tmp_ui);
+        }
     } else {
-        snprintf(ui_cand, sizeof(ui_cand), "%s/ui", root_real);
+        ui_cand = jalur_gabung_dua(root_real, "/ui");
     }
     char ui_root_real[PATH_MAX];
-    if (!realpath(ui_cand, ui_root_real)) { fprintf(stderr, "flowformd: direktori UI tidak ditemukan: %s\n", ui_cand); return 1; }
+    if (!realpath(ui_cand, ui_root_real)) { fprintf(stderr, "flowformd: direktori UI tidak ditemukan: %s\n", ui_cand); free(ui_cand); return 1; }
+    free(ui_cand);
     struct stat ust;
     if (stat(ui_root_real, &ust) != 0 || !S_ISDIR(ust.st_mode)) { fprintf(stderr, "flowformd: UI bukan direktori: %s\n", ui_root_real); return 1; }
 
