@@ -354,6 +354,7 @@ button:disabled { cursor: not-allowed; }
 
 /* ---------- Resizers (hairline hit area) ---------- */
 .resizer {
+  position: relative;
   width: 5px;
   margin: 0 -2.5px;
   justify-self: center;
@@ -1100,10 +1101,10 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
 .statusbar {
   flex: 0 0 var(--statusbar-h);
   height: var(--statusbar-h);
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   padding: 0 8px;
   background: var(--ribbon-bg);
   border-top: 1px solid var(--line);
@@ -1113,7 +1114,8 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
   white-space: nowrap;
 }
 .status-group { display: flex; align-items: center; min-width: 0; gap: 0; }
-.status-right { flex: 0 1 auto; justify-content: flex-end; }
+.status-left { overflow: hidden; }
+.status-right { flex: none; justify-content: flex-end; justify-self: end; }
 .status-item {
   flex: none;
   display: inline-flex;
@@ -1148,21 +1150,21 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
   color: var(--text-muted);
 }
 .status-warning {
+  display: flex;
+  align-items: center;
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 46vw;
   overflow: hidden;
   color: var(--warn-text);
   font-size: 10.5px;
 }
 .status-warning span {
-  display: inline-block;
-  max-width: 100%;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  vertical-align: bottom;
 }
+.status-warning span + span { display: none; }
 #status-tris, #status-bahan, #build-info { font-family: var(--font-mono); font-size: 10.5px; }
 #status-tris { color: var(--text-secondary); }
 #status-bahan { color: var(--text-primary); }
@@ -1337,23 +1339,18 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
   .param-reset .icon { width: 12px; height: 12px; }
   .export-section { padding: 8px 10px 10px !important; }
 
-  /* Status bar ponsel: hanya indikator inti */
+  /* Status bar ponsel: hanya indikator inti + peringatan */
   .statusbar { gap: 6px; padding: 0 6px; font-size: 10.5px; }
   .status-mesh .status-key,
+  .hud-status,
   .status-massa,
   .status-dims,
   .status-build { display: none; }
-  .hud-status { padding: 0 6px; }
+  .status-tris .status-key,
+  .status-vol .status-key { display: none; }
   .status-item { padding: 0 6px; }
   .status-left .status-item:first-child { padding-left: 0; }
-  .status-warning { max-width: 34vw; }
-}
-
-@media (max-width: 420px) {
-  .hud-status strong { display: none; }
-  .status-right .status-key { display: none; }
-  .status-vol strong::before { content: ""; }
-  .status-mesh { padding-right: 4px; }
+  .status-warning { padding-right: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
