@@ -69,7 +69,7 @@
             <option value="128">128³</option>
           </select>
         </label>
-        <button type="button" class="btn btn-primary" id="btn-generate" title="Bangun ulang mesh dari sumber saat ini">
+        <button type="button" class="btn btn-primary" id="btn-generate" title="Bangun ulang mesh dari sumber saat ini" aria-label="Generate Mesh">
           <svg class="icon"><use href="#i-refresh"/></svg><span>Generate Mesh</span>
         </button>
         <div class="split-action">
@@ -79,7 +79,7 @@
             <option value="obj">OBJ</option>
             <option value="glb">GLB</option>
           </select>
-          <button type="button" class="btn" id="btn-export" title="Ekspor mesh dengan format terpilih">
+          <button type="button" class="btn" id="btn-export" title="Ekspor mesh dengan format terpilih" aria-label="Export mesh">
             <svg class="icon"><use href="#i-download"/></svg><span>Export</span>
           </button>
         </div>
@@ -122,12 +122,12 @@
               <svg class="icon roadmap-chevron"><use href="#i-chevron-down"/></svg>
             </summary>
             <ul class="roadmap-list">
-              <li><span>Agen MCP &amp; chat</span><em>Fase 3</em></li>
-              <li><span>Graf node &amp; bypass</span><em>Fase 4</em></li>
-              <li><span>Mode Artistic &amp; fisika</span><em>Fase 5</em></li>
-              <li><span>Unsur periodik</span><em>Fase 5</em></li>
-              <li><span>Simulasi dinamis</span><em>Fase 6</em></li>
-              <li><span>Registry komunitas</span><em>Fase 7</em></li>
+              <li title="Agen MCP &amp; chat — Fase 3 (belum tersedia)"><span>Agen MCP &amp; chat</span><em>Fase 3</em></li>
+              <li title="Graf node &amp; bypass — Fase 4 (belum tersedia)"><span>Graf node &amp; bypass</span><em>Fase 4</em></li>
+              <li title="Mode Artistic &amp; fisika — Fase 5 (belum tersedia)"><span>Mode Artistic &amp; fisika</span><em>Fase 5</em></li>
+              <li title="Unsur periodik — Fase 5 (belum tersedia)"><span>Unsur periodik</span><em>Fase 5</em></li>
+              <li title="Simulasi dinamis — Fase 6 (belum tersedia)"><span>Simulasi dinamis</span><em>Fase 6</em></li>
+              <li title="Registry komunitas — Fase 7 (belum tersedia)"><span>Registry komunitas</span><em>Fase 7</em></li>
             </ul>
             <p class="roadmap-note">BYOK (kunci model) ditunda. Fitur di atas belum tersedia.</p>
           </details>
@@ -221,10 +221,19 @@
         <div id="toast-stack" class="toast-stack" aria-live="assertive" aria-atomic="false"></div>
       </section>
 
+      <nav class="mobile-tabs" id="mobile-tabs" aria-label="Panel bawah (ponsel)">
+        <button type="button" class="mobile-tab aktif" data-panel="panel-right" aria-pressed="true">
+          <svg class="icon"><use href="#i-sliders"/></svg><span>Inspector</span>
+        </button>
+        <button type="button" class="mobile-tab" data-panel="panel-left" aria-pressed="false">
+          <svg class="icon"><use href="#i-layers"/></svg><span>Berkas &amp; bahan</span>
+        </button>
+      </nav>
+
       <div class="resizer" id="resizer-right" role="separator" aria-orientation="vertical" aria-label="Ubah lebar panel kanan" aria-controls="panel-right" tabindex="0" title="Tarik untuk mengubah lebar panel kanan"></div>
 
       <!-- KANAN -->
-      <aside class="panel panel-right" id="panel-right" aria-label="Panel kanan">
+      <aside class="panel panel-right mobile-aktif" id="panel-right" aria-label="Panel kanan">
         <section class="section section-grow inspector">
           <header class="section-head inspector-head">
             <h2><svg class="icon section-icon"><use href="#i-sliders"/></svg>Parametric Inspector</h2>

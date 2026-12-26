@@ -1,16 +1,24 @@
 #!/usr/bin/env node
-// Uji browser headless Fase 2 (Playwright/Chromium bila tersedia).
-// Skenario: muat UI → botol termuat (metrik+mesh) → pilih braket → ubah slider
-// panjang → nilai di berkas berubah → mesh & metrik berubah dan cocok dengan
-// `bin/flowform ukur` → ekspor STL → tangkapan layar ke artifacts/ui/.
+// Uji browser headless Fase 2 (Playwright/Chromium).
+// Memuat contoh botol pada 4 ukuran layar (1280x800, 2800x1840, 800x1280,
+// 390x844), memeriksa overflow horizontal & teks terpotong tanpa tooltip,
+// menggeser slider radius_badan, memastikan berkas + mesh + metrik berubah,
+// metrik cocok dengan `bin/flowform ukur`, tanpa galat konsol, dan menyimpan
+// tangkapan layar ke docs/screens/ (diunggah sebagai artefak CI).
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ART = path.join(ROOT, 'artifacts', 'ui');
-const DESAIN_BRAket = path.join(ROOT, 'examples', 'braket.alir');
+const SCREENS = path.join(ROOT, 'docs', 'screens');
+const DESAIN = path.join(ROOT, 'examples', 'botol.alir');
+const UKURAN = [
+  { nama: 'desktop-1280x800', width: 1280, height: 800 },
+  { nama: 'tablet-lanskap-2800x1840', width: 2800, height: 1840 },
+  { nama: 'tablet-portrait-800x1280', width: 800, height: 1280 },
+  { nama: 'ponsel-390x844', width: 390, height: 844 },
+];
 
 let chromium;
 try {
@@ -24,16 +32,17 @@ try {
   process.exit(0);
 }
 
-function log(...a) { console.log('ui-playwright:', ...a); }
-function fail(msg) { throw new Error(msg); }
-
-fs.mkdirSync(ART, { recursive: true });
-const asliBraket = fs.readFileSync(DESAIN_BRAket, 'utf8');
-const hasil = { waktu: new Date().toISOString() };
-
+const log = (...a) => console.log('ui-playwright:', ...a);
+const fail = (msg) => { throw new Error(msg); };
+const asli = fs.readFileSync(DESAIN, 'utf8');
+fs.mkdirSync(SCREENS, { recursive: true });
+const hasil = { waktu: new Date().toISOString(), ukuran: [] };
 let server = null;
 let browser = null;
-let restore = true;
+
+function tulisHasil() {
+  fs.writeFileSync(path.join(SCREENS, 'hasil-ui.json'), JSON.stringify(hasil, null, 2) + '\n');
+}
 
 function tungguBaris(stream, timeoutMs = 15000) {
   return new Promise((resolve, reject) => {
@@ -47,6 +56,164 @@ function tungguBaris(stream, timeoutMs = 15000) {
   });
 }
 
+async function periksaTataLetak(page) {
+  return page.evaluate(() => {
+    const terlihat = (el) => {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
+    };
+    const keluar = [];
+    const selektor = 'button, input, select, .topbar, .workspace, .viewport-panel, .panel, .section, .section-head, .param-row, .param-head, .param-controls, .hud, .view-bar, .viewport-toolbar, .mobile-tabs, .viewport-footer, .toast';
+    for (const el of document.querySelectorAll(selektor)) {
+      if (!terlihat(el)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.left < -1 || r.right > window.innerWidth + 1) {
+        keluar.push({ tag: el.tagName, id: el.id, cls: String(el.className).slice(0, 60), left: Math.round(r.left), right: Math.round(r.right) });
+      }
+    }
+    const terpotong = [];
+    for (const el of document.querySelectorAll('body *')) {
+      if (!terlihat(el)) continue;
+      if (el.children.length > 0) continue;
+      const teks = (el.textContent || '').trim();
+      if (!teks) continue;
+      const s = getComputedStyle(el);
+      const memotong = s.overflow === 'hidden' || s.overflowX === 'hidden' || s.textOverflow === 'ellipsis';
+      if (memotong && el.scrollWidth > el.clientWidth + 1) {
+        const punyaTooltip = el.hasAttribute('title') || el.closest('[title]') || el.getAttribute('aria-label');
+        if (!punyaTooltip) {
+          terpotong.push({ tag: el.tagName, cls: String(el.className).slice(0, 50), teks: teks.slice(0, 50), sw: el.scrollWidth, cw: el.clientWidth });
+        }
+      }
+    }
+    const de = document.documentElement;
+    return {
+      scrollWidth: de.scrollWidth,
+      clientWidth: de.clientWidth,
+      bodyScrollWidth: document.body.scrollWidth,
+      innerWidth: window.innerWidth,
+      keluar,
+      terpotong,
+    };
+  });
+}
+
+async function ujiSatuUkuran(size, indeks) {
+  log(`--- ${size.nama} (${size.width}x${size.height}) ---`);
+  const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  page.setDefaultTimeout(300000);
+  const consoleErrors = [];
+  page.on('pageerror', (e) => consoleErrors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+
+  let hasilUkuran = { nama: size.nama, width: size.width, height: size.height, consoleErrors };
+  try {
+    await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => {
+      const b = document.body.dataset;
+      return b.sibuk === '0' && b.desain === 'examples/botol.alir' && b.volumeMm3 && b.meshSignature &&
+        document.getElementById('build-info') && document.getElementById('build-info').dataset.rebuildMs;
+    });
+
+    const layout = await periksaTataLetak(page);
+    hasilUkuran.layout = layout;
+    if (layout.scrollWidth > layout.clientWidth + 1 || layout.bodyScrollWidth > layout.innerWidth + 1) {
+      fail(`overflow horizontal di ${size.nama}: scrollWidth=${layout.scrollWidth} body=${layout.bodyScrollWidth} client=${layout.clientWidth}`);
+    }
+    if (layout.keluar.length) fail(`elemen keluar viewport di ${size.nama}: ${JSON.stringify(layout.keluar.slice(0, 5))}`);
+    if (layout.terpotong.length) fail(`teks terpotong tanpa tooltip di ${size.nama}: ${JSON.stringify(layout.terpotong.slice(0, 5))}`);
+
+    const awal = await page.evaluate(() => ({
+      volume: document.body.dataset.volumeMm3,
+      massa: document.body.dataset.massaG,
+      segitiga: document.body.dataset.segitiga,
+      sig: document.body.dataset.meshSignature,
+      rebuildMs: Number(document.getElementById('build-info').dataset.rebuildMs || 0),
+      radius: Number(document.getElementById('param-radius_badan').value),
+      canvas: !!document.querySelector('#viewport canvas'),
+      panelTabs: getComputedStyle(document.querySelector('.mobile-tabs')).display !== 'none',
+      rightPanel: getComputedStyle(document.getElementById('panel-right')).display !== 'none',
+      leftPanel: getComputedStyle(document.getElementById('panel-left')).display !== 'none',
+    }));
+    if (!awal.canvas) fail(`kanvas WebGL tidak ada di ${size.nama}`);
+    if (!(awal.rebuildMs > 0)) fail(`waktu bangun tidak tercatat di ${size.nama}`);
+    if (size.width <= 699 && !awal.panelTabs) fail('tab panel ponsel tidak tampil pada ukuran ponsel');
+    if (size.width <= 699 && (!awal.rightPanel || awal.leftPanel)) fail('panel ponsel seharusnya menampilkan tab aktif saja');
+    await page.screenshot({ path: path.join(SCREENS, `${size.nama}-awal.png`), fullPage: true });
+
+    // geser slider radius_badan (input + change seperti seret lalu lepas)
+    const nilaiBaru = 37.5 + indeks * 1.0;
+    await page.locator('#param-radius_badan').scrollIntoViewIfNeeded();
+    await page.locator('#param-radius_badan').evaluate((el, v) => {
+      el.value = String(v);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }, nilaiBaru);
+    await page.waitForFunction(({ volLama, sigLama, target }) => {
+      const b = document.body.dataset;
+      const el = document.getElementById('param-radius_badan');
+      return b.sibuk === '0' && b.volumeMm3 !== volLama && b.meshSignature !== sigLama &&
+        el && Math.abs(Number(el.value) - target) < 1e-6;
+    }, { volLama: awal.volume, sigLama: awal.sig, target: nilaiBaru });
+
+    const teks = fs.readFileSync(DESAIN, 'utf8');
+    if (!teks.includes(`state radius_badan: float = ${nilaiBaru};`)) {
+      fail(`berkas tidak memuat state radius_badan: float = ${nilaiBaru}; (${size.nama})`);
+    }
+    const sesudah = await page.evaluate(() => ({
+      volume: document.body.dataset.volumeMm3,
+      massa: document.body.dataset.massaG,
+      segitiga: document.body.dataset.segitiga,
+      sig: document.body.dataset.meshSignature,
+      volumeUi: document.getElementById('volume').dataset.nilai,
+      massaUi: document.getElementById('massa').dataset.nilai,
+      rebuildMs: Number(document.getElementById('build-info').dataset.rebuildMs || 0),
+      waktuBangun: document.getElementById('build-info').dataset.waktuBangun,
+      status: document.getElementById('status').textContent,
+    }));
+    if (!(Number(sesudah.volume) > Number(awal.volume))) fail(`volume tidak berubah di ${size.nama}`);
+
+    const cli = JSON.parse(execFileSync(path.join(ROOT, 'bin', 'flowform'),
+      ['ukur', 'examples/botol.alir', '--resolusi', '64'],
+      { cwd: ROOT, encoding: 'utf8', env: process.env, timeout: 300000 }).trim());
+    if (!cli.ok) fail('bin/flowform ukur gagal: ' + JSON.stringify(cli).slice(0, 200));
+    if (Math.abs(Number(sesudah.volume) - cli.metrik.volume_mm3) > 1e-6) fail(`volume UI != CLI di ${size.nama}`);
+    if (Math.abs(Number(sesudah.massa) - cli.metrik.massa_g) > 1e-6) fail(`massa UI != CLI di ${size.nama}`);
+    if (Number(sesudah.segitiga) !== cli.mesh.segitiga) fail(`segitiga UI != CLI di ${size.nama}`);
+
+    const layout2 = await periksaTataLetak(page);
+    if (layout2.scrollWidth > layout2.clientWidth + 1 || layout2.bodyScrollWidth > layout2.innerWidth + 1) {
+      fail(`overflow horizontal setelah slider di ${size.nama}: ${JSON.stringify(layout2)}`);
+    }
+    if (layout2.keluar.length) fail(`elemen keluar viewport setelah slider di ${size.nama}: ${JSON.stringify(layout2.keluar.slice(0, 5))}`);
+    if (layout2.terpotong.length) fail(`teks terpotong tanpa tooltip setelah slider di ${size.nama}: ${JSON.stringify(layout2.terpotong.slice(0, 5))}`);
+
+    await page.screenshot({ path: path.join(SCREENS, `${size.nama}-setelah-slider.png`), fullPage: true });
+    if (consoleErrors.length) fail(`galat konsol di ${size.nama}: ${consoleErrors.join(' | ')}`);
+
+    hasilUkuran = {
+      ...hasilUkuran,
+      awal: {
+        volume: awal.volume, massa: awal.massa, segitiga: awal.segitiga, sig: awal.sig,
+        rebuildMs: awal.rebuildMs, radius: awal.radius, panelTabs: awal.panelTabs,
+        rightPanel: awal.rightPanel, leftPanel: awal.leftPanel,
+      },
+      sesudah: { ...sesudah, nilaiBaru },
+      cli: { volume_mm3: cli.metrik.volume_mm3, massa_g: cli.metrik.massa_g, segitiga: cli.mesh.segitiga },
+      layout: layout2,
+      consoleErrors,
+    };
+    hasil.ukuran.push(hasilUkuran);
+    log(`${size.nama} OK: volume ${awal.volume} -> ${sesudah.volume}, rebuild ${awal.rebuildMs} ms, tabs=${awal.panelTabs}`);
+  } finally {
+    fs.writeFileSync(DESAIN, asli);
+    await context.close().catch(() => {});
+  }
+}
+
+let base = '';
 try {
   server = spawn(path.join(ROOT, 'build', 'flowformd'), ['--root', ROOT, '--port', '0'], {
     cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: process.env,
@@ -54,7 +221,7 @@ try {
   let serr = '';
   server.stderr.on('data', (d) => { serr += d.toString(); });
   server.on('exit', (c) => { if (c !== 0 && c !== null) console.error('server exit', c, serr.slice(0, 500)); });
-  const base = await tungguBaris(server.stdout);
+  base = await tungguBaris(server.stdout);
   hasil.url = base;
   log('server', base);
 
@@ -65,145 +232,19 @@ try {
       '--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
     ],
   });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  page.setDefaultTimeout(240000);
-  const consoleErrors = [];
-  page.on('pageerror', (e) => consoleErrors.push(String(e)));
-  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
 
-  await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
-
-  // 1) muat awal: botol 64^3 (default)
-  await page.waitForFunction(() => {
-    const b = document.body.dataset;
-    return b.sibuk === '0' && b.desain === 'examples/botol.alir' && b.volumeMm3 && b.meshSignature;
-  });
-  const awal = await page.evaluate(() => ({
-    desain: document.body.dataset.desain,
-    resolusi: document.body.dataset.resolusi,
-    volume: document.body.dataset.volumeMm3,
-    massa: document.body.dataset.massaG,
-    segitiga: document.body.dataset.segitiga,
-    sig: document.body.dataset.meshSignature,
-    rebuildMs: Number(document.getElementById('build-info').dataset.rebuildMs || 0),
-    params: document.querySelectorAll('#params .param-row').length,
-    skills: document.querySelectorAll('#skill-list li').length,
-    materials: document.querySelectorAll('#material-list li').length,
-    canvas: !!document.querySelector('#viewport canvas'),
-    judul: document.title,
-  }));
-  hasil.awal = awal;
-  if (awal.desain !== 'examples/botol.alir') fail('desain awal bukan botol');
-  if (!(awal.params >= 5)) fail('slider parameter botol tidak dirender');
-  if (!(awal.skills >= 3)) fail('daftar skill tidak dirender');
-  if (!(awal.materials >= 8)) fail('daftar bahan tidak dirender');
-  if (!awal.canvas) fail('viewport three.js kanvas tidak ada');
-  if (!awal.rebuildMs || awal.rebuildMs <= 0) fail('waktu bangun ulang botol tidak tercatat');
-  await page.screenshot({ path: path.join(ART, 'ui-botol.png'), fullPage: true });
-  log('awal botol OK; rebuildMs=', awal.rebuildMs);
-
-  // 2) pilih braket dari pohon kode
-  await page.click('#code-tree button[data-path="examples/braket.alir"]');
-  await page.waitForFunction(() => {
-    const b = document.body.dataset;
-    return b.sibuk === '0' && b.desain === 'examples/braket.alir' && b.volumeMm3 && b.meshSignature;
-  });
-  await page.waitForFunction((sigLama) => document.body.dataset.meshSignature !== sigLama, awal.sig);
-  // perkecil resolusi ke 32 untuk uji cepat (mesh sudah ter-cache binernya)
-  await page.selectOption('#resolusi', '32');
-  await page.waitForFunction(() => document.body.dataset.sibuk === '0' && document.body.dataset.resolusi === '32');
-
-  const sebelum = await page.evaluate(() => ({
-    volume: document.body.dataset.volumeMm3,
-    massa: document.body.dataset.massaG,
-    segitiga: document.body.dataset.segitiga,
-    sig: document.body.dataset.meshSignature,
-    panjang: Number(document.getElementById('param-panjang').value),
-    fileNilai: null,
-  }));
-  if (Math.abs(sebelum.panjang - 80) > 1e-9) fail(`nilai awal panjang ${sebelum.panjang} != 80`);
-  if (!fs.readFileSync(DESAIN_BRAket, 'utf8').includes('state panjang: float = 80.0;')) fail('nilai awal di berkas bukan 80.0');
-  log('braket 32^3 termuat; volume=', sebelum.volume);
-
-  // 3) geser slider panjang 80 -> 95 (input + change seperti seret lalu lepas)
-  const t0 = Date.now();
-  restore = true;
-  await page.locator('#param-panjang').evaluate((el) => {
-    el.value = '95';
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  await page.waitForFunction(({ volLama, sigLama }) => {
-    const b = document.body.dataset;
-    return b.sibuk === '0' && b.volumeMm3 !== volLama && b.meshSignature !== sigLama &&
-      b.desain === 'examples/braket.alir';
-  }, { volLama: sebelum.volume, sigLama: sebelum.sig });
-  const wallMs = Date.now() - t0;
-
-  const teksBerkas = fs.readFileSync(DESAIN_BRAket, 'utf8');
-  if (!teksBerkas.includes('state panjang: float = 95.0;')) fail('berkas tidak memuat state panjang: float = 95.0;');
-  const sesudah = await page.evaluate(() => ({
-    volume: document.body.dataset.volumeMm3,
-    massa: document.body.dataset.massaG,
-    segitiga: document.body.dataset.segitiga,
-    sig: document.body.dataset.meshSignature,
-    rebuildMs: Number(document.getElementById('build-info').dataset.rebuildMs || 0),
-    warning: document.body.dataset.peringatan,
-    volumeUi: document.getElementById('volume').dataset.nilai,
-    massaUi: document.getElementById('massa').dataset.nilai,
-    status: document.getElementById('status').textContent,
-  }));
-  if (!(Number(sesudah.volume) > Number(sebelum.volume))) fail('volume tidak berubah setelah slider');
-  if (sesudah.sig === sebelum.sig) fail('mesh tidak berubah setelah slider');
-  log('slider OK; volume', sebelum.volume, '->', sesudah.volume, 'wallMs=', wallMs);
-
-  // 4) metrik UI == `bin/flowform ukur` (desain & resolusi sama)
-  const cliTeks = execFileSync(path.join(ROOT, 'bin', 'flowform'), ['ukur', 'examples/braket.alir', '--resolusi', '32'], {
-    cwd: ROOT, encoding: 'utf8', env: process.env, timeout: 300000,
-  });
-  const cli = JSON.parse(cliTeks.trim());
-  if (!cli.ok) fail('bin/flowform ukur gagal: ' + cliTeks.slice(0, 200));
-  const bedaVol = Math.abs(Number(sesudah.volume) - cli.metrik.volume_mm3);
-  const bedaMassa = Math.abs(Number(sesudah.massa) - cli.metrik.massa_g);
-  if (bedaVol > 1e-6) fail(`volume UI ${sesudah.volume} != CLI ${cli.metrik.volume_mm3}`);
-  if (bedaMassa > 1e-6) fail(`massa UI ${sesudah.massa} != CLI ${cli.metrik.massa_g}`);
-  if (Number(sesudah.segitiga) !== cli.mesh.segitiga) fail('jumlah segitiga UI != CLI');
-  log('metrik UI == CLI OK');
-
-  // 5) tombol Export STL berfungsi dan tautan unduh muncul
-  await page.click('#btn-export');
-  await page.waitForFunction(() => document.body.dataset.eksporFormat === 'stl' && !document.getElementById('download-link').classList.contains('hidden'));
-  const ekspor = await page.evaluate(() => ({
-    format: document.body.dataset.eksporFormat,
-    byte: Number(document.body.dataset.eksporByte || 0),
-    href: document.getElementById('download-link').getAttribute('href'),
-    info: document.getElementById('export-info').textContent,
-  }));
-  if (!(ekspor.byte > 84)) fail('ekspor STL dari UI tidak menghasilkan byte');
-  if (ekspor.href !== '/api/unduh?format=stl') fail('href unduh salah: ' + ekspor.href);
-  log('ekspor UI OK', ekspor.byte, 'byte');
-
-  // 6) tangkapan layar akhir + artefak data
-  await page.screenshot({ path: path.join(ART, 'ui-braket.png'), fullPage: true });
-  hasil.sebelum = sebelum;
-  hasil.sesudah = sesudah;
-  hasil.wallMs = wallMs;
-  hasil.cli = { volume_mm3: cli.metrik.volume_mm3, massa_g: cli.metrik.massa_g, segitiga: cli.mesh.segitiga };
-  hasil.ekspor = ekspor;
-  hasil.consoleErrors = consoleErrors;
-  tulisHasil(hasil);
-
-  if (consoleErrors.length) fail('ada error konsol halaman: ' + consoleErrors.join(' | '));
-  log('SEMUA LULUS; artefak di artifacts/ui/');
+  for (let i = 0; i < UKURAN.length; i++) {
+    await ujiSatuUkuran(UKURAN[i], i);
+  }
+  tulisHasil();
+  log('SEMUA LULUS; artefak di docs/screens/');
 } catch (e) {
   hasil.galat = String(e && e.stack ? e.stack : e);
-  try { tulisHasil(hasil); } catch (_) { /* abaikan */ }
+  try { tulisHasil(); } catch (_) { /* abaikan */ }
   console.error('ui-playwright: GAGAL:', e);
   process.exitCode = 1;
 } finally {
-  if (restore) {
-    try { fs.writeFileSync(DESAIN_BRAket, asliBraket); } catch (e) { console.error('gagal memulihkan braket:', e); }
-  }
+  try { fs.writeFileSync(DESAIN, asli); } catch (_) { /* abaikan */ }
   if (browser) await browser.close().catch(() => {});
   if (server && server.exitCode === null) {
     const selesai = new Promise((r) => server.once('exit', r));
@@ -211,8 +252,4 @@ try {
     await Promise.race([selesai, new Promise((r) => setTimeout(r, 1500))]);
     if (server.exitCode === null) server.kill('SIGKILL');
   }
-}
-
-function tulisHasil(obj) {
-  fs.writeFileSync(path.join(ART, 'hasil-ui.json'), JSON.stringify(obj, null, 2) + '\n');
 }

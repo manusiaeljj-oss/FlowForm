@@ -77,11 +77,11 @@ jobs:
         env:
           UI_REQUIRE_PLAYWRIGHT: '1'
         run: node tests/ui_playwright.mjs
-      - name: Simpan artefak UI (tangkapan layar + waktu bangun ulang)
+      - name: Simpan artefak UI (tangkapan layar docs/screens/ + waktu bangun ulang)
         uses: actions/upload-artifact@v4
         with:
-          name: ui-artefak
-          path: artifacts/ui/
+          name: docs-screens
+          path: docs/screens/
 
   bench:
     needs: uji

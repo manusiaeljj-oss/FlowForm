@@ -444,6 +444,7 @@ body.resizing #viewport canvas { cursor: col-resize; }
   flex-direction: column;
   background: #0d131a;
 }
+.mobile-tabs { display: none; }
 .panel-left { border-right: 1px solid var(--line); }
 .panel-right { border-left: 1px solid var(--line); background: #0d131a; }
 
@@ -1306,4 +1307,186 @@ body.resizing #viewport canvas { cursor: col-resize; }
 .param-error[aria-hidden="true"] { display: none; }
 @media (max-width: 860px) {
   .toast-stack { right: 10px; left: 10px; width: auto; bottom: 54px; }
+}
+
+/* ================= Responsif rev3: desktop / tablet / ponsel ================= */
+@media (min-width: 1900px) {
+  .section { padding: 16px 16px 15px; }
+  .param-row { padding: 8px 0 12px; }
+  .hud { width: 248px; }
+}
+
+@media (max-width: 1099px) {
+  body { overflow: auto; }
+  #app { height: auto; min-height: 100vh; }
+  .topbar {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: var(--topbar-h);
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding: 8px 12px;
+  }
+  .brand { order: 1; }
+  .doc-tabs { display: none; }
+  .topbar-spacer { display: none; }
+  .mode-switch { order: 2; margin-left: auto; }
+  .topbar-actions { order: 3; margin-left: auto; flex-wrap: wrap; }
+  .btn span, .btn-primary span, .split-action .btn span { display: inline; }
+  .resizer, .panel-toggle { display: none !important; }
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "viewport viewport" "kiri kanan";
+    grid-template-rows: auto 1fr;
+    --left-w: 0px;
+    --right-w: 0px;
+  }
+  .viewport-panel {
+    grid-area: viewport;
+    order: initial;
+    width: 100%;
+    height: clamp(360px, 52vh, 740px);
+    min-height: 360px;
+  }
+  .panel-left {
+    grid-area: kiri;
+    display: flex !important;
+    overflow: visible;
+    border-right: 1px solid var(--line);
+    border-top: 1px solid var(--line);
+  }
+  .panel-right {
+    grid-area: kanan;
+    display: flex !important;
+    overflow: visible;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .workspace.left-collapsed .panel-left,
+  .workspace.right-collapsed .panel-right { display: flex !important; }
+  .workspace.left-collapsed .viewport-toolbar { left: 12px; }
+  .workspace.right-collapsed .hud { right: 12px; }
+  .panel { overflow-y: visible; }
+  .section-grow { flex: 0 0 auto; }
+  .mobile-tabs { display: none; }
+  .hud { width: 234px; top: 12px; right: 12px; padding: 10px 12px; }
+  .hud-dims { display: flex; }
+  .viewport-toolbar { top: 12px; left: 12px; }
+  .toast-stack { bottom: 62px; }
+  .view-bar {
+    top: 12px;
+    left: 58px;
+    bottom: auto;
+    transform: none;
+    max-width: calc(100% - 58px - 250px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .view-bar::-webkit-scrollbar { display: none; }
+}
+
+@media (max-width: 699px) {
+  .topbar { padding: 8px 10px; gap: 8px; }
+  .brand-name { font-size: 16px; }
+  .brand-ver { display: none; }
+  .mode-switch { margin-left: auto; }
+  .mode-btn { height: 34px; padding: 0 9px; font-size: 12px; }
+  .topbar-actions {
+    order: 3;
+    flex: 1 1 100%;
+    margin-left: 0;
+    display: flex;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .res-picker span { display: none; }
+  .res-picker select { padding: 0 21px 0 8px; height: 38px; min-width: 0; }
+  .btn { height: 38px; padding: 0 10px; }
+  .btn-primary span, .split-action .btn span { display: none; }
+  .btn-primary { width: 42px; padding: 0; flex: none; }
+  .split-action { flex: 1 1 auto; min-width: 0; }
+  .split-action select { flex: 1 1 auto; min-width: 0; width: 100%; height: 38px; }
+  .split-action .btn { width: 42px; padding: 0; flex: none; }
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    grid-template-areas: none;
+    grid-template-columns: none;
+  }
+  .viewport-panel {
+    order: 1;
+    height: clamp(340px, 50vh, 470px);
+    min-height: 340px;
+    flex: none;
+    width: 100%;
+  }
+  .mobile-tabs {
+    display: flex;
+    order: 2;
+    position: sticky;
+    bottom: 0;
+    z-index: 18;
+    gap: 6px;
+    padding: 6px 10px;
+    background: rgba(10, 15, 22, 0.96);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .mobile-tab {
+    flex: 1 1 0;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .mobile-tab .icon { width: 15px; height: 15px; }
+  .mobile-tab.aktif { color: var(--blue); background: var(--blue-soft); border-color: var(--blue-line); }
+  .panel-left, .panel-right {
+    display: none !important;
+    order: 3;
+    border: 0;
+    overflow: visible;
+    width: 100%;
+  }
+  .panel.mobile-aktif { display: flex !important; padding-bottom: 72px; }
+  .section-grow { flex: 0 0 auto; }
+  .hud { width: 212px; top: 10px; right: 10px; padding: 8px 10px; }
+  .hud-metric strong { font-size: 15px; }
+  .hud-dims { display: flex; white-space: normal; line-height: 1.3; text-align: center; }
+  .hud-warning { font-size: 11px; }
+  .viewport-toolbar { top: 10px; left: 10px; padding: 2px; }
+  .icon-btn { width: 34px; height: 34px; }
+  .view-bar {
+    top: auto;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    max-width: calc(100% - 16px);
+    overflow-x: auto;
+  }
+  .view-btn { padding: 0 8px; height: 32px; font-size: 12px; }
+  .viewport-footer { left: 10px; bottom: 58px; gap: 7px; }
+  .gizmo { width: 52px; height: 52px; }
+  .viewport-meta { max-width: calc(100vw - 88px); min-width: 0; }
+  .viewport-hint { display: none; }
+  #build-info { font-size: 11.5px; line-height: 1.35; overflow-wrap: anywhere; }
+  .toast-stack { right: 10px; left: 10px; width: auto; bottom: 56px; }
+  .param-number { width: 82px; }
+  .param-controls { gap: 4px; }
+  .inspector-actions { gap: 6px; }
+  .inspector-actions .btn-small { height: 42px; padding: 0 9px; }
+  .param-reset { width: 44px; height: 44px; }
+  .section { padding: 12px 12px 11px; }
 }
