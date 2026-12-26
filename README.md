@@ -24,7 +24,7 @@ STL/OBJ/GLB, contoh, dan skill teks.
 |---|---|---|
 | Geometri `.alir` berskala nyata (mm) | **Tersedia** | `tests/unit.sh`, `tests/e2e.sh` |
 | Volume, massa, pusat gravitasi, luas, kotak pembatas | **Tersedia** (toleransi `0.15*S*h^2`, lihat `docs/TOLERANSI.md`) | `tests/unit.sh` |
-| Ketebalan dinding minimum | **Tersedia (aproksimasi via SDF)**; lihat `docs/KETEBALAN.md` | `tests/unit.sh`, `tests/e2e.sh` |
+| Ketebalan dinding minimum + peringatan `W_DINDING_TIPIS` | **Tersedia (aproksimasi via SDF)**; peringatan bila tebal < 1 sel grid + `resolusi_saran`; lihat `docs/KETEBALAN.md` | `tests/unit.sh`, `tests/e2e.sh` |
 | Ekspor STL biner/ASCII, OBJ, GLB (meter, Y-atas) | **Tersedia** | `tests/e2e.sh`, `scripts/validasi_ekspor.py` |
 | CLI JSON `bangun|ukur|periksa|ekspor` + kode galat tetap | **Tersedia** | `tests/e2e.sh`, `docs/KODE-GALAT.md` |
 | Material awal bersumber & berlisensi | **Tersedia** | `lib/unsur/material.alir`, `make audit-lisensi` |

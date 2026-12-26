@@ -78,18 +78,55 @@ assert abs(mz - 0.02) < 0.002 and abs(mnz + 0.02) < 0.002, glb
 print("e2e: ekspor OBJ/GLB/STL-ASCII OK")
 PY
 
-# --- botol 128: tertutup, metrik wajar ---
+# --- botol 64 & 128: konvergen, tertutup, tanpa peringatan dinding tipis ---
+./bin/flowform ukur examples/botol.alir --resolusi 64 > "$work/botol64.json" || fail "ukur botol 64 exit $?"
 ./bin/flowform periksa examples/botol.alir --resolusi 128 > "$work/botol128.json" || fail "periksa botol exit $?"
-python3 - "$work/botol128.json" <<'PY'
+python3 - "$work/botol64.json" "$work/botol128.json" <<'PY'
 import json, sys
-d = json.load(open(sys.argv[1]))
-assert d["ok"] is True and d["lulus"] is True, d
-m = d["metrik"]; mesh = d["mesh"]
+d64 = json.load(open(sys.argv[1]))
+d128 = json.load(open(sys.argv[2]))
+assert d64["ok"] is True and d128["ok"] is True and d128["lulus"] is True, (d64, d128)
+m, mesh = d128["metrik"], d128["mesh"]
 assert mesh["tertutup"] and mesh["manifold"], mesh
-assert m["volume_mm3"] > 50000 and m["volume_mm3"] < 200000, m
+assert m["volume_mm3"] > 150000 and m["volume_mm3"] < 260000, m
 assert abs(m["massa_g"] - m["volume_mm3"] / 1000.0 * 1.38) < 1e-3, m
 assert m["kotak_pembatas_mm"]["maks"]["z"] > 180.0, m
-print("e2e: periksa botol 128 OK", round(m["volume_mm3"], 1), "mm3", round(m["massa_g"], 1), "g")
+assert d64["peringatan"] == [] and d128["peringatan"] == [], (d64["peringatan"], d128["peringatan"])
+assert d128["pemeriksaan"]["tanpa_peringatan_dinding_tipis"] is True, d128["pemeriksaan"]
+v64, v128 = d64["metrik"]["volume_mm3"], m["volume_mm3"]
+rel = abs(v64 - v128) / v128
+assert rel <= 0.025, (v64, v128, rel)
+print("e2e: botol 64/128 konvergen OK", round(v64, 1), round(v128, 1), "selisih", f"{rel*100:.2f}%")
+PY
+
+# --- peringatan dinding tipis: cangkang 0.6 mm pada resolusi rendah ---
+./bin/flowform ukur tests/fixtures/tipis.alir --resolusi 24 > "$work/tipis24.json" || fail "ukur tipis 24 exit $?"
+python3 - "$work/tipis24.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True, d
+p = d["peringatan"]
+assert len(p) == 1 and p[0]["kode"] == "W_DINDING_TIPIS", p
+assert p[0]["resolusi_saran"] > 24 and p[0]["tebal_min_mm"] < p[0]["sel_mm"], p
+print("e2e: peringatan W_DINDING_TIPIS pada resolusi rendah OK", p[0]["resolusi_saran"])
+PY
+set +e
+./bin/flowform periksa tests/fixtures/tipis.alir --resolusi 24 > "$work/tipis24_periksa.json"
+rc=$?
+set -e
+[ "$rc" = "6" ] || fail "periksa tipis 24 seharusnya kode 6, dapat $rc"
+python3 - "$work/tipis24_periksa.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["lulus"] is False and len(d["peringatan"]) == 1, d
+assert d["pemeriksaan"]["tanpa_peringatan_dinding_tipis"] is False, d
+PY
+./bin/flowform periksa tests/fixtures/tipis.alir --resolusi 96 > "$work/tipis96.json" || fail "periksa tipis 96 exit $?"
+python3 - "$work/tipis96.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["ok"] is True and d["lulus"] is True and d["peringatan"] == [], d
+print("e2e: dinding tipis lulus pada resolusi saran (96) OK")
 PY
 
 # --- kasus galat JSON + kode keluar ---

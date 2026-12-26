@@ -3374,6 +3374,9 @@ publik fungsi ff_cli_main() -> int {
     state lulus: int = 0;
     state pb: perakit = pb_baru();
     state rho: float = 0.0;
+    state rasio_tebal: float = 0.0;
+    state tipis: int = 0;
+    state resolusi_saran: int = 0;
 
     jika (argc() < 2) {
         pb_bebas(pb);
@@ -3479,10 +3482,25 @@ publik fungsi ff_cli_main() -> int {
                           "periksa direktori keluaran ada dan dapat ditulis", 5);
     }
 
+    # Peringatan dinding tipis: bila ketebalan terdeteksi < 1 sel grid,
+    # dinding/ fitur berisiko belum terwakili dan volume belum konvergen.
+    rasio_tebal = 0.0;
+    tipis = 0;
+    resolusi_saran = resolusi;
+    jika (tebal > 0.0 && M_H > 0.0) {
+        rasio_tebal = tebal / M_H;
+        jika (rasio_tebal < 1.0) {
+            tipis = 1;
+            resolusi_saran = ke_int(langit(ke_float(resolusi) * 1.25 * M_H / tebal));
+            jika (resolusi_saran < resolusi) { resolusi_saran = resolusi; }
+            jika (resolusi_saran > FF_RES_MAKS) { resolusi_saran = FF_RES_MAKS; }
+        }
+    }
+
     rho = ff_material_kerapatan(FF_BAHAN);
     lulus = 0;
     jika (M_TERTUTUP == 1 && M_MANIFOLD == 1 && M_ORIENTASI == 1 &&
-         M_SEGITIGA_DEGENERAT == 0 && tebal > 0.0) {
+         M_SEGITIGA_DEGENERAT == 0 && tebal > 0.0 && tipis == 0) {
         lulus = 1;
     }
 
@@ -3499,6 +3517,21 @@ publik fungsi ff_cli_main() -> int {
     json_pb_kunci(pb, "kerapatan_g_cm3"); ex_angka_tetap(pb, rho, 6); json_pb_koma(pb);
     cli_tulis_metrik(pb, tebal); json_pb_koma(pb);
     cli_tulis_mesh(pb);
+    json_pb_koma(pb);
+    json_pb_kunci(pb, "peringatan"); json_pb_array_awal(pb);
+    jika (tipis == 1) {
+        json_pb_objek_awal(pb);
+        json_pb_kunci(pb, "kode"); json_pb_teks(pb, "W_DINDING_TIPIS"); json_pb_koma(pb);
+        json_pb_kunci(pb, "pesan");
+        json_pb_teks(pb, "ketebalan minimum lebih kecil dari ukuran sel grid; dinding tipis dapat belum terwakili dan volume belum konvergen pada resolusi ini");
+        json_pb_koma(pb);
+        json_pb_kunci(pb, "tebal_min_mm"); ex_angka_tetap(pb, tebal, 4); json_pb_koma(pb);
+        json_pb_kunci(pb, "sel_mm"); ex_angka_tetap(pb, M_H, 4); json_pb_koma(pb);
+        json_pb_kunci(pb, "rasio_tebal_sel"); ex_angka_tetap(pb, rasio_tebal, 4); json_pb_koma(pb);
+        json_pb_kunci(pb, "resolusi_saran"); json_pb_int(pb, resolusi_saran);
+        json_pb_objek_tutup(pb);
+    }
+    json_pb_array_tutup(pb);
     jika (tulis == 0 && menulis == 1) {
         json_pb_koma(pb);
         json_pb_kunci(pb, "berkas"); json_pb_objek_awal(pb);
@@ -3517,7 +3550,8 @@ publik fungsi ff_cli_main() -> int {
         json_pb_kunci(pb, "orientasi_keluar"); json_pb_bool(pb, M_ORIENTASI == 1); json_pb_koma(pb);
         json_pb_kunci(pb, "tanpa_segitiga_degenerat"); json_pb_bool(pb, M_SEGITIGA_DEGENERAT == 0); json_pb_koma(pb);
         json_pb_kunci(pb, "bahan_dikenal"); json_pb_bool(pb, benar); json_pb_koma(pb);
-        json_pb_kunci(pb, "tebal_dinding_terdeteksi"); json_pb_bool(pb, tebal > 0.0);
+        json_pb_kunci(pb, "tebal_dinding_terdeteksi"); json_pb_bool(pb, tebal > 0.0); json_pb_koma(pb);
+        json_pb_kunci(pb, "tanpa_peringatan_dinding_tipis"); json_pb_bool(pb, tipis == 0);
         json_pb_objek_tutup(pb);
     }
     json_pb_objek_tutup(pb);

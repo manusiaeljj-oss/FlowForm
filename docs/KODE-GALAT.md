@@ -18,7 +18,7 @@ Semua keluaran perintah adalah satu baris JSON di stdout. Galat berbentuk:
 | 3 | galat desain: berkas tidak ada, gagal kompilasi Alir/C, bahan tidak dikenal |
 | 4 | galat geometri/mesh: resolusi, batas, mesh kosong/terbuka/terlalu besar |
 | 5 | gagal menulis berkas/direktori |
-| 6 | `periksa`: JSON sukses tetapi `lulus:false` (mesh tidak memenuhi pemeriksaan) |
+| 6 | `periksa`: JSON sukses tetapi `lulus:false` (mesh tidak memenuhi pemeriksaan, termasuk peringatan `W_DINDING_TIPIS`) |
 | 70 | panic runtime Alir (overflow/bagi-nol/alokasi/indeks) — terstruktur, bukan crash |
 
 ## Kode galat stabil
