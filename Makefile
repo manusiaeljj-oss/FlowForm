@@ -17,7 +17,7 @@ CC           ?= cc
 export CC
 
 .PHONY: all toolchain verify-alir build shell ui-data test test-unit test-e2e test-fuzz test-skills \
-        test-ui test-browser bench audit-lisensi determinisme clean distclean
+        test-ui test-browser bench audit-lisensi determinisme clean distclean native test-native
 
 all: toolchain shell
 
@@ -81,6 +81,12 @@ test-skills: toolchain
 
 test-ui: toolchain shell ui-data
 	@sh tests/ui.sh
+
+native:
+	@sh native/build.sh
+
+test-native: toolchain
+	@sh native/tests/smoke.sh
 
 bench: toolchain shell ui-data
 	@sh scripts/bench.sh

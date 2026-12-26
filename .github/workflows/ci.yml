@@ -83,6 +83,28 @@ jobs:
           name: docs-screens
           path: docs/screens/
 
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Toolchain Alir terkunci (SHA-256)
+        run: make toolchain CC=gcc
+      - name: Pasang dependensi native (SDL2, GLES3/EGL, Xvfb)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri xvfb || \
+            sudo apt-get install -y libsdl2-dev libegl-dev libgles-dev libgl1-mesa-dri xvfb
+      - name: Build + uji native (headless, unit UI, render GLES3 via Xvfb)
+        run: FLOWFORM_XVFB=1 sh native/tests/smoke.sh
+      - name: Simpan artefak native (tangkapan layar + log unit)
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-screens
+          path: artifacts/native/
+
   bench:
     needs: uji
     runs-on: ubuntu-latest

@@ -1,0 +1,58 @@
+# ffi_os.alir - jembatan C minimalis untuk aplikasi native Flowform.
+#
+# Hanya SDL2 (jendela + input), OpenGL ES 3.0 (render 2D/3D), dan
+# stb_truetype (font Inter / JetBrains Mono) yang disentuh lewat simbol
+# ffios_*. Seluruh logika UI ada di ui_obsidian.alir (Alir murni).
+#
+# Catatan dialek: compiler Alir 3.7.1 native belum punya FFI pengguna;
+# deklarasi `ekstern` ini dikompilasi oleh seed v0.2 yang ikut toolchain
+# (lihat docs/adr/0007-native-cad-sdl.md). Nilai balik dibatasi < 2^31.
+
+# ---------- siklus hidup & jendela ----------
+ekstern fungsi ffios_init(w: int, h: int, judul: teks) -> int;
+ekstern fungsi ffios_shutdown() -> int;
+ekstern fungsi ffios_begin_frame() -> int;
+ekstern fungsi ffios_end_frame() -> int;
+ekstern fungsi ffios_width() -> int;
+ekstern fungsi ffios_height() -> int;
+ekstern fungsi ffios_waktu_ms() -> int;
+
+# ---------- input (mouse / sentuh / papan tunjuk) ----------
+ekstern fungsi ffios_mouse_x() -> int;
+ekstern fungsi ffios_mouse_y() -> int;
+ekstern fungsi ffios_mouse_down() -> int;
+ekstern fungsi ffios_mouse_clicked() -> int;
+ekstern fungsi ffios_mouse_released() -> int;
+ekstern fungsi ffios_mouse_wheel() -> int;
+ekstern fungsi ffios_key_pressed(scancode: int) -> int;
+
+# ---------- gambar 2D (batch quad + atlas glyph) ----------
+# warna = 0xRRGGBB datar (tanpa alpha/gradasi).
+ekstern fungsi ffios_kotak(x: int, y: int, w: int, h: int, warna: int) -> int;
+ekstern fungsi ffios_garis(x1: int, y1: int, x2: int, y2: int, warna: int) -> int;
+# rata: 0 kiri, 1 tengah, 2 kanan. font: lihat K_FONT_* di bawah.
+# y adalah tepi atas kotak baris teks. Mengembalikan lebar teks (px).
+ekstern fungsi ffios_teks(x: int, y: int, s: teks, px: int, warna: int, rata: int, font: int) -> int;
+ekstern fungsi ffios_lebar_teks(s: teks, px: int, font: int) -> int;
+
+# ---------- viewport 3D ----------
+# Dipanggil sekali per frame sebelum gambar overlay 2D viewport.
+ekstern fungsi ffios_3d_viewport(x: int, y: int, w: int, h: int) -> int;
+# idx 0..8 = radius_badan, tinggi_badan, tebal_dinding, radius_leher,
+# tinggi_leher, tinggi_bahu, lebar_pegangan, tebal_pegangan, tebal_ulir
+# dalam mili-mm. Kamera: sudut dalam mili-derajat, zoom 1000 = normal.
+ekstern fungsi ffios_3d_param(idx: int, nilai: int) -> int;
+ekstern fungsi ffios_3d_kamera(theta_mdeg: int, phi_mdeg: int, zoom_milli: int) -> int;
+# mode: 0 solid, 1 wireframe, 2 solid + garis tepi.
+ekstern fungsi ffios_3d_mode(mode: int) -> int;
+
+# ---------- konstanta ----------
+state K_RATA_KIRI: int = 0;
+state K_RATA_TENGAH: int = 1;
+state K_RATA_KANAN: int = 2;
+
+state K_FONT_UI: int = 0;
+state K_FONT_UI_SEDANG: int = 1;
+state K_FONT_UI_TEBAL: int = 2;
+state K_FONT_MONO: int = 3;
+state K_FONT_MONO_SEDANG: int = 4;

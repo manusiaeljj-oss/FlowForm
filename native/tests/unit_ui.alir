@@ -1,0 +1,206 @@
+# unit_ui.alir — uji logika engine UI murni Alir + bridge headless.
+# Dikompilasi seed v0.2; impor teks relatif terhadap berkas ini (../).
+impor "../ffi_os.alir";
+impor "../ui_obsidian.alir";
+
+ekstern fungsi ffios_uji_init(w: int, h: int) -> int;
+ekstern fungsi ffios_uji_set_mouse(x: int, y: int, down: int, clicked: int) -> int;
+ekstern fungsi ffios_uji_set_wheel(delta: int) -> int;
+ekstern fungsi ffios_uji_bersihkan_input() -> int;
+ekstern fungsi ffios_uji_stat(q: int) -> int;
+
+state GAGAL: int = 0;
+state JUMLAH_CEK: int = 0;
+
+fungsi cek(nama: teks, ok: bool) -> int {
+    state pesan: teks = "";
+    JUMLAH_CEK = JUMLAH_CEK + 1;
+    jika (ok) {
+        pesan = teks_gabung("ok    ", nama);
+        cetak_teks(pesan);
+    } selain {
+        pesan = teks_gabung("GAGAL ", nama);
+        cetak_teks(pesan);
+        GAGAL = GAGAL + 1;
+    }
+    kembali 0;
+}
+
+fungsi frame() -> int {
+    ui_baca_input();
+    ui_gambar_ui();
+    ffios_end_frame();
+    kembali 0;
+}
+
+fungsi lepas() -> int {
+    ffios_uji_bersihkan_input();
+    kembali 0;
+}
+
+fungsi utama() -> int {
+    state rc: int = 0;
+    state w: int = 0;
+
+    rc = ffios_uji_init(1280, 800);
+    cek("uji_init = 0", rc == 0);
+    ui_init();
+    cek("font Inter + JetBrains Mono termuat", ffios_uji_stat(5) == 1);
+
+    # ---- layout dasar Obsidian ----
+    cek("sidebar 230px", ui_sidebar_w() == 230);
+    cek("kiri_x = ribbon 40 + sidebar 230", ui_kiri_x() == 270);
+    cek("center = 1280 - 270 - 260 = 750", ui_center_w() == 750);
+    cek("status_y = 800 - 24 = 776", ui_status_y() == 776);
+    cek("TABBAR_H 36 / CRUMB_H 28 / STATUS_H 24", TABBAR_H == 36 && CRUMB_H == 28 && STATUS_H == 24);
+    cek("INSPECTOR_W 260 / RIBBON_W 40", INSPECTOR_W == 260 && RIBBON_W == 40);
+
+    # ---- format angka murni Alir ----
+    cek("desimal 36500 -> 36,5", ui_format_desimal(36500, 3) == "36,5");
+    cek("desimal 125000 -> 125", ui_format_desimal(125000, 3) == "125");
+    cek("desimal 2200 -> 2,2", ui_format_desimal(2200, 3) == "2,2");
+    cek("desimal 20582,2 -> 205,82", ui_format_desimal(20582, 2) == "205,82");
+    cek("desimal 138,2 -> 1,38", ui_format_desimal(138, 2) == "1,38");
+    cek("ribuan 21184 -> 21.184", ui_format_ribuan(21184) == "21.184");
+    cek("ribuan 999 -> 999", ui_format_ribuan(999) == "999");
+    cek("angka negatif -> -7", ui_angka_ke_teks(-7) == "-7");
+
+    # ---- hit-test murni ----
+    ffios_uji_set_mouse(100, 100, 0, 0);
+    ui_baca_input();
+    cek("cek_interaksi_rect di dalam", cek_interaksi_rect(90, 90, 20, 20) == 1);
+    cek("cek_interaksi_rect di tepi kanan (eksklusif)", cek_interaksi_rect(90, 90, 10, 20) == 0);
+    cek("cek_interaksi_rect di luar", cek_interaksi_rect(0, 0, 50, 50) == 0);
+
+    # ---- frame pertama: gambar benar-benar terpanggil ----
+    lepas();
+    frame();
+    cek("stat kotak > 100", ffios_uji_stat(0) > 100);
+    cek("stat garis > 20", ffios_uji_stat(1) > 20);
+    cek("stat teks > 50", ffios_uji_stat(2) > 50);
+    cek("stat tris 3D > 500", ffios_uji_stat(3) > 500);
+    cek("stat frame = 1", ffios_uji_stat(4) == 1);
+
+    # ---- ribbon: pindah ke Materials ----
+    ffios_uji_set_mouse(20, 74 + 16, 1, 1);
+    frame();
+    cek("klik ribbon Materials -> tampilan_kiri=1", tampilan_kiri == 1);
+    lepas();
+    frame();
+    cek("sidebar tetap terbuka", sidebar_lipat == 0);
+
+    # ---- ribbon: kembali ke Explorer ----
+    ffios_uji_set_mouse(20, 40 + 16, 1, 1);
+    frame();
+    cek("klik ribbon Explorer -> tampilan_kiri=0", tampilan_kiri == 0);
+    lepas();
+    frame();
+
+    # ---- lipat / buka sidebar ----
+    ffios_uji_set_mouse(20, 20, 1, 1);
+    frame();
+    cek("klik toggle -> sidebar_lipat=1", sidebar_lipat == 1);
+    lepas();
+    frame();
+    cek("sidebar_w menjadi 0 saat dilipat", ui_sidebar_w() == 0);
+    cek("center melebar 980 saat sidebar dilipat", ui_center_w() == 980);
+    ffios_uji_set_mouse(20, 20, 1, 1);
+    frame();
+    cek("klik toggle lagi -> sidebar_lipat=0", sidebar_lipat == 0);
+    lepas();
+    frame();
+
+    # ---- tab dokumen ----
+    ffios_uji_set_mouse(500, 18, 1, 1);
+    frame();
+    cek("klik tab braket.alir -> berkas_aktif=1", berkas_aktif == 1);
+    cek("nama berkas = braket.alir", ui_nama_berkas() == "braket.alir");
+    lepas();
+    frame();
+    ffios_uji_set_mouse(400, 18, 1, 1);
+    frame();
+    cek("klik tab botol.alir -> berkas_aktif=0", berkas_aktif == 0);
+    lepas();
+    frame();
+
+    # ---- slider presisi radius_badan ----
+    # inspector ix=1020; baris radius_badan y=56..84; slider sx=1130..1174
+    ffios_uji_set_mouse(1173, 70, 1, 1);
+    frame();
+    cek("klik ujung kanan slider -> 55000 (maks)", P_NILAI[0] == 55000);
+    lepas();
+    frame();
+    ffios_uji_set_mouse(1152, 70, 1, 1);
+    frame();
+    cek("drag tengah slider -> terkuantisasi 40500", P_NILAI[0] == 40500);
+    cek("nilai kelipatan langkah 500", (P_NILAI[0] - P_MIN[0]) % 500 == 0);
+    lepas();
+    frame();
+    # tombol reset baris di ix+230..ix+252
+    ffios_uji_set_mouse(1020 + 240, 70, 1, 1);
+    frame();
+    cek("reset baris -> 36500", P_NILAI[0] == 36500);
+    lepas();
+    frame();
+    # roda mouse di baris (bukan slider) menaikkan satu langkah
+    ffios_uji_set_mouse(1020 + 60, 70, 0, 0);
+    ui_baca_input();
+    ffios_uji_set_wheel(1);
+    ui_baca_input();
+    ui_gambar_ui();
+    ffios_end_frame();
+    cek("roda mouse +1 -> 37000", P_NILAI[0] == 37000);
+    ffios_uji_set_wheel(0);
+    lepas();
+    frame();
+    # reset semua di header inspector (kanan atas)
+    ffios_uji_set_mouse(1280 - 30, 14, 1, 1);
+    frame();
+    cek("reset semua -> 36500", P_NILAI[0] == 36500);
+    lepas();
+    frame();
+
+    # ---- toolbar viewport: wireframe & kamera ----
+    # toolbar wireframe di vx+8+2 .. +26, vy+8+2 .. +24  (vx=270, vy=64)
+    ffios_uji_set_mouse(270 + 8 + 2 + 13, 64 + 8 + 2 + 12, 1, 1);
+    frame();
+    cek("tombol wireframe -> mode_wireframe=1", mode_wireframe == 1);
+    lepas();
+    frame();
+    cek("wireframe tetap menghasilkan tris 3D", ffios_uji_stat(3) > 500);
+    ffios_uji_set_mouse(270 + 8 + 2 + 13, 64 + 8 + 2 + 12, 1, 1);
+    frame();
+    lepas();
+    frame();
+    # viewbar "Depan": bx = 270 + 750 - 8 - 224 = 788; tombol 0 di x=790..834, y=74..98
+    ffios_uji_set_mouse(812, 86, 1, 1);
+    frame();
+    cek("tombol Depan -> kamera_theta=0, phi=0", kamera_theta == 0 && kamera_phi == 0);
+    cek("tampilan_kamera=0", tampilan_kamera == 0);
+    lepas();
+    frame();
+
+    # ---- popover settings ----
+    ffios_uji_set_mouse(20, 800 - 24 - 4 - 32 + 16, 1, 1);
+    frame();
+    cek("klik settings -> pengaturan_terbuka=1", pengaturan_terbuka == 1);
+    lepas();
+    frame();
+    ffios_uji_set_mouse(600, 400, 1, 1);
+    frame();
+    cek("klik di luar popover -> tertutup", pengaturan_terbuka == 0);
+    lepas();
+    frame();
+
+    # ---- ringkasan ----
+    jika (GAGAL == 0) {
+        cetak_teks("UNIT-NATIVE: SEMUA LULUS");
+        keluar(0);
+    } selain {
+        cetak_teks("UNIT-NATIVE: GAGAL");
+        keluar(1);
+    }
+    kembali 0;
+}
+
+utama();

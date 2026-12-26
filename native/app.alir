@@ -1,0 +1,26 @@
+# app.alir - titik masuk aplikasi native Flowform (Alir murni).
+# Dialek seed v0.2: impor teks relatif terhadap direktori berkas ini; build.sh
+# menjalankan compiler dari direktori native/.
+impor "ffi_os.alir";
+impor "ui_obsidian.alir";
+
+fungsi utama() -> int {
+    state rc: int = 0;
+    state jalan: int = 0;
+    rc = ffios_init(1280, 800, "Flowform - Native CAD");
+    jika (rc != 0) {
+        kembali 1;
+    }
+    ui_init();
+    jalan = ffios_begin_frame();
+    selama (jalan != 0) {
+        ui_baca_input();
+        ui_gambar_ui();
+        ffios_end_frame();
+        jalan = ffios_begin_frame();
+    }
+    ffios_shutdown();
+    kembali 0;
+}
+
+utama();
