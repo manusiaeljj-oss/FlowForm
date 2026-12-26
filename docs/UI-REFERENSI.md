@@ -65,3 +65,22 @@ Dokumen ini mencatat acuan visual yang dipakai saat merombak UI Flowform
   berlisensi yang diizinkan ADR 0004 dan disertakan lokal.
 - Tangkapan layar hasil uji browser ada di artefak CI `ui-artefak`
   (`ui-botol.png`, `ui-braket.png`), bukan dibandingkan piksel dengan konsep.
+
+## Status, galat, dan peringatan (revisi tahap 6)
+
+- Indikator sibuk menampilkan frasa `Membangun… (resolusi N³)` (atau
+  `Membangun… (resolusi 24³, mode cepat)` saat slider diseret dan rebuild
+  terakhir > 2 detik).
+- Waktu bangun terakhir ditampilkan di footer viewport: durasi, resolusi,
+  jumlah segitiga, bahan, dan jam selesai (`data-rebuild-ms`,
+  `data-waktu-bangun`).
+- Galat API/aksi tampil sebagai **toast** di pojok kanan bawah viewport
+  berisi kode, pesan, dan saran; toast dapat ditutup dan hilang otomatis.
+  Tidak ada `console.error` dari aplikasi.
+- Overlay metrik/HUD: Massa, Volume, kotak pembatas P×L×T, status manifold,
+  ketebalan dinding, dan baris peringatan.
+- Peringatan tambahan di UI: bila `tebal_dinding_min_mm < 2 × voxel`
+  (voxel diperkirakan dari rumus padding grid inti
+  `h = span × (1 + 4/N + 0.04) / N` karena API tidak mengubah format), HUD
+  menampilkan peringatan kuning dengan saran resolusi. Peringatan server
+  `W_DINDING_TIPIS` tetap ditampilkan dari `peringatan[]`.
