@@ -24,6 +24,9 @@ const app = {
   wireframeDiingat: false,
   edges: false,
   awal: {},
+  peringatanServer: '',
+  peringatanVoxel: '',
+  waktuBangunTerakhir: null,
 };
 
 const LAYOUT_KEY = 'flowform.layout.v1';
@@ -207,6 +210,9 @@ function pasangResizer(id, sisi, prop, min, maks) {
   });
 }
 function pasangTataLetak() {
+  const lebarLayar = window.innerWidth || 1280;
+  layout.leftW = lebarLayar >= 1900 ? 300 : 246;
+  layout.rightW = lebarLayar >= 1900 ? 372 : 304;
   const simpanan = bacaPenyimpanan(LAYOUT_KEY) || {};
   if (Number.isFinite(simpanan.leftW)) layout.leftW = Math.round(jepit(simpanan.leftW, 200, 420));
   if (Number.isFinite(simpanan.rightW)) layout.rightW = Math.round(jepit(simpanan.rightW, 260, 480));
@@ -236,27 +242,71 @@ function showBusy(on, text, judul) {
   if (judul) $('busy-title').textContent = judul;
   document.body.dataset.sibuk = on ? '1' : '0';
 }
+function showToast({ kode, pesan, saran, jenis = 'error', durasi = 9000 }) {
+  const stack = $('toast-stack');
+  if (!stack) return;
+  const toast = document.createElement('div');
+  toast.className = 'toast' + (jenis === 'warn' ? ' toast-warn' : '');
+  toast.setAttribute('role', 'alert');
+  toast.appendChild(buatIkon(jenis === 'warn' ? 'i-warn' : 'i-warn'));
+  const isi = document.createElement('div');
+  isi.className = 'toast-isi';
+  const k = document.createElement('strong');
+  k.className = 'toast-kode';
+  k.textContent = kode || 'E_GALAT';
+  const p = document.createElement('span');
+  p.className = 'toast-pesan';
+  p.textContent = pesan || 'Terjadi galat tidak dikenal.';
+  isi.append(k, p);
+  if (saran) {
+    const sg = document.createElement('small');
+    sg.className = 'toast-saran';
+    sg.textContent = 'Saran: ' + saran;
+    isi.appendChild(sg);
+  }
+  const tutupBtn = document.createElement('button');
+  tutupBtn.type = 'button';
+  tutupBtn.className = 'toast-tutup';
+  tutupBtn.setAttribute('aria-label', 'Tutup notifikasi');
+  tutupBtn.title = 'Tutup notifikasi';
+  tutupBtn.appendChild(buatIkon('i-x'));
+  toast.append(isi, tutupBtn);
+  stack.appendChild(toast);
+  while (stack.children.length > 4) stack.firstElementChild.remove();
+  let pewaktu = setTimeout(() => toast.remove(), durasi);
+  tutupBtn.addEventListener('click', () => { clearTimeout(pewaktu); toast.remove(); });
+}
 function showError(err) {
-  $('error-kode').textContent = err.kode || 'E_GALAT';
-  $('error-pesan').textContent = err.pesan || String(err);
-  $('error-saran').textContent = err.saran ? `Saran: ${err.saran}` : '';
-  $('error-box').classList.remove('hidden');
+  showToast({
+    kode: err && err.kode ? err.kode : 'E_GALAT',
+    pesan: err && err.pesan ? err.pesan : String(err),
+    saran: err && err.saran ? err.saran : '',
+    jenis: 'error',
+  });
 }
 function clearError() {
-  $('error-box').classList.add('hidden');
-  $('error-kode').textContent = '';
-  $('error-pesan').textContent = '';
-  $('error-saran').textContent = '';
+  const stack = $('toast-stack');
+  if (stack) stack.querySelectorAll('.toast').forEach((t) => t.remove());
 }
-function showWarning(text) {
-  const el = $('warning-box');
-  if (!text) {
+function renderPeringatanHud() {
+  const el = $('hud-peringatan');
+  if (!el) return;
+  const baris = [app.peringatanServer, app.peringatanVoxel].filter((x) => x && x.trim());
+  el.innerHTML = '';
+  if (!baris.length) {
     el.classList.add('hidden');
-    el.textContent = '';
     return;
   }
-  el.textContent = text;
+  for (const teks of baris) {
+    const span = document.createElement('span');
+    span.textContent = teks;
+    el.appendChild(span);
+  }
   el.classList.remove('hidden');
+}
+function showWarning(text) {
+  app.peringatanServer = text || '';
+  renderPeringatanHud();
 }
 
 // ---------- three.js viewport ----------
@@ -1004,6 +1054,7 @@ function renderTree() {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.path = d.path;
+    b.title = d.path;
     b.append(buatIkon('i-file'), document.createTextNode(d.path));
     if (d.path === app.desain) b.classList.add('active');
     b.addEventListener('click', () => {
@@ -1319,7 +1370,7 @@ async function resetSemuaParams() {
   app.sibuk = true;
   clearError();
   const resolusi = Number($('resolusi').value);
-  showBusy(true, `Mengembalikan ${perlu.length} parameter ke nilai awal lalu membangun ulang ${resolusi}³…`, 'Reset semua');
+  showBusy(true, `Membangun… (resolusi ${resolusi}³) setelah reset ${perlu.length} parameter`, 'Reset semua');
   const t0 = performance.now();
   try {
     for (const p of perlu) {
@@ -1366,7 +1417,10 @@ function updateMetrik(j, ms, resolusi, cepat) {
   document.body.dataset.peringatan = (j.peringatan || []).map((w) => w.kode).join(',');
 
   const nama = $('hud-name');
-  if (nama) nama.textContent = namaBerkas(app.desain);
+  if (nama) {
+    nama.textContent = namaBerkas(app.desain);
+    nama.title = app.desain || '';
+  }
 
   const massa = $('massa');
   massa.textContent = `${angkaFormat(m.massa_g, 2)} g`;
@@ -1417,8 +1471,40 @@ function updateMetrik(j, ms, resolusi, cepat) {
     tebalEl.textContent = Number.isFinite(t) && t > 0 ? `${angkaFormat(t, 2)} mm` : '';
   }
 
-  $('build-info').textContent = `${formatDurasi(ms)} · ${resolusi}³${cepat ? ' cepat' : ''} · ${mesh.segitiga.toLocaleString('id-ID')} segitiga · ${j.bahan}`;
-  $('build-info').dataset.rebuildMs = ms.toFixed(0);
+  // Peringatan tambahan UI: tebal dinding < 2x voxel (perkiraan ukuran sel grid)
+  let voxelWarn = '';
+  let voxelMm = 0;
+  if (m.kotak_pembatas_mm) {
+    const bb = m.kotak_pembatas_mm;
+    const P = Number(bb.maks.x) - Number(bb.min.x);
+    const L = Number(bb.maks.y) - Number(bb.min.y);
+    const T = Number(bb.maks.z) - Number(bb.min.z);
+    const span = Math.max(P, L, T);
+    const resNum = Math.max(8, Number(resolusi));
+    voxelMm = span * (1 + 4 / resNum + 0.04) / resNum; // sama dengan padding grid inti (perkiraan tampilan)
+    const tebal = Number(m.tebal_dinding_min_mm);
+    document.body.dataset.voxelMm = voxelMm.toFixed(4);
+    if (Number.isFinite(tebal) && tebal > 0 && tebal < 2 * voxelMm) {
+      const resSaran = Math.min(160, Math.max(resNum + 1, Math.ceil(resNum * (voxelMm * 2.1) / tebal)));
+      voxelWarn = `Tebal dinding ${angkaFormat(tebal, 2)} mm < 2× voxel (${angkaFormat(2 * voxelMm, 2)} mm). Naikkan resolusi ke ≥ ${resSaran}³ atau pertebal dinding.`;
+      document.body.dataset.peringatanVoxel = '1';
+    } else {
+      document.body.dataset.peringatanVoxel = '0';
+    }
+  } else {
+    document.body.dataset.peringatanVoxel = '0';
+  }
+  app.peringatanVoxel = voxelWarn;
+  renderPeringatanHud();
+
+  const sekarang = new Date();
+  app.waktuBangunTerakhir = sekarang;
+  const jam = sekarang.toLocaleTimeString('id-ID', { hour12: false });
+  const infoBuild = $('build-info');
+  infoBuild.textContent = `${formatDurasi(ms)} · ${resolusi}³${cepat ? ' cepat' : ''} · ${mesh.segitiga.toLocaleString('id-ID')} segitiga · ${j.bahan} · ${jam}`;
+  infoBuild.title = `Terakhir dibangun ${sekarang.toLocaleString('id-ID')} (${formatDurasi(ms)})`;
+  infoBuild.dataset.rebuildMs = ms.toFixed(0);
+  infoBuild.dataset.waktuBangun = sekarang.toISOString();
   $('param-info').textContent = `${app.params.length} parameter · ${app.desain}`;
   document.title = `Flowform — ${namaBerkas(app.desain)}`;
 }
@@ -1452,10 +1538,11 @@ async function muatDesain(path) {
     app.ukuran = data.ukuran;
     pastikanNilaiAwal(path, app.params);
     renderParams();
-    showBusy(true, `Mengompilasi dan membangun mesh ${Number($('resolusi').value)}³…`, 'Membangun mesh');
     const res = Number($('resolusi').value);
+    showBusy(true, `Membangun… (resolusi ${res}³)`, 'Membangun mesh');
     await bangunUlang(res, false, t0);
     app.lastRebuildMs = performance.now() - t0;
+    if (window.matchMedia('(max-width: 699px)').matches) pilihTabSeluler('panel-right');
   } catch (e) {
     showError(e);
     if (desainLama && desainLama !== path) {
@@ -1476,7 +1563,7 @@ async function flushAntre(cepat) {
   app.sibuk = true;
   clearError();
   const resolusi = cepat ? 24 : Number($('resolusi').value);
-  showBusy(true, cepat ? 'Mode cepat 24³ saat slider diseret; lepaskan untuk resolusi penuh.' : `Menulis ${a.nama} = ${teksNilai(a.nilai)} lalu membangun ulang ${resolusi}³…`, cepat ? 'Mode cepat' : 'Membangun ulang');
+  showBusy(true, cepat ? 'Membangun… (resolusi 24³, mode cepat) — lepaskan slider untuk resolusi penuh.' : `Membangun… (resolusi ${resolusi}³) — menulis ${a.nama} = ${teksNilai(a.nilai)}`, cepat ? 'Mode cepat' : 'Membangun ulang');
   const t0 = performance.now();
   try {
     const saved = pastikanOk(await apiPost('/api/param', { desain: app.desain, nama: a.nama, nilai: a.nilai }));
@@ -1512,7 +1599,7 @@ async function aksiGenerate() {
   app.sibuk = true;
   clearError();
   const res = Number($('resolusi').value);
-  showBusy(true, `Membangun ulang mesh pada resolusi ${res}³…`, 'Generate Mesh');
+  showBusy(true, `Membangun… (resolusi ${res}³)`, 'Generate Mesh');
   const t0 = performance.now();
   try {
     const j = await bangunUlang(res, false, t0);
@@ -1571,7 +1658,7 @@ function mulaiPantau() {
       if ((p.mtime && p.mtime !== app.mtime) || (p.ukuran && p.ukuran !== app.ukuran)) {
         app.sibuk = true;
         clearError();
-        showBusy(true, 'Berkas berubah di luar UI — memuat ulang parameter dan mesh…', 'Memuat ulang');
+        showBusy(true, `Berkas berubah — memuat ulang, membangun… (resolusi ${Number($('resolusi').value)}³)`, 'Memuat ulang');
         try {
           const data = pastikanOk(await apiGet(`/api/param?desain=${encodeURIComponent(app.desain)}`));
           app.params = data.params || [];
@@ -1594,6 +1681,24 @@ function mulaiPantau() {
 }
 
 // ---------- kontrol tampilan ----------
+function pilihTabSeluler(target) {
+  const panels = { 'panel-right': $('panel-right'), 'panel-left': $('panel-left') };
+  for (const [id, el] of Object.entries(panels)) {
+    if (el) el.classList.toggle('mobile-aktif', id === target);
+  }
+  document.querySelectorAll('.mobile-tab').forEach((b) => {
+    const aktif = b.dataset.panel === target;
+    b.classList.toggle('aktif', aktif);
+    b.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+  });
+}
+function pasangTabSeluler() {
+  document.querySelectorAll('.mobile-tab').forEach((b) => {
+    b.addEventListener('click', () => pilihTabSeluler(b.dataset.panel));
+  });
+  pilihTabSeluler('panel-right');
+}
+
 function pasangKontrolTampilan() {
   const btnWire = $('view-wireframe');
   const btnEdges = $('view-edges');
@@ -1639,6 +1744,7 @@ async function muatDataStatis() {
 async function init() {
   pasangTataLetak();
   initTiga();
+  pasangTabSeluler();
   pasangKontrolTampilan();
   $('btn-generate').addEventListener('click', aksiGenerate);
   $('btn-export').addEventListener('click', aksiEkspor);

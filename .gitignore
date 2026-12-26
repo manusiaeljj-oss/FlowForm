@@ -8,3 +8,4 @@ artifacts/
 *.o
 __pycache__/
 node_modules/
+docs/screens/
