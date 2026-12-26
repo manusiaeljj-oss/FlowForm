@@ -1811,7 +1811,7 @@ function catatPerubahanAgen(paramsLama, paramsBaru, desain) {
 }
 function mulaiPantau() {
   setInterval(async () => {
-    if (!app.desain || app.sibuk || app.dragging || document.hidden) return;
+    if (!app.desain || app.sibuk || app.dragging || document.hidden || app.agen.mengurungkan) return;
     try {
       const p = await apiGet(`/api/pantau?desain=${encodeURIComponent(app.desain)}`);
       if (!p.ok) return;
@@ -1961,6 +1961,7 @@ async function konfirmasiPasangAgen() {
 async function urungkanAgen() {
   const d = app.agen.diubah;
   if (!d || !app.hash) return;
+  app.agen.mengurungkan = true;
   try {
     const r = await apiPost('/api/agen/urungkan', { desain: d.desain, hash_diharapkan: app.hash });
     pastikanOk(r);
@@ -1976,6 +1977,8 @@ async function urungkanAgen() {
       }
     }
     showError(e);
+  } finally {
+    app.agen.mengurungkan = false;
   }
 }
 function pasangAgenUI() {
