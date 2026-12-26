@@ -1428,7 +1428,7 @@ static void frontmatter_skill(const char *src, char *judul, size_t jcap, char *d
 }
 
 static const char *direktori_skill(const char *root) {
-    static char dir[PATH_MAX];
+    static char dir[PATH_MAX + 48];
     snprintf(dir, sizeof(dir), "%s/skills/core", root);
     struct stat st;
     if (stat(dir, &st) == 0 && S_ISDIR(st.st_mode)) return dir;
@@ -1530,6 +1530,720 @@ static int alat_baca_skill(const char *root, const jval *args, sb_t *out, int *i
     return 0;
 }
 
+/* =====================================================================
+ * penyaring "modul murni" (bukan sandbox — lihat docs/KEAMANAN.md)
+ * ===================================================================== */
+static int modul_murni_periksa(const char *src, char *token, size_t tokcap, int *baris_ke) {
+    static const char *LARANG[] = {"ekstern", "unchecked", "baca_file", "tulis_file", "baca_stdin", "ambil_env", "ada_file", NULL};
+    const char *p = src;
+    int baris = 1;
+    while (*p) {
+        if (*p == '#') { while (*p && *p != '\n') p++; continue; }
+        if (p[0] == '/' && p[1] == '/') { while (*p && *p != '\n') p++; continue; }
+        if (p[0] == '/' && p[1] == '*') {
+            p += 2;
+            while (*p && !(p[0] == '*' && p[1] == '/')) { if (*p == '\n') baris++; p++; }
+            if (*p) p += 2;
+            continue;
+        }
+        if (*p == '"') {
+            p++;
+            while (*p && *p != '"') {
+                if (*p == '\\' && p[1]) p += 2;
+                else { if (*p == '\n') baris++; p++; }
+            }
+            if (*p) p++;
+            continue;
+        }
+        if (isalpha((unsigned char)*p) || *p == '_') {
+            const char *awal = p;
+            size_t n;
+            while (isalnum((unsigned char)*p) || *p == '_') p++;
+            n = (size_t)(p - awal);
+            for (int i = 0; LARANG[i]; i++) {
+                if (strlen(LARANG[i]) == n && strncmp(awal, LARANG[i], n) == 0) {
+                    if (token && tokcap) {
+                        size_t m = n < tokcap - 1 ? n : tokcap - 1;
+                        memcpy(token, awal, m); token[m] = '\0';
+                    }
+                    if (baris_ke) *baris_ke = baris;
+                    return -1;
+                }
+            }
+            continue;
+        }
+        if (*p == '\n') baris++;
+        p++;
+    }
+    return 0;
+}
+
+/* =====================================================================
+ * parameter @param (logika sama dengan UI / ADR 0003)
+ * ===================================================================== */
+typedef struct {
+    char nama[64];
+    int jenis;
+    char literal[72];
+    double nilai;
+    int ada_min, ada_maks, ada_langkah;
+    double min, maks, langkah;
+    char satuan[48];
+    int baris;
+    size_t lit_start, lit_end;
+} mparam_t;
+typedef struct { mparam_t p[64]; int n; } mdaftar_param_t;
+
+static int mliteral_sah(const char *s, int jenis) {
+    const char *p = s;
+    if (!*p) return 0;
+    if (*p == '-') p++;
+    if (!isdigit((unsigned char)*p)) return 0;
+    int ada_titik = 0, ada_digit = 0, ada_eksp = 0;
+    while (isdigit((unsigned char)*p)) { p++; ada_digit = 1; }
+    if (*p == '.') {
+        ada_titik = 1; p++;
+        if (!isdigit((unsigned char)*p)) return 0;
+        while (isdigit((unsigned char)*p)) p++;
+    }
+    if (!ada_digit) return 0;
+    if (*p == 'e' || *p == 'E') {
+        ada_eksp = 1; p++;
+        if (*p == '+' || *p == '-') p++;
+        if (!isdigit((unsigned char)*p)) return 0;
+        while (isdigit((unsigned char)*p)) p++;
+    }
+    if (*p != '\0') return 0;
+    if (jenis == 1) return !ada_titik && !ada_eksp;
+    return ada_titik || ada_eksp;
+}
+
+static const char *mlewati_spasi(const char *p) { while (*p == ' ' || *p == '\t') p++; return p; }
+
+static int msalin_token(const char *p, char *out, size_t cap) {
+    p = mlewati_spasi(p);
+    size_t n = 0;
+    while (*p && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n') {
+        if (n + 1 < cap) out[n] = *p;
+        n++; p++;
+    }
+    if (n == 0 || n + 1 > cap) { if (cap) out[cap - 1] = '\0'; return -1; }
+    out[n] = '\0';
+    return 0;
+}
+
+static int mparse_param(const char *src, mdaftar_param_t *dp) {
+    dp->n = 0;
+    size_t len = strlen(src), pos = 0;
+    int baris = 1;
+    while (pos <= len) {
+        size_t ls = pos, le = ls;
+        while (le < len && src[le] != '\n') le++;
+        size_t ll = le - ls;
+        char line[1024];
+        if (ll >= sizeof(line)) ll = sizeof(line) - 1;
+        memcpy(line, src + ls, ll); line[ll] = '\0';
+        if (ll > 0 && line[ll - 1] == '\r') line[ll - 1] = '\0';
+        const char *p = mlewati_spasi(line);
+        if (*p == '#') {
+            const char *at = strstr(p, "@param");
+            if (at) {
+                char nama[64];
+                const char *q = mlewati_spasi(at + 6);
+                if (msalin_token(q, nama, sizeof(nama)) == 0 && nama[0]) {
+                    mparam_t pt;
+                    memset(&pt, 0, sizeof(pt));
+                    strcpy(pt.nama, nama);
+                    while (*q && *q != ' ' && *q != '\t') q++;
+                    while (*q) {
+                        char key[64], val[64];
+                        q = mlewati_spasi(q);
+                        if (!*q) break;
+                        const char *ke = q;
+                        while (*ke && *ke != ' ' && *ke != '\t') ke++;
+                        size_t kn = (size_t)(ke - q);
+                        if (kn >= sizeof(key)) break;
+                        memcpy(key, q, kn); key[kn] = '\0';
+                        char *eq = strchr(key, '=');
+                        if (eq) {
+                            *eq = '\0';
+                            size_t vn = strlen(eq + 1);
+                            if (vn >= sizeof(val)) vn = sizeof(val) - 1;
+                            memcpy(val, eq + 1, vn); val[vn] = '\0';
+                            if (strcmp(key, "min") == 0) { pt.ada_min = 1; pt.min = strtod(val, NULL); }
+                            else if (strcmp(key, "maks") == 0) { pt.ada_maks = 1; pt.maks = strtod(val, NULL); }
+                            else if (strcmp(key, "langkah") == 0) { pt.ada_langkah = 1; pt.langkah = strtod(val, NULL); }
+                            else if (strcmp(key, "satuan") == 0) {
+                                size_t vn2 = strlen(val);
+                                if (vn2 >= sizeof(pt.satuan)) vn2 = sizeof(pt.satuan) - 1;
+                                memcpy(pt.satuan, val, vn2); pt.satuan[vn2] = '\0';
+                            }
+                        }
+                        q = ke;
+                    }
+                    size_t p2 = (le < len) ? le + 1 : len + 1;
+                    int baris2 = baris + 1;
+                    while (p2 <= len) {
+                        size_t s2 = p2, e2 = s2;
+                        while (e2 < len && src[e2] != '\n') e2++;
+                        size_t l2 = e2 - s2;
+                        char ln2[512];
+                        if (l2 >= sizeof(ln2)) l2 = sizeof(ln2) - 1;
+                        memcpy(ln2, src + s2, l2); ln2[l2] = '\0';
+                        if (l2 > 0 && ln2[l2 - 1] == '\r') ln2[l2 - 1] = '\0';
+                        const char *t = mlewati_spasi(ln2);
+                        if (*t == '\0') { p2 = (e2 < len) ? e2 + 1 : len + 1; baris2++; continue; }
+                        if (*t == '#') {
+                            if (strstr(t, "@param")) break;
+                            p2 = (e2 < len) ? e2 + 1 : len + 1; baris2++; continue;
+                        }
+                        if (strncmp(t, "state", 5) == 0 && isspace((unsigned char)t[5])) {
+                            t = mlewati_spasi(t + 5);
+                            char nm2[64];
+                            const char *q2 = t;
+                            size_t nn = 0;
+                            while (*q2 && (isalnum((unsigned char)*q2) || *q2 == '_')) { if (nn + 1 < sizeof(nm2)) nm2[nn] = *q2; nn++; q2++; }
+                            if (nn < sizeof(nm2)) nm2[nn] = '\0'; else nm2[0] = '\0';
+                            if (strcmp(nm2, nama) == 0) {
+                                q2 = mlewati_spasi(q2);
+                                if (*q2 == ':') {
+                                    q2 = mlewati_spasi(q2 + 1);
+                                    char tipe[16];
+                                    size_t tn = 0;
+                                    while (*q2 && (isalnum((unsigned char)*q2) || *q2 == '_')) { if (tn + 1 < sizeof(tipe)) tipe[tn] = *q2; tn++; q2++; }
+                                    if (tn < sizeof(tipe)) tipe[tn] = '\0'; else tipe[0] = '\0';
+                                    int jenis = -1;
+                                    if (strcmp(tipe, "float") == 0) jenis = 0;
+                                    else if (strcmp(tipe, "int") == 0) jenis = 1;
+                                    if (jenis >= 0) {
+                                        q2 = mlewati_spasi(q2);
+                                        if (*q2 == '=') {
+                                            size_t lit_rel, abs_start, rel_end, litlen;
+                                            q2 = mlewati_spasi(q2 + 1);
+                                            lit_rel = (size_t)(q2 - ln2);
+                                            abs_start = s2 + lit_rel;
+                                            rel_end = lit_rel;
+                                            while (rel_end < l2 && ln2[rel_end] != ';' && !isspace((unsigned char)ln2[rel_end])) rel_end++;
+                                            litlen = rel_end - lit_rel;
+                                            if (litlen > 0 && litlen < sizeof(pt.literal)) {
+                                                memcpy(pt.literal, src + abs_start, litlen);
+                                                pt.literal[litlen] = '\0';
+                                                if (mliteral_sah(pt.literal, jenis)) {
+                                                    pt.jenis = jenis;
+                                                    pt.nilai = strtod(pt.literal, NULL);
+                                                    pt.baris = baris2;
+                                                    pt.lit_start = abs_start;
+                                                    pt.lit_end = abs_start + litlen;
+                                                    if (dp->n < 64) dp->p[dp->n++] = pt;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        if (le >= len) break;
+        pos = le + 1;
+        baris++;
+    }
+    return dp->n;
+}
+
+/* tulis atomik: tmp + fsync + rename */
+static int mcp_tulis_atomik(const char *path, const char *data, size_t len, int mode) {
+    static unsigned kaunter = 0;
+    char tmp[PATH_MAX];
+    if (snprintf(tmp, sizeof(tmp), "%s.tmp.%ld.%u", path, (long)getpid(), ++kaunter) >= (int)sizeof(tmp)) return -1;
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL, mode ? mode : 0644);
+    if (fd < 0) return -1;
+    int ok = tulis_semua_fd(fd, data, len);
+    if (ok == 0 && fsync(fd) != 0) ok = -1;
+    close(fd);
+    if (ok != 0) { unlink(tmp); return -1; }
+    if (rename(tmp, path) != 0) { unlink(tmp); return -1; }
+    return 0;
+}
+
+static void nama_datar_riwayat(const char *rel, char *out, size_t cap) {
+    size_t j = 0;
+    for (size_t i = 0; rel[i] && j + 1 < cap; i++) {
+        char c = rel[i];
+        if (c == '/') { if (j + 2 < cap) { out[j++] = '_'; out[j++] = '_'; } }
+        else if (isalnum((unsigned char)c) || c == '.' || c == '-' || c == '_') out[j++] = c;
+        else out[j++] = '_';
+    }
+    out[j] = '\0';
+}
+
+/* Simpan versi lama ke .flowform/riwayat/<nama>.<cap-waktu>; maks 20 per berkas. */
+static void simpan_riwayat(const char *root, const char *rel, const char *data, size_t len) {
+    char dir[PATH_MAX];
+    snprintf(dir, sizeof(dir), "%s/.flowform/riwayat", root);
+    mkdir(dir, 0755);
+    char datar[512], cap[32], base[768];
+    nama_datar_riwayat(rel, datar, sizeof(datar));
+    cap_waktu(cap, sizeof(cap));
+    snprintf(base, sizeof(base), "%s.%s", datar, cap);
+    char path[PATH_MAX * 2 + 64];
+    int n = 0;
+    for (n = 0; n < 100; n++) {
+        if (n == 0) snprintf(path, sizeof(path), "%s/%s", dir, base);
+        else snprintf(path, sizeof(path), "%s/%s-%d", dir, base, n);
+        if (access(path, F_OK) != 0) break;
+    }
+    if (mcp_tulis_atomik(path, data, len, 0644) != 0) return;
+    /* pangkas maksimal 20 versi dengan awalan datar. */
+    DIR *d = opendir(dir);
+    if (!d) return;
+    char names[256][768];
+    int cnt = 0;
+    struct dirent *e;
+    size_t plen = strlen(datar);
+    while ((e = readdir(d)) != NULL && cnt < 256) {
+        if (strncmp(e->d_name, datar, plen) == 0 && e->d_name[plen] == '.') {
+            size_t nl = strlen(e->d_name);
+            if (nl < sizeof(names[0])) { memcpy(names[cnt], e->d_name, nl + 1); cnt++; }
+        }
+    }
+    closedir(d);
+    for (int i = 0; i < cnt; i++) for (int j = i + 1; j < cnt; j++) {
+        if (strcmp(names[i], names[j]) > 0) { char t[768]; strcpy(t, names[i]); strcpy(names[i], names[j]); strcpy(names[j], t); }
+    }
+    for (int i = 0; i < cnt - 20; i++) {
+        char hapus[PATH_MAX * 2 + 64];
+        size_t ld = strlen(dir), ln = strlen(names[i]);
+        if (ld + 1 + ln + 1 <= sizeof(hapus)) {
+            memcpy(hapus, dir, ld);
+            hapus[ld] = '/';
+            memcpy(hapus + ld + 1, names[i], ln + 1);
+            unlink(hapus);
+        }
+    }
+}
+
+/* Terapkan nilai @param ke sumber (dengan riwayat + cek modul murni).
+ * 0 sukses; -1 galat (kode/pesan diisi). */
+static int terapkan_nilai_param(const char *root, const char *rel, const jval *nilai, int boleh_tulis,
+                                const char **kode, char *pesan, size_t pcap, char *riwayat_path, size_t rcap) {
+    char rp_w[PATH_MAX], rp[PATH_MAX], rp2[PATH_MAX];
+    char dummy[64];
+    if (riwayat_path && rcap) riwayat_path[0] = '\0';
+    if (boleh_tulis) {
+        if (resolve_rel(root, rel, 1, rp_w, sizeof(rp_w), kode, pesan, pcap) != 0) return -1;
+        snprintf(rp, sizeof(rp), "%s", rp_w);
+    } else {
+        if (resolve_rel(root, rel, 0, rp, sizeof(rp), kode, pesan, pcap) != 0) return -1;
+    }
+    *kode = "E_JALUR";
+    if (!akhiran(rel, ".alir")) { *kode = "E_EKSTENSI"; snprintf(pesan, pcap, "hanya berkas .alir yang memiliki @param"); return -1; }
+    (void)rp2; (void)dummy;
+    size_t ukuran = 0;
+    char *src = baca_penuh_path(rp, 1024u * 1024u, &ukuran);
+    if (!src) { *kode = "E_BERKAS_BESAR"; snprintf(pesan, pcap, "berkas desain tidak dapat dibaca atau melebihi 1 MiB"); return -1; }
+    mdaftar_param_t dp;
+    mparse_param(src, &dp);
+    typedef struct { size_t s, e; char lit[96]; } ganti_t;
+    ganti_t *ganti = (ganti_t *)calloc(nilai->n ? nilai->n : 1, sizeof(ganti_t));
+    if (!ganti) { free(src); return -1; }
+    int ng = 0;
+    for (size_t i = 0; i < nilai->n; i++) {
+        const char *nama = nilai->keys[i];
+        const jval *val = nilai->vals[i];
+        int idx = -1;
+        for (int p = 0; p < dp.n; p++) if (strcmp(dp.p[p].nama, nama) == 0) { idx = p; break; }
+        if (idx < 0) {
+            *kode = "E_PARAM_TIDAK_ADA";
+            snprintf(pesan, pcap, "parameter @param tidak ditemukan: %s", nama);
+            free(ganti); free(src); return -1;
+        }
+        mparam_t *pt = &dp.p[idx];
+        char lit[96];
+        if (strlen(val->raw) >= sizeof(lit) - 3) {
+            *kode = "E_NILAI_TIDAK_VALID"; snprintf(pesan, pcap, "nilai terlalu panjang untuk %s", nama);
+            free(ganti); free(src); return -1;
+        }
+        strcpy(lit, val->raw);
+        if (pt->jenis == 0) {
+            int ada = 0;
+            for (const char *c = lit; *c; c++) if (*c == '.' || *c == 'e' || *c == 'E') { ada = 1; break; }
+            if (!ada) strcat(lit, ".0");
+            if (!mliteral_sah(lit, 0)) {
+                *kode = "E_NILAI_TIDAK_VALID"; snprintf(pesan, pcap, "nilai bukan literal float Alir yang valid untuk %s", nama);
+                free(ganti); free(src); return -1;
+            }
+        } else {
+            if (strchr(lit, '.') || strchr(lit, 'e') || strchr(lit, 'E') || !mliteral_sah(lit, 1)) {
+                *kode = "E_NILAI_TIDAK_VALID"; snprintf(pesan, pcap, "parameter %s hanya menerima bilangan bulat", nama);
+                free(ganti); free(src); return -1;
+            }
+        }
+        errno = 0;
+        char *akhir = NULL;
+        double v = strtod(lit, &akhir);
+        if (errno != 0 || !akhir || *akhir != '\0' || !(v == v) || v > 1.0e300 || v < -1.0e300) {
+            *kode = "E_NILAI_TIDAK_VALID"; snprintf(pesan, pcap, "nilai bukan angka berhingga untuk %s", nama);
+            free(ganti); free(src); return -1;
+        }
+        if (pt->ada_min && v < pt->min) {
+            *kode = "E_RENTANG_PARAM";
+            snprintf(pesan, pcap, "nilai %s di bawah batas min %.12g (diberikan %.12g)", nama, pt->min, v);
+            free(ganti); free(src); return -1;
+        }
+        if (pt->ada_maks && v > pt->maks) {
+            *kode = "E_RENTANG_PARAM";
+            snprintf(pesan, pcap, "nilai %s di atas batas maks %.12g (diberikan %.12g)", nama, pt->maks, v);
+            free(ganti); free(src); return -1;
+        }
+        ganti[ng].s = pt->lit_start; ganti[ng].e = pt->lit_end;
+        size_t ll = strlen(lit); if (ll >= sizeof(ganti[ng].lit)) ll = sizeof(ganti[ng].lit) - 1;
+        memcpy(ganti[ng].lit, lit, ll); ganti[ng].lit[ll] = '\0';
+        ng++;
+    }
+    /* urutkan berdasarkan offset naik */
+    for (int i = 0; i < ng; i++) for (int j = i + 1; j < ng; j++) {
+        if (ganti[j].s < ganti[i].s) { ganti_t t = ganti[i]; ganti[i] = ganti[j]; ganti[j] = t; }
+    }
+    size_t total = ukuran;
+    for (int i = 0; i < ng; i++) total = total - (ganti[i].e - ganti[i].s) + strlen(ganti[i].lit);
+    char *baru = (char *)malloc(total + 1);
+    if (!baru) { free(ganti); free(src); return -1; }
+    size_t outpos = 0, cur = 0;
+    for (int i = 0; i < ng; i++) {
+        if (ganti[i].s < cur) { /* tumpang tindih: lewati */ continue; }
+        memcpy(baru + outpos, src + cur, ganti[i].s - cur); outpos += ganti[i].s - cur;
+        size_t ll = strlen(ganti[i].lit);
+        memcpy(baru + outpos, ganti[i].lit, ll); outpos += ll;
+        cur = ganti[i].e;
+    }
+    memcpy(baru + outpos, src + cur, ukuran - cur); outpos += ukuran - cur;
+    baru[outpos] = '\0';
+    char tok[64]; int baris_tok = 0;
+    if (modul_murni_periksa(baru, tok, sizeof(tok), &baris_tok) != 0) {
+        *kode = "modul_tidak_murni";
+        snprintf(pesan, pcap, "penyaring modul murni menolak token '%s' di baris %d", tok, baris_tok);
+        free(baru); free(ganti); free(src); return -1;
+    }
+    if (!boleh_tulis) { free(baru); free(ganti); free(src); return 0; }
+    char cap[32], datar[512];
+    nama_datar_riwayat(rel, datar, sizeof(datar));
+    cap_waktu(cap, sizeof(cap));
+    if (riwayat_path && rcap) {
+        char tmp_r[1200];
+        snprintf(tmp_r, sizeof(tmp_r), ".flowform/riwayat/%s.%s", datar, cap);
+        size_t tl = strlen(tmp_r);
+        if (tl >= rcap) tl = rcap - 1;
+        memcpy(riwayat_path, tmp_r, tl);
+        riwayat_path[tl] = '\0';
+    }
+    struct stat st;
+    int mode = (stat(rp, &st) == 0) ? (int)(st.st_mode & 0777) : 0644;
+    simpan_riwayat(root, rel, src, ukuran);
+    if (mcp_tulis_atomik(rp, baru, outpos, mode) != 0) {
+        *kode = "E_TULIS"; snprintf(pesan, pcap, "gagal menulis berkas desain");
+        free(baru); free(ganti); free(src); return -1;
+    }
+    free(baru); free(ganti); free(src);
+    return 0;
+}
+
+/* =====================================================================
+ * penjalan proses anak berbatas (waktu, memori, keluaran, grup proses)
+ * ===================================================================== */
+#define MCP_MAX_ANAK_OUT (1024 * 1024)
+
+static pembaca_t *g_pc = NULL;
+static int g_klien_putus = 0;
+
+typedef struct {
+    int selesai;     /* 1 selesai normal, 0 gagal */
+    int exit_code;
+    int waktu_habis;
+    int keluaran_besar;
+    int exec_gagal;
+    int klien_putus;
+} hasil_cli_t;
+
+static void bunuh_grup_anak(pid_t pid, int *status) {
+    kill(-pid, SIGTERM);
+    for (int i = 0; i < 25; i++) {
+        pid_t w = waitpid(pid, status, WNOHANG);
+        if (w == pid) return;
+        struct timespec ts = {0, 20 * 1000 * 1000};
+        nanosleep(&ts, NULL);
+    }
+    kill(-pid, SIGKILL);
+    waitpid(pid, status, 0);
+}
+
+static void jalankan_cli_berbatas(const char *root, const char *bin, char *const argv[],
+                                  int timeout_ms, sb_t *out, hasil_cli_t *h) {
+    memset(h, 0, sizeof(*h));
+    sb_reset(out);
+    char lockpath[PATH_MAX];
+    snprintf(lockpath, sizeof(lockpath), "%s/.flowform/mcp-bangun.lock", root);
+    buat_dir_flowform(root);
+    int lfd = open(lockpath, O_CREAT | O_RDWR, 0644);
+    if (lfd < 0) { h->exec_gagal = 1; return; }
+    if (flock(lfd, LOCK_EX | LOCK_NB) != 0) { close(lfd); h->exit_code = 75; h->selesai = 0; h->exec_gagal = 0; /* ditandai sibuk oleh pemanggil */ h->waktu_habis = 0; h->keluaran_besar = -1; return; }
+    {
+        char p[PATH_MAX];
+        snprintf(p, sizeof(p), "%s/.flowform/cache", root); mkdir(p, 0755);
+        snprintf(p, sizeof(p), "%s/.flowform/tmp", root); mkdir(p, 0755);
+        snprintf(p, sizeof(p), "%s/.flowform/mcp-home", root); mkdir(p, 0755);
+        snprintf(p, sizeof(p), "%s/.flowform/mcp/keluaran", root);
+        {
+            char p2[PATH_MAX];
+            snprintf(p2, sizeof(p2), "%s/.flowform/mcp", root); mkdir(p2, 0755);
+        }
+        mkdir(p, 0755);
+    }
+    int pfd[2];
+    if (pipe(pfd) != 0) { close(lfd); h->exec_gagal = 1; return; }
+    pid_t pid = fork();
+    if (pid < 0) { close(pfd[0]); close(pfd[1]); close(lfd); h->exec_gagal = 1; return; }
+    if (pid == 0) {
+        /* anak */
+        setpgid(0, 0);
+        if (chdir(root) != 0) _exit(126);
+        int dn = open("/dev/null", O_RDWR);
+        if (dn >= 0) { dup2(dn, 0); dup2(dn, 2); if (dn > 2) close(dn); }
+        dup2(pfd[1], 1);
+        close(pfd[0]); close(pfd[1]);
+        long maxfd = sysconf(_SC_OPEN_MAX);
+        if (maxfd < 0 || maxfd > 4096) maxfd = 4096;
+        for (int fd = 3; fd < maxfd; fd++) if (fd != lfd) close(fd);
+        struct rlimit rl;
+        rl.rlim_cur = rl.rlim_max = (rlim_t)(timeout_ms / 1000 + 5);
+        setrlimit(RLIMIT_CPU, &rl);
+        /* 4 GiB: bionic (Android/Termux) memetakan shadow CFI besar; 1-2 GiB
+         * membuat linker abort. Batas tetap membatasi alokasi liar. */
+        rl.rlim_cur = rl.rlim_max = (rlim_t)(4096ull * 1024ull * 1024ull);
+        setrlimit(RLIMIT_AS, &rl);
+        rl.rlim_cur = rl.rlim_max = (rlim_t)(256ull * 1024ull * 1024ull);
+        setrlimit(RLIMIT_FSIZE, &rl);
+        const char *path_env = getenv("PATH");
+        char env_path[PATH_MAX + 8];
+        char env_home[PATH_MAX + 32], env_tmp[PATH_MAX + 32], env_cache[PATH_MAX + 32];
+        snprintf(env_path, sizeof(env_path), "PATH=%s", (path_env && *path_env) ? path_env : "/usr/local/bin:/usr/bin:/bin");
+        snprintf(env_home, sizeof(env_home), "HOME=%s/.flowform/mcp-home", root);
+        snprintf(env_tmp, sizeof(env_tmp), "TMPDIR=%s/.flowform/tmp", root);
+        snprintf(env_cache, sizeof(env_cache), "FLOWFORM_CACHE=%s/.flowform/cache", root);
+        char *envp[] = {env_path, env_home, env_tmp, env_cache, (char *)"LANG=C", (char *)"LC_ALL=C", NULL};
+        execve(bin, argv, envp);
+        _exit(127);
+    }
+    close(pfd[1]);
+    fcntl(pfd[0], F_SETFL, O_NONBLOCK);
+    long long mulai = waktu_ms();
+    int status = 0, selesai = 0, pipe_eof = 0;
+    int habis = 0, kepenuhan = 0, putus = 0;
+    size_t total = 0;
+    char buf[4096];
+    while (1) {
+        if (!selesai) {
+            pid_t w = waitpid(pid, &status, WNOHANG);
+            if (w == pid) selesai = 1;
+        }
+        struct pollfd pfds[2];
+        pfds[0].fd = pfd[0]; pfds[0].events = POLLIN; pfds[0].revents = 0;
+        pfds[1].fd = 0; pfds[1].events = 0; pfds[1].revents = 0;
+        int pr = poll(pfds, 2, 20);
+        if (pr > 0 && pfds[0].revents) {
+            for (;;) {
+                ssize_t n = read(pfd[0], buf, sizeof(buf));
+                if (n > 0) {
+                    if (total + (size_t)n > MCP_MAX_ANAK_OUT) { kepenuhan = 1; break; }
+                    sb_append(out, buf, (size_t)n);
+                    total += (size_t)n;
+                } else if (n == 0) { pipe_eof = 1; break; }
+                else { if (errno == EAGAIN || errno == EWOULDBLOCK) break; if (errno == EINTR) continue; pipe_eof = 1; break; }
+            }
+        }
+        if (pr > 0 && g_pc && (pfds[1].revents & (POLLERR | POLLNVAL))) putus = 1;
+        if (pr > 0 && g_pc && (pfds[1].revents & POLLHUP) && !(pfds[1].revents & POLLIN) && g_pc->pos >= g_pc->len) putus = 1;
+        if (kepenuhan || putus) break;
+        if (!selesai && waktu_ms() - mulai > timeout_ms) { habis = 1; break; }
+        if (selesai && pipe_eof) break;
+        if (selesai && !pipe_eof) {
+            /* anak selesai; kuras sisa pipe */
+            for (;;) {
+                ssize_t n = read(pfd[0], buf, sizeof(buf));
+                if (n > 0) {
+                    if (total + (size_t)n > MCP_MAX_ANAK_OUT) { kepenuhan = 1; break; }
+                    sb_append(out, buf, (size_t)n);
+                    total += (size_t)n;
+                } else break;
+            }
+            break;
+        }
+    }
+    if (kepenuhan || putus || (habis && !selesai)) {
+        if (!selesai) bunuh_grup_anak(pid, &status);
+        else { kill(-pid, SIGKILL); }
+    }
+    while (!selesai) {
+        pid_t w = waitpid(pid, &status, WNOHANG);
+        if (w == pid) { selesai = 1; break; }
+        if (w < 0 && errno != EINTR) break;
+        struct timespec ts = {0, 10 * 1000 * 1000};
+        nanosleep(&ts, NULL);
+    }
+    close(pfd[0]);
+    close(lfd);
+    h->selesai = selesai;
+    h->exit_code = (selesai && WIFEXITED(status)) ? WEXITSTATUS(status) : (selesai && WIFSIGNALED(status) ? 128 + WTERMSIG(status) : 1);
+    h->waktu_habis = habis;
+    h->keluaran_besar = kepenuhan;
+    h->klien_putus = putus;
+    h->exec_gagal = (h->exit_code == 127);
+    if (putus) g_klien_putus = 1;
+}
+
+static const char *bin_cli_untuk(const char *root) {
+    static char p[PATH_MAX + 48];
+    snprintf(p, sizeof(p), "%s/bin/flowform", root);
+    if (access(p, X_OK) == 0) return p;
+    snprintf(p, sizeof(p), "%s/bin/flowform", akar_repo());
+    return p;
+}
+
+static int tambah_durasi_json(const char *json, long long durasi, sb_t *out) {
+    size_t n = strlen(json);
+    while (n > 0 && isspace((unsigned char)json[n - 1])) n--;
+    if (n < 2 || json[0] != '{' || json[n - 1] != '}') return -1;
+    size_t m = n - 1;
+    while (m > 0 && isspace((unsigned char)json[m - 1])) m--;
+    sb_append(out, json, n - 1);
+    if (m > 1 && json[m - 1] != ',' && json[m - 1] != '{') sb_putc(out, ',');
+    sb_printf(out, "\"durasi_ms\":%lld}", durasi);
+    return 0;
+}
+
+static int alat_cli_bersama(const char *root, const jval *args, const char *perintah,
+                            int timeout_ms, sb_t *out, int *is_error, long long *durasi) {
+    long long t0 = waktu_ms();
+    const char *rel = jval_obj_get(args, "berkas")->str;
+    char rp[PATH_MAX];
+    const char *kode = "E_JALUR";
+    char pesan[512];
+    if (resolve_rel(root, rel, 0, rp, sizeof(rp), &kode, pesan, sizeof(pesan)) != 0) {
+        galat_json(out, kode, pesan, "pakai berkas .alir relatif di dalam proyek", waktu_ms() - t0);
+        *is_error = 1; *durasi = waktu_ms() - t0; return 0;
+    }
+    if (!akhiran(rel, ".alir")) {
+        galat_json(out, "E_EKSTENSI", "perangkat ini hanya menerima berkas .alir", "pakai jalur .alir di dalam proyek", waktu_ms() - t0);
+        *is_error = 1; *durasi = waktu_ms() - t0; return 0;
+    }
+    size_t ukuran = 0;
+    char *src = baca_penuh_path(rp, 1024u * 1024u, &ukuran);
+    if (!src) {
+        galat_json(out, "E_BERKAS_BESAR", "berkas desain tidak dapat dibaca atau melebihi 1 MiB", "perkecil berkas desain", waktu_ms() - t0);
+        *is_error = 1; *durasi = waktu_ms() - t0; return 0;
+    }
+    {
+        char tok[64]; int baris_tok = 0;
+        if (modul_murni_periksa(src, tok, sizeof(tok), &baris_tok) != 0) {
+            free(src);
+            snprintf(pesan, sizeof(pesan), "penyaring modul murni menolak token '%s' di baris %d", tok, baris_tok);
+            galat_json(out, "modul_tidak_murni", pesan, "hapus ekstern/unchecked/builtin berkas-lingkungan; pakai ff_* murni", waktu_ms() - t0);
+            *is_error = 1; *durasi = waktu_ms() - t0; return 0;
+        }
+    }
+    free(src);
+    const jval *nilai = jval_obj_get(args, "nilai");
+    if (nilai && nilai->n > 0) {
+        char riw[512];
+        if (terapkan_nilai_param(root, rel, nilai, 1, &kode, pesan, sizeof(pesan), riw, sizeof(riw)) != 0) {
+            galat_json(out, kode, pesan, "pakai nilai @param dalam rentang; lihat baca_berkas/daftar_proyek", waktu_ms() - t0);
+            *is_error = 1; *durasi = waktu_ms() - t0; return 0;
+        }
+    }
+    char resbuf[32];
+    const char *format = NULL;
+    const jval *vres = jval_obj_get(args, "resolusi");
+    if (vres) {
+        long long rv = 0;
+        jval_int(vres, &rv);
+        snprintf(resbuf, sizeof(resbuf), "%lld", rv);
+    }
+    if (strcmp(perintah, "ekspor") == 0) format = jval_obj_get(args, "format")->str;
+    const char *bin = bin_cli_untuk(root);
+    char *argv[12];
+    int ai = 0;
+    argv[ai++] = (char *)bin;
+    argv[ai++] = (char *)perintah;
+    argv[ai++] = (char *)rel;
+    if (vres) { argv[ai++] = (char *)"--resolusi"; argv[ai++] = resbuf; }
+    if (format) { argv[ai++] = (char *)"--format"; argv[ai++] = (char *)format; }
+    if (strcmp(perintah, "bangun") == 0) { argv[ai++] = (char *)"--keluar"; argv[ai++] = (char *)".flowform/mcp/keluaran"; }
+    else if (strcmp(perintah, "ekspor") == 0) { argv[ai++] = (char *)"--keluar"; argv[ai++] = (char *)"keluaran"; }
+    argv[ai] = NULL;
+
+    sb_t keluaran;
+    sb_init(&keluaran);
+    hasil_cli_t h;
+    jalankan_cli_berbatas(root, bin, argv, timeout_ms, &keluaran, &h);
+    long long durasi_ms = waktu_ms() - t0;
+    if (h.keluaran_besar == -1) {
+        sb_free(&keluaran);
+        galat_json(out, "sibuk", "pembangunan lain sedang berjalan di proyek ini", "tunggu lalu coba lagi", durasi_ms);
+        *is_error = 1; *durasi = durasi_ms; return 0;
+    }
+    if (h.waktu_habis) {
+        char p[160];
+        snprintf(p, sizeof(p), "CLI %s melebihi batas waktu %d ms", perintah, timeout_ms);
+        sb_free(&keluaran);
+        galat_json(out, "waktu_habis", p, "perkecil loop/resolusi atau sederhanakan desain", durasi_ms);
+        *is_error = 1; *durasi = durasi_ms; return 0;
+    }
+    if (h.keluaran_besar) {
+        sb_free(&keluaran);
+        galat_json(out, "keluaran_besar", "keluaran CLI melebihi 1 MiB; proses dihentikan", "turunkan resolusi atau sederhanakan keluaran", durasi_ms);
+        *is_error = 1; *durasi = durasi_ms; return 0;
+    }
+    if (h.klien_putus) {
+        sb_free(&keluaran);
+        galat_json(out, "E_INTERNAL", "klien MCP terputus; proses anak dihentikan", "mulai ulang klien", durasi_ms);
+        *is_error = 1; *durasi = durasi_ms; return 0;
+    }
+    if (h.exec_gagal) {
+        sb_free(&keluaran);
+        galat_json(out, "E_INTERNAL", "gagal menjalankan bin/flowform atau compiler tidak tersedia", "pastikan build/flowformd dan toolchain tersedia", durasi_ms);
+        *is_error = 1; *durasi = durasi_ms; return 0;
+    }
+    if (tambah_durasi_json(keluaran.buf, durasi_ms, out) != 0) {
+        char p[160];
+        snprintf(p, sizeof(p), "keluaran CLI bukan JSON yang valid (kode keluar %d)", h.exit_code);
+        sb_free(&keluaran);
+        galat_json(out, "E_INTERNAL", p, "lihat log/pesan galat CLI", durasi_ms);
+        *is_error = 1; *durasi = durasi_ms; return 0;
+    }
+    int err = (h.exit_code != 0) ? 1 : 0;
+    if (strstr(keluaran.buf, "\"ok\":false") != NULL) err = 1;
+    sb_free(&keluaran);
+    *is_error = err;
+    *durasi = durasi_ms;
+    return 0;
+}
+
+static int alat_bangun(const char *root, const jval *args, sb_t *out, int *is_error, long long *durasi) {
+    return alat_cli_bersama(root, args, "bangun", 60000, out, is_error, durasi);
+}
+static int alat_ukur(const char *root, const jval *args, sb_t *out, int *is_error, long long *durasi) {
+    return alat_cli_bersama(root, args, "ukur", 10000, out, is_error, durasi);
+}
+static int alat_periksa(const char *root, const jval *args, sb_t *out, int *is_error, long long *durasi) {
+    return alat_cli_bersama(root, args, "periksa", 10000, out, is_error, durasi);
+}
+static int alat_ekspor(const char *root, const jval *args, sb_t *out, int *is_error, long long *durasi) {
+    return alat_cli_bersama(root, args, "ekspor", 10000, out, is_error, durasi);
+}
+
 /* Handler perangkat; diisi bertahap F3.2–F3.4. NULL = belum tersedia. */
 typedef int (*fungsi_alat)(const char *root, const jval *args, sb_t *keluaran, int *is_error, long long *durasi);
 static fungsi_alat g_handler[JUMLAH_ALAT] = {0};
@@ -1540,6 +2254,10 @@ static void init_handler(void) {
     g_handler[ALAT_BACA_BERKAS] = alat_baca_berkas;
     g_handler[ALAT_DAFTAR_SKILL] = alat_daftar_skill;
     g_handler[ALAT_BACA_SKILL] = alat_baca_skill;
+    g_handler[ALAT_BANGUN] = alat_bangun;
+    g_handler[ALAT_UKUR] = alat_ukur;
+    g_handler[ALAT_PERIKSA] = alat_periksa;
+    g_handler[ALAT_EKSPOR] = alat_ekspor;
 }
 
 
@@ -1734,6 +2452,8 @@ static int mcp_jalan(const char *root) {
     int initialized = 0;
     signal(SIGPIPE, SIG_IGN);
     pembaca_init(&pc);
+    g_pc = &pc;
+    g_klien_putus = 0;
     sb_init(&baris);
     fflush(stdout);
     while (1) {
@@ -1750,6 +2470,7 @@ static int mcp_jalan(const char *root) {
         if (i == baris.len) continue;
         if (tangani_pesan(root, baris.buf, baris.len, &initialized) < 0) break;
         fflush(stdout);
+        if (g_klien_putus) break;
     }
     sb_free(&baris);
     return 0;
