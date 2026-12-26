@@ -31,6 +31,7 @@
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2.35 6.3"/><path d="M4 4v7h7"/></symbol>
     <symbol id="i-edges" viewBox="0 0 24 24"><path d="M4 17 12 4l8 13Z"/><path d="M4 17h16"/><path d="M8 11h8"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></symbol>
   </svg>
 
   <div id="app">
@@ -188,6 +189,7 @@
             <strong id="status" data-nilai="">—</strong>
             <span class="hud-thickness" id="hud-thickness"></span>
           </div>
+          <div class="hud-warning hidden" id="hud-peringatan" role="status" aria-live="polite"></div>
         </div>
 
         <div class="viewport-footer">
@@ -216,15 +218,7 @@
           </div>
         </div>
 
-        <div id="warning-box" class="banner banner-warn hidden" role="alert"></div>
-        <div id="error-box" class="banner banner-error hidden" role="alert">
-          <svg class="icon"><use href="#i-warn"/></svg>
-          <div class="banner-copy">
-            <strong id="error-kode"></strong>
-            <span id="error-pesan"></span>
-            <small id="error-saran"></small>
-          </div>
-        </div>
+        <div id="toast-stack" class="toast-stack" aria-live="assertive" aria-atomic="false"></div>
       </section>
 
       <div class="resizer" id="resizer-right" role="separator" aria-orientation="vertical" aria-label="Ubah lebar panel kanan" aria-controls="panel-right" tabindex="0" title="Tarik untuk mengubah lebar panel kanan"></div>
