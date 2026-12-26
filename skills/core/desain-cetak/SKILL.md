@@ -1,6 +1,6 @@
 ---
 name: desain-cetak
-description: Memeriksa kelayakan cetak/ekspor desain Flowform Fase 1 dengan flowform periksa, memahami metrik mesh (tertutup, manifold, ketebalan dinding aproksimasi), dan mengekspor STL/OBJ/GLB untuk dicetak atau dipratinjau.
+description: Memeriksa kelayakan cetak dan ekspor desain Flowform dengan flowform periksa atau UI lokal, memahami metrik mesh (tertutup, manifold, ketebalan dinding aproksimasi), dan mengekspor STL/OBJ/GLB.
 ---
 
 # desain-cetak — memeriksa dan mengekspor desain

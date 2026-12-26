@@ -60,12 +60,12 @@
   "skill": [
     {
       "nama": "desain-cetak",
-      "deskripsi": "Memeriksa kelayakan cetak/ekspor desain Flowform Fase 1 dengan flowform periksa, memahami metrik mesh (tertutup, manifold, ketebalan dinding aproksimasi), dan mengekspor STL/OBJ/GLB untuk dicetak atau dipratinjau.",
+      "deskripsi": "Memeriksa kelayakan cetak dan ekspor desain Flowform dengan flowform periksa atau UI lokal, memahami metrik mesh (tertutup, manifold, ketebalan dinding aproksimasi), dan mengekspor STL/OBJ/GLB.",
       "path": "skills/core/desain-cetak"
     },
     {
       "nama": "geometri-sdf",
-      "deskripsi": "Menulis dan memperbaiki geometri SDF Flowform dalam berkas desain .alir (primitif bola/kotak/silinder/kerucut/kapsul/torus, operasi gabung/kurang/irisan/gabung halus/cangkang/offset, transformasi geser/putar/skala, ulang, kotak pembatas) untuk CLI flowform Fase 1.",
+      "deskripsi": "Menulis dan memperbaiki geometri SDF Flowform dalam berkas desain .alir (primitif bola/kotak/silinder/kerucut/kapsul/torus, operasi gabung/kurang/irisan/gabung halus/cangkang/offset, transformasi geser/putar/skala, ulang, kotak pembatas) untuk CLI flowform atau UI lokal Flowform.",
       "path": "skills/core/geometri-sdf"
     },
     {

@@ -1,6 +1,6 @@
 ---
 name: geometri-sdf
-description: Menulis dan memperbaiki geometri SDF Flowform dalam berkas desain .alir (primitif bola/kotak/silinder/kerucut/kapsul/torus, operasi gabung/kurang/irisan/gabung halus/cangkang/offset, transformasi geser/putar/skala, ulang, kotak pembatas) untuk CLI flowform Fase 1.
+description: Menulis dan memperbaiki geometri SDF Flowform dalam berkas desain .alir (primitif bola/kotak/silinder/kerucut/kapsul/torus, operasi gabung/kurang/irisan/gabung halus/cangkang/offset, transformasi geser/putar/skala, ulang, kotak pembatas) untuk CLI flowform atau UI lokal Flowform.
 ---
 
 # geometri-sdf — membangun bentuk dengan SDF Alir

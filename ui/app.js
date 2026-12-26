@@ -1,5 +1,5 @@
 // Flowform UI Fase 2 — vanilla JS + three.js lokal (MIT).
-// Tanpa logika domain: semua metrik/mesh berasal dari /api/bangun (CLI inti Alir).
+// Tanpa logika domain: seluruh mesh & metrik berasal dari /api/bangun (CLI inti Alir).
 import * as THREE from './vendor/three.module.min.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,7 +18,10 @@ const app = {
   dragging: false,
   meshSig: '',
   lastJson: null,
-  renderVersion: 0,
+  fitDesain: null,
+  autoRotate: false,
+  wireframe: false,
+  wireframeDiingat: false,
 };
 
 // ---------- util ----------
@@ -75,10 +78,33 @@ function teksNilai(v) {
   return String(Number(n.toFixed(4)));
 }
 
+function namaBerkas(p) {
+  if (!p) return '—';
+  const i = p.lastIndexOf('/');
+  return i >= 0 ? p.slice(i + 1) : p;
+}
+
+function formatDurasi(ms) {
+  if (!Number.isFinite(ms)) return '—';
+  if (ms >= 1000) return `${(ms / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} dtk`;
+  return `${Math.round(ms)} ms`;
+}
+
+function buatIkon(nama) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', `#${nama}`);
+  svg.appendChild(use);
+  return svg;
+}
+
 // ---------- status / galat ----------
-function showBusy(on, text) {
+function showBusy(on, text, judul) {
   $('busy').classList.toggle('hidden', !on);
   if (text) $('busy-text').textContent = text;
+  if (judul) $('busy-title').textContent = judul;
   document.body.dataset.sibuk = on ? '1' : '0';
 }
 function showError(err) {
@@ -94,19 +120,22 @@ function clearError() {
   $('error-saran').textContent = '';
 }
 function showWarning(text) {
+  const el = $('warning-box');
   if (!text) {
-    $('warning-box').classList.add('hidden');
-    $('warning-box').textContent = '';
+    el.classList.add('hidden');
+    el.textContent = '';
     return;
   }
-  $('warning-box').textContent = text;
-  $('warning-box').classList.remove('hidden');
+  el.textContent = text;
+  el.classList.remove('hidden');
 }
 
 // ---------- three.js viewport ----------
 let renderer = null, scene = null, camera = null, meshObj = null, gridObj = null;
-let orbit = { target: new THREE.Vector3(0, 0, 0), radius: 120, theta: 0.75, phi: 1.18 };
+let orbit = { target: new THREE.Vector3(0, 0, 0), radius: 140, theta: 0.78, phi: 1.13 };
 let drag = null;
+let meshInfo = null;
+const gizmoEls = {};
 
 function initTiga() {
   const w = $('viewport').clientWidth || 800;
@@ -116,8 +145,8 @@ function initTiga() {
   } catch (e) {
     const el = document.createElement('div');
     el.className = 'muted';
-    el.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center';
-    el.textContent = 'WebGL tidak tersedia di peramban ini; viewport 3D tidak dapat ditampilkan (API tetap berfungsi).';
+    el.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center';
+    el.textContent = 'WebGL tidak tersedia di peramban ini; viewport 3D tidak dapat ditampilkan (API dan inspector tetap berfungsi).';
     $('viewport').appendChild(el);
     return;
   }
@@ -128,16 +157,19 @@ function initTiga() {
   $('viewport').appendChild(renderer.domElement);
 
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(42, w / Math.max(1, h), 0.1, 100000);
+  camera = new THREE.PerspectiveCamera(40, w / Math.max(1, h), 0.1, 100000);
 
-  const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x1a2230, 1.5);
-  scene.add(hemi);
-  const d1 = new THREE.DirectionalLight(0xffffff, 2.1);
-  d1.position.set(80, 140, 120);
-  scene.add(d1);
-  const d2 = new THREE.DirectionalLight(0x86b9ff, 1.0);
-  d2.position.set(-120, 60, -90);
-  scene.add(d2);
+  // Pencahayaan studio tiga titik (directional: arah tetap, tidak tergantung jarak)
+  scene.add(new THREE.HemisphereLight(0xd7e6fb, 0x0b1118, 0.78));
+  const key = new THREE.DirectionalLight(0xf4f8ff, 1.75);
+  key.position.set(70, 110, 80);
+  scene.add(key);
+  const fill = new THREE.DirectionalLight(0x86b4ff, 0.62);
+  fill.position.set(-110, 25, 55);
+  scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xa4d4ff, 1.25);
+  rim.position.set(-25, 65, -120);
+  scene.add(rim);
 
   const canvas = renderer.domElement;
   canvas.style.touchAction = 'none';
@@ -155,12 +187,12 @@ function initTiga() {
     if (drag.pan) {
       const kanan = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
       const atas = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
-      const skala = orbit.radius * 0.0014;
+      const skala = orbit.radius * 0.0013;
       orbit.target.addScaledVector(kanan, -dx * skala);
       orbit.target.addScaledVector(atas, dy * skala);
     } else {
-      orbit.theta -= dx * 0.0075;
-      orbit.phi = Math.min(Math.PI - 0.08, Math.max(0.08, orbit.phi - dy * 0.0075));
+      orbit.theta -= dx * 0.0072;
+      orbit.phi = Math.min(Math.PI - 0.08, Math.max(0.08, orbit.phi - dy * 0.0072));
     }
   });
   const lepas = (e) => {
@@ -173,11 +205,12 @@ function initTiga() {
   canvas.addEventListener('pointercancel', lepas);
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const f = Math.exp(e.deltaY * 0.0012);
-    orbit.radius = Math.min(15000, Math.max(1, orbit.radius * f));
+    const f = Math.exp(e.deltaY * 0.0011);
+    orbit.radius = Math.min(20000, Math.max(1.5, orbit.radius * f));
   }, { passive: false });
 
   window.addEventListener('resize', () => {
+    if (!renderer) return;
     const nw = $('viewport').clientWidth || 800;
     const nh = $('viewport').clientHeight || 600;
     renderer.setSize(nw, nh);
@@ -185,9 +218,41 @@ function initTiga() {
     camera.updateProjectionMatrix();
   });
 
-  const loop = () => {
+  ['x', 'y', 'z'].forEach((a) => {
+    gizmoEls[a] = { line: $(`gizmo-${a}`), label: $(`gizmo-l${a}`) };
+  });
+
+  const sumbu = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
+  const tmpV = new THREE.Vector3();
+  const tmpQ = new THREE.Quaternion();
+
+  const perbaruiGizmo = () => {
+    if (!camera) return;
+    tmpQ.copy(camera.quaternion).invert();
+    const nama = ['x', 'y', 'z'];
+    for (let i = 0; i < 3; i++) {
+      tmpV.copy(sumbu[i]).applyQuaternion(tmpQ);
+      const el = gizmoEls[nama[i]];
+      if (!el || !el.line) continue;
+      const cx = 42, cy = 42;
+      el.line.setAttribute('x2', (cx + tmpV.x * 27).toFixed(1));
+      el.line.setAttribute('y2', (cy - tmpV.y * 27).toFixed(1));
+      if (el.label) {
+        el.label.setAttribute('x', (cx + tmpV.x * 36).toFixed(1));
+        el.label.setAttribute('y', (cy - tmpV.y * 36).toFixed(1));
+      }
+    }
+  };
+
+  let frameTerakhir = performance.now();
+  const loop = (now) => {
     requestAnimationFrame(loop);
     if (!renderer) return;
+    const dt = Math.min(0.1, Math.max(0, (now - frameTerakhir) / 1000));
+    frameTerakhir = now;
+    if (app.autoRotate && !drag && !app.dragging) {
+      orbit.theta += dt * 0.32;
+    }
     const r = orbit.radius;
     const sp = Math.sin(orbit.phi);
     camera.position.set(
@@ -196,68 +261,85 @@ function initTiga() {
       orbit.target.z + r * sp * Math.cos(orbit.theta),
     );
     camera.lookAt(orbit.target);
+    perbaruiGizmo();
     renderer.render(scene, camera);
   };
-  loop();
+  requestAnimationFrame(loop);
+}
+
+function fitView() {
+  if (!meshInfo) return;
+  orbit.target.set(meshInfo.center[0], meshInfo.center[1], meshInfo.center[2]);
+  orbit.radius = meshInfo.maxDim * 1.55;
+  orbit.theta = 0.78;
+  orbit.phi = 1.13;
 }
 
 function pasangGrid(bbox, maxDim) {
   if (!scene) return;
-  if (gridObj) { scene.remove(gridObj); gridObj.geometry.dispose(); gridObj.material.dispose(); gridObj = null; }
-  const ukuran = Math.max(20, Math.ceil((maxDim * 2.6) / 10) * 10);
-  const c = new THREE.Vector3(
+  if (gridObj) {
+    scene.remove(gridObj);
+    gridObj.geometry.dispose();
+    gridObj.material.dispose();
+    gridObj = null;
+  }
+  const ukuran = Math.max(20, Math.ceil((maxDim * 3.0) / 10) * 10);
+  const grid = new THREE.GridHelper(ukuran, 24, 0x34485f, 0x1a2634);
+  grid.position.set(
     (bbox.min[0] + bbox.max[0]) / 2,
-    bbox.min[1] - Math.max(0.5, maxDim * 0.01),
+    bbox.min[1] - Math.max(0.4, maxDim * 0.012),
     (bbox.min[2] + bbox.max[2]) / 2,
   );
-  const grid = new THREE.GridHelper(ukuran, 20, 0x33465c, 0x1d2735);
-  grid.position.copy(c);
   grid.material.transparent = true;
-  grid.material.opacity = 0.55;
+  grid.material.opacity = 0.42;
+  grid.material.depthWrite = false;
   scene.add(grid);
   gridObj = grid;
 }
 
 // Uraikan STL biner (mm, Z-atas) → geometri three.js (Y-atas): (x, z, -y).
+// Verteks di-weld berdasarkan posisi agar normal bisa dihaluskan (tampilan clay/CAD).
 function parseSTL(buffer) {
   if (buffer.byteLength < 84) throw new Error('STL terlalu pendek');
   const dv = new DataView(buffer);
   const nt = dv.getUint32(80, true);
   if (buffer.byteLength < 84 + nt * 50) throw new Error('ukuran STL tidak cocok dengan jumlah segitiga');
-  const pos = new Float32Array(nt * 9);
-  const nor = new Float32Array(nt * 9);
-  let o = 84;
+  const peta = new Map();
+  const pos = [];
+  const indeks = new Uint32Array(nt * 3);
   const bbox = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+  let o = 84;
   for (let t = 0; t < nt; t++) {
-    const nx = dv.getFloat32(o, true), ny = dv.getFloat32(o + 4, true), nz = dv.getFloat32(o + 8, true);
-    // normal: (nx, nz, -ny)
+    o += 12; // lewati normal facet; normal dihitung ulang setelah weld
     for (let k = 0; k < 3; k++) {
-      nor[t * 9 + k * 3] = nx;
-      nor[t * 9 + k * 3 + 1] = nz;
-      nor[t * 9 + k * 3 + 2] = -ny;
-    }
-    let p = o + 12;
-    for (let k = 0; k < 3; k++) {
-      const x = dv.getFloat32(p, true), y = dv.getFloat32(p + 4, true), z = dv.getFloat32(p + 8, true);
-      p += 12;
+      const x = dv.getFloat32(o, true), y = dv.getFloat32(o + 4, true), z = dv.getFloat32(o + 8, true);
+      o += 12;
       const px = x, py = z, pz = -y; // mm, Y-atas
-      pos[t * 9 + k * 3] = px;
-      pos[t * 9 + k * 3 + 1] = py;
-      pos[t * 9 + k * 3 + 2] = pz;
-      if (px < bbox.min[0]) bbox.min[0] = px; if (px > bbox.max[0]) bbox.max[0] = px;
-      if (py < bbox.min[1]) bbox.min[1] = py; if (py > bbox.max[1]) bbox.max[1] = py;
-      if (pz < bbox.min[2]) bbox.min[2] = pz; if (pz > bbox.max[2]) bbox.max[2] = pz;
+      const kunci = `${Math.round(px * 2000)}|${Math.round(py * 2000)}|${Math.round(pz * 2000)}`;
+      let idx = peta.get(kunci);
+      if (idx === undefined) {
+        idx = pos.length / 3;
+        peta.set(kunci, idx);
+        pos.push(px, py, pz);
+        if (px < bbox.min[0]) bbox.min[0] = px; if (px > bbox.max[0]) bbox.max[0] = px;
+        if (py < bbox.min[1]) bbox.min[1] = py; if (py > bbox.max[1]) bbox.max[1] = py;
+        if (pz < bbox.min[2]) bbox.min[2] = pz; if (pz > bbox.max[2]) bbox.max[2] = pz;
+      }
+      indeks[t * 3 + k] = idx;
     }
-    o += 50;
+    o += 2; // atribut
   }
+  const posArr = new Float32Array(pos);
   let sig = 2166136261 >>> 0;
-  const ncek = Math.min(pos.length, 300);
-  const bytes = new Uint8Array(pos.buffer, pos.byteOffset, ncek * 4);
-  for (let i = 0; i < bytes.length; i += 3) sig = Math.imul(sig ^ bytes[i], 16777619) >>> 0;
-  return { pos, nor, nt, bbox, sig: `${nt}-${sig.toString(16)}` };
+  sig = Math.imul(sig ^ nt, 16777619) >>> 0;
+  const ncek = Math.min(posArr.length, 900);
+  for (let i = 0; i < ncek; i++) {
+    sig = Math.imul(sig ^ (Math.round(posArr[i] * 1000) & 0xffffffff), 16777619) >>> 0;
+  }
+  return { pos: posArr, indeks, nt, bbox, sig: `${nt}-${sig.toString(16)}` };
 }
 
-async function muatMesh() {
+async function muatMesh(opsi) {
   const r = await fetch(`/api/mesh?t=${Date.now()}`, { cache: 'no-store' });
   if (!r.ok) {
     let j = null;
@@ -274,6 +356,19 @@ async function muatMesh() {
   app.meshSig = m.sig;
   document.body.dataset.meshSignature = m.sig;
 
+  const maxDim = Math.max(
+    m.bbox.max[0] - m.bbox.min[0],
+    m.bbox.max[1] - m.bbox.min[1],
+    m.bbox.max[2] - m.bbox.min[2],
+    1,
+  );
+  const center = [
+    (m.bbox.min[0] + m.bbox.max[0]) / 2,
+    (m.bbox.min[1] + m.bbox.max[1]) / 2,
+    (m.bbox.min[2] + m.bbox.max[2]) / 2,
+  ];
+  meshInfo = { bbox: m.bbox, maxDim, center, titik: m.pos.length / 3, segitiga: m.nt };
+
   if (scene) {
     if (meshObj) {
       scene.remove(meshObj);
@@ -283,27 +378,29 @@ async function muatMesh() {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3));
+    geo.setIndex(new THREE.BufferAttribute(m.indeks, 1));
+    geo.computeVertexNormals();
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
     const mat = new THREE.MeshStandardMaterial({
-      color: 0x7cc4ff,
-      roughness: 0.42,
-      metalness: 0.14,
-      flatShading: true,
+      color: 0x9fb6d2,
+      roughness: 0.40,
+      metalness: 0.30,
+      flatShading: false,
       side: THREE.FrontSide,
+      wireframe: !!app.wireframe,
     });
     meshObj = new THREE.Mesh(geo, mat);
     scene.add(meshObj);
-
-    const maxDim = Math.max(m.bbox.max[0] - m.bbox.min[0], m.bbox.max[1] - m.bbox.min[1], m.bbox.max[2] - m.bbox.min[2], 1);
-    orbit.target.set(
-      (m.bbox.min[0] + m.bbox.max[0]) / 2,
-      (m.bbox.min[1] + m.bbox.max[1]) / 2,
-      (m.bbox.min[2] + m.bbox.max[2]) / 2,
-    );
-    orbit.radius = maxDim * 1.65;
     pasangGrid(m.bbox, maxDim);
+    const perluFit = (opsi && opsi.fit) || app.fitDesain !== app.desain;
+    if (perluFit) {
+      fitView();
+      app.fitDesain = app.desain;
+    } else {
+      // pertahankan target orbit lama jika masih dekat; geser target mengikuti pusat mesh baru
+      orbit.target.set(center[0], center[1], center[2]);
+    }
   }
   return m;
 }
@@ -340,6 +437,26 @@ function renderMaterials(materials) {
   }
 }
 
+function renderDocTabs() {
+  const nav = $('doc-tabs');
+  if (!nav) return;
+  nav.innerHTML = '';
+  for (const d of app.daftarDesain) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'doc-tab';
+    b.dataset.path = d.path;
+    b.title = d.path;
+    b.append(buatIkon('i-file'), document.createTextNode(namaBerkas(d.path)));
+    if (d.path === app.desain) b.classList.add('active');
+    b.addEventListener('click', () => {
+      if (app.sibuk || d.path === app.desain) return;
+      muatDesain(d.path);
+    });
+    nav.appendChild(b);
+  }
+}
+
 function renderTree() {
   const ul = $('code-tree');
   ul.innerHTML = '';
@@ -348,7 +465,7 @@ function renderTree() {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.path = d.path;
-    b.textContent = d.path;
+    b.append(buatIkon('i-file'), document.createTextNode(d.path));
     if (d.path === app.desain) b.classList.add('active');
     b.addEventListener('click', () => {
       if (app.sibuk || d.path === app.desain) return;
@@ -357,7 +474,10 @@ function renderTree() {
     li.appendChild(b);
     ul.appendChild(li);
   }
+  const hitung = $('tree-count');
+  if (hitung) hitung.textContent = app.daftarDesain.length ? `${app.daftarDesain.length} berkas` : '';
   $('tree-meta').textContent = app.desain ? `aktif: ${app.desain}` : 'Pilih berkas .alir';
+  renderDocTabs();
 }
 
 // ---------- panel kanan: parameter ----------
@@ -365,12 +485,19 @@ function nilaiOutput(p, v) {
   return `${teksNilai(v)}${p.satuan ? ' ' + p.satuan : ''}`;
 }
 
+function aturIsiSlider(range, min, maks, nilai) {
+  const pct = maks > min ? ((Number(nilai) - min) / (maks - min)) * 100 : 0;
+  range.style.setProperty('--fill', `${Math.min(100, Math.max(0, pct))}%`);
+}
+
 function renderParams() {
   const wrap = $('params');
   wrap.innerHTML = '';
+  const hitung = $('param-count');
+  if (hitung) hitung.textContent = app.params.length ? `${app.params.length} parameter` : '';
   if (!app.params.length) {
     const p = document.createElement('p');
-    p.className = 'muted';
+    p.className = 'muted small';
     p.textContent = 'Tidak ada anotasi @param di berkas ini.';
     wrap.appendChild(p);
     return;
@@ -401,10 +528,12 @@ function renderParams() {
     range.max = String(maks);
     range.step = String(p.langkah !== undefined ? p.langkah : (p.jenis === 'int' ? 1 : 0.25));
     range.value = String(p.nilai);
+    aturIsiSlider(range, min, maks, p.nilai);
 
     range.addEventListener('input', () => {
       const v = range.valueAsNumber;
       out.textContent = nilaiOutput(p, v);
+      aturIsiSlider(range, min, maks, v);
       app.dragging = true;
       app.antre = { nama: p.nama, nilai: v };
       clearTimeout(app.timer);
@@ -416,6 +545,7 @@ function renderParams() {
     range.addEventListener('change', () => {
       const v = range.valueAsNumber;
       out.textContent = nilaiOutput(p, v);
+      aturIsiSlider(range, min, maks, v);
       app.dragging = false;
       app.antre = { nama: p.nama, nilai: v };
       clearTimeout(app.timer);
@@ -444,6 +574,7 @@ function syncOutputParam() {
     if (r && out && document.activeElement !== r) {
       r.value = String(p.nilai);
       out.textContent = nilaiOutput(p, p.nilai);
+      aturIsiSlider(r, Number(r.min), Number(r.max), p.nilai);
     }
   }
 }
@@ -460,6 +591,9 @@ function updateMetrik(j, ms, resolusi, cepat) {
   document.body.dataset.tebalMinMm = String(m.tebal_dinding_min_mm);
   document.body.dataset.peringatan = (j.peringatan || []).map((w) => w.kode).join(',');
 
+  const nama = $('hud-name');
+  if (nama) nama.textContent = namaBerkas(app.desain);
+
   const massa = $('massa');
   massa.textContent = `${angkaFormat(m.massa_g, 2)} g`;
   massa.dataset.nilai = String(m.massa_g);
@@ -469,24 +603,37 @@ function updateMetrik(j, ms, resolusi, cepat) {
   vol.dataset.mm3 = String(m.volume_mm3);
 
   const st = $('status');
+  const wadah = st.closest('.hud-status');
+  if (wadah) wadah.classList.remove('is-warn', 'is-error');
   const warns = j.peringatan || [];
   if (warns.length) {
-    st.textContent = '⚠ Dinding tipis';
+    st.textContent = 'Dinding tipis';
     st.dataset.nilai = 'warning';
-    st.classList.add('warn');
+    if (wadah) wadah.classList.add('is-warn');
     const w = warns[0];
-    showWarning(`${w.kode}: tebal min ${teksNilai(w.tebal_min_mm)} mm < sel ${teksNilai(w.sel_mm)} mm — naikkan resolusi ke ${w.resolusi_saran}³ atau pertebal dinding.`);
+    showWarning(`${w.kode} — tebal minimum ${teksNilai(w.tebal_min_mm)} mm lebih kecil dari sel ${teksNilai(w.sel_mm)} mm. Naikkan resolusi ke ${w.resolusi_saran}³ atau pertebal dinding.`);
+  } else if (mesh.tertutup && mesh.manifold) {
+    st.textContent = 'Tertutup & manifold';
+    st.dataset.nilai = 'ok';
+    showWarning('');
   } else {
-    st.textContent = mesh.tertutup && mesh.manifold ? 'Manifold · Tertutup' : 'Mesh tidak valid';
-    st.dataset.nilai = mesh.tertutup && mesh.manifold ? 'ok' : 'error';
-    st.classList.remove('warn');
+    st.textContent = 'Mesh tidak valid';
+    st.dataset.nilai = 'error';
+    if (wadah) wadah.classList.add('is-error');
     showWarning('');
   }
 
-  $('build-info').textContent = `${ms.toFixed(0)} ms · ${resolusi}³${cepat ? ' (cepat)' : ''} · ${mesh.segitiga} segitiga · ${j.bahan}`;
+  const tebalEl = $('hud-thickness');
+  if (tebalEl) {
+    const t = Number(m.tebal_dinding_min_mm);
+    tebalEl.title = 'Ketebalan dinding minimum (aproksimasi SDF)';
+    tebalEl.textContent = Number.isFinite(t) && t > 0 ? `${angkaFormat(t, 2)} mm` : '';
+  }
+
+  $('build-info').textContent = `${formatDurasi(ms)} · ${resolusi}³${cepat ? ' cepat' : ''} · ${mesh.segitiga.toLocaleString('id-ID')} segitiga · ${j.bahan}`;
   $('build-info').dataset.rebuildMs = ms.toFixed(0);
   $('param-info').textContent = `${app.params.length} parameter · ${app.desain}`;
-  document.title = `Flowform — ${app.desain || ''}`;
+  document.title = `Flowform — ${namaBerkas(app.desain)}`;
 }
 
 // ---------- alur bangun ----------
@@ -494,18 +641,18 @@ async function bangunUlang(resolusi, cepat, t0) {
   const j = await apiPost('/api/bangun', { desain: app.desain, resolusi });
   pastikanOk(j);
   app.lastJson = j;
-  await muatMesh();
+  await muatMesh({ fit: false });
   const ms = performance.now() - t0;
   updateMetrik(j, ms, resolusi, cepat);
   return j;
 }
 
-async function muatDesain(path, opsi) {
+async function muatDesain(path) {
   if (app.sibuk) return;
   app.sibuk = true;
   clearError();
   showWarning('');
-  showBusy(true, 'Memuat desain & mengompilasi…');
+  showBusy(true, 'Membaca berkas dan menyiapkan parameter…', 'Memuat desain');
   const t0 = performance.now();
   const desainLama = app.desain;
   app.desain = path;
@@ -517,12 +664,13 @@ async function muatDesain(path, opsi) {
     app.mtime = data.mtime;
     app.ukuran = data.ukuran;
     renderParams();
+    showBusy(true, `Mengompilasi dan membangun mesh ${Number($('resolusi').value)}³…`, 'Membangun mesh');
     const res = Number($('resolusi').value);
     await bangunUlang(res, false, t0);
     app.lastRebuildMs = performance.now() - t0;
   } catch (e) {
     showError(e);
-    if (desainLama && opsi && opsi.kembalikan) {
+    if (desainLama && desainLama !== path) {
       app.desain = desainLama;
       renderTree();
     }
@@ -540,7 +688,7 @@ async function flushAntre(cepat) {
   app.sibuk = true;
   clearError();
   const resolusi = cepat ? 24 : Number($('resolusi').value);
-  showBusy(true, cepat ? 'Mode cepat 24³ (seret slider)…' : 'Menulis parameter & membangun ulang…');
+  showBusy(true, cepat ? 'Mode cepat 24³ saat slider diseret; lepaskan untuk resolusi penuh.' : `Menulis ${a.nama} = ${teksNilai(a.nilai)} lalu membangun ulang ${resolusi}³…`, cepat ? 'Mode cepat' : 'Membangun ulang');
   const t0 = performance.now();
   try {
     const saved = pastikanOk(await apiPost('/api/param', { desain: app.desain, nama: a.nama, nilai: a.nilai }));
@@ -554,7 +702,6 @@ async function flushAntre(cepat) {
     $('build-info').dataset.rebuildMs = app.lastRebuildMs.toFixed(0);
   } catch (e) {
     showError(e);
-    // muat ulang parameter agar slider kembali sinkron dengan berkas
     try {
       const data = pastikanOk(await apiGet(`/api/param?desain=${encodeURIComponent(app.desain)}`));
       app.params = data.params || [];
@@ -577,12 +724,13 @@ async function aksiGenerate() {
   app.sibuk = true;
   clearError();
   const res = Number($('resolusi').value);
-  showBusy(true, `Generate Mesh ${res}³…`);
+  showBusy(true, `Membangun ulang mesh pada resolusi ${res}³…`, 'Generate Mesh');
   const t0 = performance.now();
   try {
     const j = await bangunUlang(res, false, t0);
     app.lastRebuildMs = performance.now() - t0;
-    app.mtime = (await apiGet(`/api/pantau?desain=${encodeURIComponent(app.desain)}`)).mtime || app.mtime;
+    const p = await apiGet(`/api/pantau?desain=${encodeURIComponent(app.desain)}`);
+    if (p && p.ok) { app.mtime = p.mtime; app.ukuran = p.ukuran; }
     return j;
   } catch (e) {
     showError(e);
@@ -598,7 +746,7 @@ async function aksiEkspor() {
   app.sibuk = true;
   clearError();
   const format = $('format').value;
-  showBusy(true, `Ekspor ${format.toUpperCase()}…`);
+  showBusy(true, `Mengekspor mesh sebagai ${format.toUpperCase()}…`, 'Ekspor');
   const t0 = performance.now();
   try {
     const j = pastikanOk(await apiPost('/api/ekspor', {
@@ -608,10 +756,12 @@ async function aksiEkspor() {
     }));
     const ms = performance.now() - t0;
     const f = j.berkas || {};
-    $('export-info').textContent = `${f.format || format} · ${f.byte || 0} byte · ${ms.toFixed(0)} ms · ${f.path || ''}`;
+    const namaFile = f.path ? f.path.split('/').pop() : 'berkas';
+    $('export-info').textContent = `${namaFile} · ${Number(f.byte || 0).toLocaleString('id-ID')} byte · ${formatDurasi(ms)}`;
     const link = $('download-link');
     link.href = `/api/unduh?format=${encodeURIComponent(format)}`;
-    link.textContent = `Unduh ${f.path ? f.path.split('/').pop() : 'berkas'}`;
+    const span = link.querySelector('span');
+    if (span) span.textContent = `Unduh ${namaFile}`;
     link.classList.remove('hidden');
     document.body.dataset.eksporFormat = format;
     document.body.dataset.eksporByte = String(f.byte || 0);
@@ -633,7 +783,7 @@ function mulaiPantau() {
       if ((p.mtime && p.mtime !== app.mtime) || (p.ukuran && p.ukuran !== app.ukuran)) {
         app.sibuk = true;
         clearError();
-        showBusy(true, 'Berkas berubah — memuat ulang…');
+        showBusy(true, 'Berkas berubah di luar UI — memuat ulang parameter dan mesh…', 'Memuat ulang');
         try {
           const data = pastikanOk(await apiGet(`/api/param?desain=${encodeURIComponent(app.desain)}`));
           app.params = data.params || [];
@@ -655,6 +805,27 @@ function mulaiPantau() {
   }, 2000);
 }
 
+// ---------- kontrol tampilan ----------
+function pasangKontrolTampilan() {
+  const btnReset = $('view-reset');
+  const btnWire = $('view-wireframe');
+  const btnRotate = $('view-rotate');
+  if (btnReset) btnReset.addEventListener('click', fitView);
+  if (btnWire) {
+    btnWire.addEventListener('click', () => {
+      app.wireframe = !app.wireframe;
+      btnWire.setAttribute('aria-pressed', app.wireframe ? 'true' : 'false');
+      if (meshObj) meshObj.material.wireframe = app.wireframe;
+    });
+  }
+  if (btnRotate) {
+    btnRotate.addEventListener('click', () => {
+      app.autoRotate = !app.autoRotate;
+      btnRotate.setAttribute('aria-pressed', app.autoRotate ? 'true' : 'false');
+    });
+  }
+}
+
 // ---------- inisialisasi ----------
 async function muatDataStatis() {
   try {
@@ -669,6 +840,7 @@ async function muatDataStatis() {
 
 async function init() {
   initTiga();
+  pasangKontrolTampilan();
   $('btn-generate').addEventListener('click', aksiGenerate);
   $('btn-export').addEventListener('click', aksiEkspor);
   $('resolusi').addEventListener('change', () => { if (!app.sibuk && app.desain) aksiGenerate(); });

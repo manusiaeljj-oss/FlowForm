@@ -147,7 +147,7 @@ keluar(ff_cli_main());
 | `skills/core/` | skill `geometri-sdf`, `material`, `desain-cetak` (CC0-1.0) + `skills/install.sh` |
 | `tests/` | unit core, e2e, fuzz, skills, `ui_api.py`, `ui_playwright.mjs`, `fixtures/` |
 | `scripts/` | gabung inti, audit lisensi, hash determinisme, bench, pembaca validasi ekspor, generator tabel MC, `gen-ui-data.py`, `bench.py` |
-| `docs/` | ADR 0001–0006, `KELAYAKAN.md`, `BENCH.md`, `KODE-GALAT.md`, `TOLERANSI.md`, `KETEBALAN.md`, `KELUARAN.md`, `ALIR-FEEDBACK.md`, `ui-konsep.jpg` |
+| `docs/` | ADR 0001–0006, `KELAYAKAN.md`, `BENCH.md`, `KODE-GALAT.md`, `TOLERANSI.md`, `KETEBALAN.md`, `KELUARAN.md`, `ALIR-FEEDBACK.md`, `UI-REFERENSI.md`, `ui-konsep.jpg` |
 | `third_party/marching_cubes/` | sumber tabel MC (Cory Bloyd, domain publik) |
 | `package.json` | dependensi pengembangan uji browser (Playwright), tidak dibundel |
 

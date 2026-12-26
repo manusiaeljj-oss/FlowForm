@@ -44,8 +44,9 @@ disajikan cangkang C tipis.
    dibatasi 64 KiB, sumber desain 1 MiB, keluaran anak 8 MiB. Server tidak
    pernah menerima jalur direktori keluaran dari klien (selalu
    `.flowform/ui/...`). `bin/flowform` tetap alat kompilasi tepercaya.
-3. **UI (`ui/`)**: HTML/CSS/JS tanpa bundler; **three.js r170** (MIT)
-   disertakan lokal `ui/vendor/three.module.min.js` + lisensi, tanpa CDN.
+3. **UI (`ui/`)**: HTML/CSS/JS tanpa bundler; acuan visual dan keputusan
+   desain (termasuk revisi setelah konsep awal) dicatat di
+   `docs/UI-REFERENSI.md`; **three.js r170** (MIT) disertakan lokal `ui/vendor/three.module.min.js` + lisensi, tanpa CDN.
    Orbit/zoom/pan ditulis sendiri (pointer + wheel). `ui/data.json`
    dibangkitkan `scripts/gen-ui-data.py` dari `lib/unsur/material.alir` dan
    `skills/core/*/SKILL.md` (C tidak memuat logika domain material/skill).

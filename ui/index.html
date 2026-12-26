@@ -4,23 +4,56 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Flowform — desain 3D parametrik</title>
+  <title>Flowform — studio desain parametrik</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body data-sibuk="0">
+
+  <!-- Ikon garis buatan sendiri (tanpa dependensi ikon eksternal) -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 19h16"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/><circle cx="12" cy="12" r="2.2"/></symbol>
+    <symbol id="i-mesh" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="M12 12 4 7.5"/><path d="M12 12l8-4.5"/><path d="M12 12v9"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.35-5.65"/><path d="M20 4v5h-5"/><circle cx="12" cy="12" r="1.2"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6Z"/><path d="M14 3v4h4"/><path d="m10 12-2 2.5 2 2.5"/><path d="m14 12 2 2.5-2 2.5"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5"/><path d="M15 3v5"/><path d="M6 8h12v4a6 6 0 0 1-12 0Z"/><path d="M12 18v3"/></symbol>
+    <symbol id="i-atom" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(30 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(-30 12 12)"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 3 20h18Z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".6" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".7" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-btn-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+  </svg>
+
   <div id="app">
     <header class="topbar">
       <div class="brand" title="Flowform v0.2.0 — inti Alir 3.7.1">
-        <span class="logo">◆</span>
-        <strong>Flowform</strong>
-        <span class="ver">v0.2.0</span>
+        <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M14 2.5 24.5 8.5v11L14 25.5 3.5 19.5v-11Z" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M14 8.2 19.6 11.4v6.4L14 21l-5.6-3.2v-6.4Z" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".65"/>
+          <path d="M14 2.5v5.7M24.5 8.5 19.6 11.4M3.5 8.5l4.9 2.9" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".45"/>
+        </svg>
+        <span class="brand-name">Flowform</span>
+        <span class="brand-ver">0.2</span>
       </div>
+
+      <nav class="doc-tabs" id="doc-tabs" aria-label="Berkas desain"></nav>
+
+      <div class="topbar-spacer"></div>
+
       <div class="mode-switch" role="group" aria-label="Mode fisika">
-        <button type="button" class="chip active" id="mode-physics" aria-pressed="true" title="Mode bawaan; perhitungan fisik analitik penuh menyusul Fase 5">Real Physics</button>
-        <button type="button" class="chip" id="mode-artistic" disabled title="Rencana Fase 5">Artistic <span class="badge">Rencana</span></button>
+        <button type="button" class="mode-btn active" id="mode-physics" aria-pressed="true" title="Mode bawaan; fisika analitik penuh menyusul Fase 5">Real Physics</button>
+        <button type="button" class="mode-btn" id="mode-artistic" disabled title="Rencana Fase 5">
+          <svg class="icon"><use href="#i-lock"/></svg>Artistic<span class="tag-plan">Rencana</span>
+        </button>
       </div>
-      <div class="top-actions">
-        <label class="res-picker" for="resolusi">Resolusi
+
+      <div class="topbar-actions">
+        <label class="res-picker" for="resolusi">
+          <span>Resolusi</span>
           <select id="resolusi" aria-label="Resolusi grid">
             <option value="24">24³</option>
             <option value="32">32³</option>
@@ -30,94 +63,183 @@
             <option value="128">128³</option>
           </select>
         </label>
-        <button type="button" class="btn primary" id="btn-generate" title="Bangun ulang mesh dari sumber saat ini">Generate Mesh</button>
-        <select id="format" aria-label="Format ekspor">
-          <option value="stl" selected>STL</option>
-          <option value="stl-ascii">STL ASCII</option>
-          <option value="obj">OBJ</option>
-          <option value="glb">GLB</option>
-        </select>
-        <button type="button" class="btn" id="btn-export" title="Ekspor mesh dengan format terpilih">Export</button>
+        <button type="button" class="btn btn-primary" id="btn-generate" title="Bangun ulang mesh dari sumber saat ini">
+          <svg class="icon"><use href="#i-refresh"/></svg><span>Generate Mesh</span>
+        </button>
+        <div class="split-action">
+          <select id="format" aria-label="Format ekspor">
+            <option value="stl" selected>STL</option>
+            <option value="stl-ascii">STL ASCII</option>
+            <option value="obj">OBJ</option>
+            <option value="glb">GLB</option>
+          </select>
+          <button type="button" class="btn" id="btn-export" title="Ekspor mesh dengan format terpilih">
+            <svg class="icon"><use href="#i-download"/></svg><span>Export</span>
+          </button>
+        </div>
       </div>
     </header>
 
-    <main class="layout">
-      <aside class="left panel" aria-label="Panel kiri">
-        <section class="card">
-          <h2>AI Skills <span class="pill ok">Tersedia</span></h2>
-          <ul id="skill-list" class="list"></ul>
+    <main class="workspace">
+      <!-- KIRI -->
+      <aside class="panel panel-left" aria-label="Panel kiri">
+        <section class="section">
+          <header class="section-head">
+            <h2>AI Skills</h2>
+            <span class="tag tag-ok"><i class="dot"></i>Tersedia</span>
+          </header>
+          <ul id="skill-list" class="skill-list"></ul>
         </section>
 
-        <section class="card muted-card">
-          <h2>Community Plugins <span class="pill plan">Rencana Fase 7</span></h2>
-          <p>Registry modul komunitas dengan gerbang "modul murni" belum tersedia.</p>
-          <button type="button" class="btn small" disabled>Rencana</button>
+        <section class="section section-quiet">
+          <header class="section-head">
+            <h2>Community Plugins</h2>
+            <span class="tag tag-plan">Rencana Fase 7</span>
+          </header>
+          <p class="section-desc">Registry modul komunitas dengan gerbang "modul murni" belum tersedia.</p>
+          <button type="button" class="btn btn-ghost btn-small" disabled><svg class="icon"><use href="#i-lock"/></svg>Rencana</button>
         </section>
 
-        <section class="card muted-card">
-          <h2>Periodic Elements <span class="pill plan">Rencana Fase 5</span></h2>
-          <p>Quick selections:</p>
-          <div class="elements">
-            <button type="button" class="el" disabled>Al</button>
-            <button type="button" class="el" disabled>Fe</button>
-            <button type="button" class="el" disabled>Ti</button>
-            <button type="button" class="el" disabled>H₂O</button>
+        <section class="section section-quiet">
+          <header class="section-head">
+            <h2>Periodic Elements</h2>
+            <span class="tag tag-plan">Rencana Fase 5</span>
+          </header>
+          <div class="elements" aria-label="Pilihan cepat unsur (belum aktif)">
+            <button type="button" class="el" disabled title="Rencana Fase 5">Al</button>
+            <button type="button" class="el" disabled title="Rencana Fase 5">Fe</button>
+            <button type="button" class="el" disabled title="Rencana Fase 5">Ti</button>
+            <button type="button" class="el" disabled title="Rencana Fase 5">H₂O</button>
           </div>
+          <p class="section-desc">Dataset unsur periodik bersumber menyusul di Fase 5.</p>
         </section>
 
-        <section class="card grow">
-          <h2>.alir Code Tree</h2>
-          <ul id="code-tree" class="list tree"></ul>
+        <section class="section section-grow">
+          <header class="section-head">
+            <h2>.alir Code Tree</h2>
+            <span id="tree-count" class="count"></span>
+          </header>
+          <ul id="code-tree" class="tree-list"></ul>
           <p id="tree-meta" class="muted small">Memuat proyek…</p>
         </section>
 
-        <section class="card">
-          <h2>Bahan <span class="pill ok">Bersumber</span></h2>
-          <ul id="material-list" class="list materials"></ul>
+        <section class="section">
+          <header class="section-head">
+            <h2>Bahan</h2>
+            <span class="tag tag-ok"><i class="dot"></i>Bersumber</span>
+          </header>
+          <ul id="material-list" class="material-list"></ul>
         </section>
       </aside>
 
-      <section class="viewport-wrap" aria-label="Viewport 3D">
+      <!-- TENGAH -->
+      <section class="viewport-panel" aria-label="Viewport 3D">
         <div id="viewport"></div>
-        <div class="overlay metrics">
-          <div class="metric"><span>Mass</span><strong id="massa" data-nilai="">—</strong></div>
-          <div class="metric"><span>Volume</span><strong id="volume" data-nilai="">—</strong></div>
-          <div class="metric"><span>Status</span><strong id="status" data-nilai="">—</strong></div>
+        <div class="viewport-vignette" aria-hidden="true"></div>
+
+        <div class="viewport-toolbar" role="toolbar" aria-label="Kontrol tampilan">
+          <button type="button" class="icon-btn" id="view-reset" title="Paskan tampilan" aria-label="Paskan tampilan">
+            <svg class="icon"><use href="#i-fit"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="view-wireframe" title="Tampilan wireframe" aria-label="Tampilan wireframe" aria-pressed="false">
+            <svg class="icon"><use href="#i-mesh"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="view-rotate" title="Putar otomatis" aria-label="Putar otomatis" aria-pressed="false">
+            <svg class="icon"><use href="#i-rotate"/></svg>
+          </button>
         </div>
-        <div class="overlay build-info"><span id="build-info" data-rebuild-ms="">Memuat…</span></div>
+
+        <div class="hud" aria-label="Metrik mesh">
+          <div class="hud-top">
+            <span class="hud-kicker">Mesh aktif</span>
+            <span class="hud-name" id="hud-name">—</span>
+          </div>
+          <div class="hud-metrics">
+            <div class="hud-metric">
+              <span>Massa</span>
+              <strong id="massa" data-nilai="">—</strong>
+            </div>
+            <div class="hud-metric">
+              <span>Volume</span>
+              <strong id="volume" data-nilai="">—</strong>
+            </div>
+          </div>
+          <div class="hud-status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <strong id="status" data-nilai="">—</strong>
+            <span class="hud-thickness" id="hud-thickness"></span>
+          </div>
+        </div>
+
+        <div class="viewport-footer">
+          <svg id="gizmo" class="gizmo" viewBox="0 0 84 84" aria-hidden="true">
+            <circle cx="42" cy="42" r="33" class="gizmo-ring"/>
+            <line id="gizmo-x" x1="42" y1="42" x2="42" y2="42" class="gx"/>
+            <line id="gizmo-y" x1="42" y1="42" x2="42" y2="42" class="gy"/>
+            <line id="gizmo-z" x1="42" y1="42" x2="42" y2="42" class="gz"/>
+            <text id="gizmo-lx" class="gl gx-t">X</text>
+            <text id="gizmo-ly" class="gl gy-t">Y</text>
+            <text id="gizmo-lz" class="gl gz-t">Z</text>
+          </svg>
+          <div class="viewport-meta">
+            <span id="build-info" data-rebuild-ms="">Memuat…</span>
+            <span class="viewport-hint">Seret: orbit · roda: zoom · seret kanan: geser</span>
+          </div>
+        </div>
+
         <div id="busy" class="busy hidden" role="status" aria-live="polite">
-          <div class="spinner"></div>
-          <span id="busy-text">Membangun mesh…</span>
+          <div class="busy-card">
+            <div class="spinner" aria-hidden="true"></div>
+            <div class="busy-copy">
+              <strong id="busy-title">Membangun mesh</strong>
+              <span id="busy-text">Membangun mesh…</span>
+            </div>
+          </div>
         </div>
-        <div id="warning-box" class="warning-box hidden" role="alert"></div>
-        <div id="error-box" class="error-box hidden" role="alert">
-          <strong id="error-kode"></strong>
-          <span id="error-pesan"></span>
-          <small id="error-saran"></small>
+
+        <div id="warning-box" class="banner banner-warn hidden" role="alert"></div>
+        <div id="error-box" class="banner banner-error hidden" role="alert">
+          <svg class="icon"><use href="#i-warn"/></svg>
+          <div class="banner-copy">
+            <strong id="error-kode"></strong>
+            <span id="error-pesan"></span>
+            <small id="error-saran"></small>
+          </div>
         </div>
-        <div class="viewport-hint">Seret kiri: orbit · roda: zoom · seret kanan: geser</div>
       </section>
 
-      <aside class="right panel" aria-label="Panel kanan">
-        <section class="card muted-card">
-          <h2>AI Agent <span class="pill plan">Rencana Fase 3</span></h2>
-          <p>Panel agen (OpenCode/Claude Code via MCP) belum ada di Fase 2.</p>
+      <!-- KANAN -->
+      <aside class="panel panel-right" aria-label="Panel kanan">
+        <section class="section section-quiet agent-stub">
+          <header class="section-head">
+            <h2>AI Agent</h2>
+            <span class="tag tag-plan">Rencana Fase 3</span>
+          </header>
+          <p class="section-desc">Panel agen (OpenCode / Claude Code via MCP) hadir setelah Fase 3. Belum ada klien LLM di UI ini.</p>
         </section>
 
-        <section class="card grow">
-          <h2>Parametric Inspector</h2>
-          <div id="params"><p class="muted">Pilih desain…</p></div>
-          <p id="param-info" class="muted small"></p>
+        <section class="section section-grow inspector">
+          <header class="section-head">
+            <h2><svg class="icon section-icon"><use href="#i-sliders"/></svg>Parametric Inspector</h2>
+            <span id="param-count" class="count"></span>
+          </header>
+          <div id="params"><p class="muted small">Pilih desain…</p></div>
+          <p id="param-info" class="muted small param-foot"></p>
         </section>
 
-        <section class="card">
-          <h2>Ekspor</h2>
-          <p id="export-info" class="muted small">Belum ada ekspor.</p>
-          <a id="download-link" class="btn small hidden" href="#" download>Unduh berkas</a>
+        <section class="section export-section">
+          <header class="section-head">
+            <h2>Ekspor</h2>
+          </header>
+          <p id="export-info" class="muted small export-info">Belum ada ekspor.</p>
+          <a id="download-link" class="btn btn-small hidden" href="#" download>
+            <svg class="icon"><use href="#i-download"/></svg><span>Unduh berkas</span>
+          </a>
         </section>
       </aside>
     </main>
   </div>
+
   <script type="module" src="./app.js"></script>
 </body>
 </html>
