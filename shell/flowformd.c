@@ -1199,6 +1199,19 @@ static void tangani_klien(int fd, const char *root_real, const char *ui_root_rea
         }
     }
     if (content_len > MAX_BODY) {
+        /* Buang sisa body (hingga 2 MiB) sebelum membalas agar klien tidak
+         * menerima RST saat masih menulis; body raksasa langsung ditolak. */
+        if (content_len <= 2 * 1024 * 1024) {
+            size_t sudah = (got > header_len) ? (got - header_len) : 0;
+            size_t sisa = (content_len > sudah) ? (content_len - sudah) : 0;
+            char buang[8192];
+            while (sisa > 0) {
+                size_t mau = sisa < sizeof(buang) ? sisa : sizeof(buang);
+                ssize_t r = recv(fd, buang, mau, 0);
+                if (r <= 0) break;
+                sisa -= (size_t)r;
+            }
+        }
         kirim_json_galat(fd, 413, "Payload Too Large", "E_BODY_BESAR", "body JSON melebihi 64 KiB", "kirim body lebih kecil");
         free(req);
         return;
