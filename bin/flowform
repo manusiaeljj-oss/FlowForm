@@ -1,0 +1,181 @@
+#!/bin/sh
+# Flowform CLI launcher (Fase 1, POSIX sh tipis).
+# Tugasnya hanya: validasi argumen, kompilasi desain + inti Alir (dlm cache),
+# lalu jalankan biner. Semua logika domain ada di lib/src/*.alir.
+set -u
+
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+root=$(CDPATH='' cd -- "$here/.." && pwd)
+alir_versi=$(cat "$root/ALIR_VERSION" 2>/dev/null || echo "3.7.1")
+alir_v3="${ALIR_V3:-$root/.toolchain/alir-$alir_versi/v3/build/alir-v3}"
+cc_bin="${CC:-cc}"
+
+jesc() {
+    awk 'BEGIN { ORS = "" } { gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); gsub(/\t/, " "); printf "%s\\n", $0 }'
+}
+
+galat() {
+    kode=$1; pesan=$2; saran=$3; kode_keluar=$4
+    esc=$(printf '%s' "$pesan" | jesc)
+    printf '{"ok":false,"galat":{"kode":"%s","pesan":"%s","baris":0,"saran":"%s"}}\n' "$kode" "$esc" "$saran"
+    exit "$kode_keluar"
+}
+
+usage() {
+    cat <<'EOF'
+pemakaian: flowform <perintah> <desain.alir> [opsi]
+
+perintah:
+  bangun   bangun mesh dan tulis STL biner (mesh.stl) ke --keluar
+  ukur     bangun mesh dan laporkan metrik (JSON)
+  periksa  bangun mesh dan periksa tertutup/manifold/orientasi/ketebalan
+  ekspor   ekspor mesh sesuai --format (stl, stl-ascii, obj, glb)
+
+opsi:
+  --resolusi N    resolusi grid 8..160 (bawaan 48)
+  --keluar DIR    direktori keluaran (bawaan .)
+  --format F      format ekspor untuk perintah ekspor (bawaan stl)
+
+lain:
+  --versi         tampilkan versi Flowform dan Alir
+  --help          bantuan ini
+
+Contoh:
+  flowform ukur examples/braket.alir --resolusi 48
+  flowform bangun examples/botol.alir --resolusi 64 --keluar out/
+  flowform ekspor examples/braket.alir --format glb --keluar out/
+EOF
+}
+
+if [ $# -lt 1 ]; then
+    usage >&2
+    galat "E_ARGUMEN" "perintah tidak diberikan" "pakai: flowform <bangun|ukur|periksa|ekspor> <desain.alir>" 2
+fi
+
+case "$1" in
+    --versi|-v|version)
+        printf 'flowform 0.1.0 (Alir %s)\n' "$alir_versi"
+        exit 0
+        ;;
+    --help|-h|help)
+        usage
+        exit 0
+        ;;
+esac
+
+perintah=$1
+shift
+case "$perintah" in
+    bangun|ukur|periksa|ekspor) ;;
+    *) galat "E_PERINTAH" "perintah tidak dikenal: $perintah" "pakai: bangun | ukur | periksa | ekspor" 2 ;;
+esac
+
+desain=""
+resolusi=""
+keluar=""
+format=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --resolusi)
+            [ $# -ge 2 ] || galat "E_ARGUMEN" "--resolusi butuh angka" "contoh: --resolusi 64" 2
+            resolusi=$2; shift 2 ;;
+        --resolusi=*)
+            resolusi=${1#--resolusi=}; shift ;;
+        --keluar)
+            [ $# -ge 2 ] || galat "E_ARGUMEN" "--keluar butuh direktori" "contoh: --keluar out" 2
+            keluar=$2; shift 2 ;;
+        --keluar=*)
+            keluar=${1#--keluar=}; shift ;;
+        --format)
+            [ $# -ge 2 ] || galat "E_ARGUMEN" "--format butuh nilai" "format: stl, stl-ascii, obj, glb" 2
+            format=$2; shift 2 ;;
+        --format=*)
+            format=${1#--format=}; shift ;;
+        --)
+            shift
+            while [ $# -gt 0 ]; do
+                if [ -z "$desain" ]; then desain=$1; else galat "E_ARGUMEN" "argumen berlebih: $1" "hanya satu berkas desain" 2; fi
+                shift
+            done
+            ;;
+        -*) galat "E_OPTION" "opsi tidak dikenal: $1" "opsi: --resolusi N --keluar DIR --format F" 2 ;;
+        *)
+            if [ -z "$desain" ]; then desain=$1; else galat "E_ARGUMEN" "argumen berlebih: $1" "hanya satu berkas desain" 2; fi
+            shift ;;
+    esac
+done
+
+[ -n "$desain" ] || galat "E_ARGUMEN" "berkas desain tidak diberikan" "contoh: flowform ukur examples/braket.alir" 2
+[ -f "$desain" ] || galat "E_DESAIN_TIDAK_ADA" "berkas desain tidak ditemukan: $desain" "periksa jalur berkas desain" 3
+case "$desain" in
+    *'"'*|*'
+'*) galat "E_JALUR" "jalur desain memuat karakter yang tidak didukung" "ganti nama jalur tanpa tanda kutip/baris baru" 3 ;;
+esac
+
+desain_dir=$(CDPATH='' cd -- "$(dirname -- "$desain")" && pwd) || galat "E_DESAIN_TIDAK_ADA" "direktori desain tidak dapat diakses: $desain" "periksa izin direktori" 3
+desain_abs="$desain_dir/$(basename -- "$desain")"
+core="$root/lib/ff_alir.alir"
+[ -f "$core" ] || galat "E_TOOLCHAIN" "pustaka inti tidak ditemukan: lib/ff_alir.alir" "jalankan dari akar repo Flowform" 1
+[ -x "$alir_v3" ] || galat "E_TOOLCHAIN" "compiler Alir $alir_versi belum dibangun" "jalankan: make toolchain" 1
+
+# Validasi nilai opsi di sini agar tidak perlu mengompilasi untuk argumen salah.
+if [ -n "$resolusi" ]; then
+    case "$resolusi" in
+        ''|*[!0-9]*) galat "E_ARGUMEN" "nilai --resolusi bukan bilangan bulat: $resolusi" "pakai bilangan bulat 8..160" 2 ;;
+    esac
+    if [ "$resolusi" -lt 8 ] || [ "$resolusi" -gt 160 ]; then
+        galat "E_RESOLUSI" "resolusi di luar rentang 8..160: $resolusi" "pakai --resolusi antara 8 dan 160" 4
+    fi
+fi
+if [ -n "$keluar" ]; then
+    mkdir -p -- "$keluar" 2>/dev/null || galat "E_TULIS" "tidak dapat membuat direktori keluaran: $keluar" "periksa jalur dan izin" 5
+fi
+
+# Hitung kunci cache dari isi inti + desain + versi compiler + versi CC.
+kunci=$( {
+    cat "$core"
+    printf '\n--DESAIN--\n'
+    cat "$desain_abs"
+    printf '\n--DIR--\n%s\n' "$desain_dir"
+    printf '\n--ALIR--\n%s\n' "$alir_versi"
+    "$alir_v3" --versi 2>/dev/null || true
+    printf '\n--CC--\n'
+    "$cc_bin" --version 2>/dev/null | head -n 1 || true
+} | sha256sum | awk '{print $1}' )
+
+cache_root="${FLOWFORM_CACHE:-$root/.flowform/cache}"
+[ -n "$kunci" ] || galat "E_INTERNAL" "gagal menghitung kunci cache" "periksa ketersediaan sha256sum" 1
+app="$cache_root/$kunci/app"
+
+if [ ! -x "$app" ]; then
+    mkdir -p "$cache_root" 2>/dev/null || galat "E_TULIS" "tidak dapat membuat direktori cache" "atur FLOWFORM_CACHE ke direktori yang dapat ditulis" 5
+    work=$(mktemp -d "$cache_root/.tmp.XXXXXX" 2>/dev/null) || galat "E_TULIS" "tidak dapat membuat direktori sementara" "atur FLOWFORM_CACHE ke direktori yang dapat ditulis" 5
+    trap 'rm -rf "$work"' EXIT INT TERM
+    if ! "$alir_v3" --emit-c "$desain_abs" > "$work/app.c" 2> "$work/emit.err"; then
+        esc=$(jesc < "$work/emit.err")
+        rm -rf "$work"
+        trap - EXIT INT TERM
+        printf '{"ok":false,"galat":{"kode":"E_KOMPILASI","pesan":"%s","baris":0,"saran":"perbaiki sintaks/tipe berkas desain Alir; pastikan impor lib/ff_alir.alir benar"}}\n' "$esc"
+        exit 3
+    fi
+    if ! "$cc_bin" -std=c11 -O2 -Wall -Wextra -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-function "$work/app.c" -o "$work/app" 2> "$work/cc.err"; then
+        esc=$(jesc < "$work/cc.err")
+        rm -rf "$work"
+        trap - EXIT INT TERM
+        printf '{"ok":false,"galat":{"kode":"E_KOMPILASI","pesan":"%s","baris":0,"saran":"periksa keluaran compiler C di atas; ini bisa menandakan bug Alir (lihat docs/ALIR-FEEDBACK.md)"}}\n' "$esc"
+        exit 3
+    fi
+    mkdir -p "$cache_root/$kunci" 2>/dev/null || galat "E_TULIS" "tidak dapat menulis cache" "atur FLOWFORM_CACHE ke direktori yang dapat ditulis" 5
+    if ! mv -f "$work/app" "$app" 2>/dev/null; then
+        galat "E_TULIS" "tidak dapat memindahkan biner ke cache" "atur FLOWFORM_CACHE ke direktori yang dapat ditulis" 5
+    fi
+    rm -rf "$work"
+    trap - EXIT INT TERM
+fi
+
+set -- "$perintah" --desain "$desain"
+[ -n "$resolusi" ] && set -- "$@" --resolusi "$resolusi"
+[ -n "$keluar" ] && set -- "$@" --keluar "$keluar"
+[ -n "$format" ] && set -- "$@" --format "$format"
+
+exec "$app" "$@"

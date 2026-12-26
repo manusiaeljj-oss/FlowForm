@@ -1,0 +1,50 @@
+# ff_facade — antarmuka desain tingkat tinggi (Fase 1).
+# Desain memanggil fungsi ff_sdf_* (dari ff_geom), ff_bahan, ff_bentuk.
+
+publik state FF_VERSI: teks = "0.1.0";
+publik state FF_ROOT: int = -1;
+publik state FF_BAHAN: teks = "PET";
+publik state FF_BAHAN_DISET: int = 0;
+publik state FF_RESOLUSI_BAWAAN: int = 48;
+publik state FF_BATAS_AKTIF: int = 0;
+publik state FF_BMNX: float = 0.0;
+publik state FF_BMNY: float = 0.0;
+publik state FF_BMNZ: float = 0.0;
+publik state FF_BMXX: float = 0.0;
+publik state FF_BMXY: float = 0.0;
+publik state FF_BMXZ: float = 0.0;
+
+publik fungsi ff_bahan(nama: teks) -> int {
+    FF_BAHAN = nama;
+    FF_BAHAN_DISET = 1;
+    jika (ff_material_ada(nama)) { kembali 0; }
+    kembali -1;
+}
+
+publik fungsi ff_bentuk(root: int) -> int {
+    FF_ROOT = root;
+    jika (g_valid(root)) { kembali 0; }
+    kembali -1;
+}
+
+publik fungsi ff_sdf_valid(n: int) -> bool {
+    kembali g_valid(n);
+}
+
+# Kotak pembatas manual (mm). Harus dipanggil sebelum ff_bentuk; nilai
+# dipakai ff_mesh_bangun sebagai pengganti kotak otomatis dari simpul akar.
+publik fungsi ff_batas(mnx: float, mny: float, mnz: float,
+                       mxx: float, mxy: float, mxz: float) -> int {
+    jika (mxx <= mnx || mxy <= mny || mxz <= mnz) {
+        FF_BATAS_AKTIF = 0;
+        kembali -1;
+    }
+    FF_BMNX = mnx; FF_BMNY = mny; FF_BMNZ = mnz;
+    FF_BMXX = mxx; FF_BMXY = mxy; FF_BMXZ = mxz;
+    FF_BATAS_AKTIF = 1;
+    kembali 0;
+}
+
+publik fungsi ff_bahan_kerapatan() -> float {
+    kembali ff_material_kerapatan(FF_BAHAN);
+}

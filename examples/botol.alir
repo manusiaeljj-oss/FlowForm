@@ -1,0 +1,67 @@
+# examples/botol.alir — botol PET berdinding, leher berulir sederhana, pegangan.
+# Satuan mm; Z ke atas, dasar botol di z = 0.
+# Jalankan: flowform ukur examples/botol.alir --resolusi 128
+#           flowform bangun examples/botol.alir --resolusi 128 --keluar out/
+impor "../lib/ff_alir.alir";
+
+# @param radius_badan min=25 maks=55 langkah=0.5 satuan=mm
+state radius_badan: float = 36.5;
+# @param tinggi_badan min=80 maks=160 langkah=1 satuan=mm
+state tinggi_badan: float = 125.0;
+# @param tebal_dinding min=1.5 maks=6 langkah=0.25 satuan=mm
+state tebal_dinding: float = 2.5;
+# @param radius_leher min=10 maks=24 langkah=0.5 satuan=mm
+state radius_leher: float = 14.0;
+# @param tinggi_leher min=15 maks=45 langkah=1 satuan=mm
+state tinggi_leher: float = 25.0;
+# @param tinggi_bahu min=10 maks=50 langkah=1 satuan=mm
+state tinggi_bahu: float = 35.0;
+# @param lebar_pegangan min=12 maks=40 langkah=0.5 satuan=mm
+state lebar_pegangan: float = 20.0;
+# @param tebal_pegangan min=2 maks=12 langkah=0.25 satuan=mm
+state tebal_pegangan: float = 5.0;
+
+ff_bahan("PET");
+
+# --- Geometri luar ---
+state z_bahu: float = tinggi_badan + tinggi_bahu;          # 160
+state z_puncak: float = z_bahu + tinggi_leher;             # 185
+
+state badan_luar: int = ff_sdf_silinder(0.0, 0.0, tinggi_badan * 0.5,
+                                        radius_badan, tinggi_badan, 2);
+state bahu_luar: int = ff_sdf_kerucut(0.0, 0.0, tinggi_badan + tinggi_bahu * 0.5,
+                                      radius_badan, radius_leher, tinggi_bahu, 2);
+state leher_luar: int = ff_sdf_silinder(0.0, 0.0, z_bahu + tinggi_leher * 0.5,
+                                        radius_leher, tinggi_leher, 2);
+state ulir_1: int = ff_sdf_torus(0.0, 0.0, z_bahu + tinggi_leher * 0.35,
+                                 radius_leher + 1.2, 1.2, 2);
+state ulir_2: int = ff_sdf_torus(0.0, 0.0, z_bahu + tinggi_leher * 0.70,
+                                 radius_leher + 1.2, 1.2, 2);
+# Pegangan: cincin di bidang XZ (sumbu Y) yang menyatu dengan dinding botol.
+state pegangan: int = ff_sdf_torus(radius_badan + lebar_pegangan * 0.8, 0.0,
+                                   tinggi_badan * 0.66,
+                                   lebar_pegangan, tebal_pegangan, 1);
+
+state luar_1: int = ff_sdf_gabung(badan_luar, bahu_luar);
+state luar_2: int = ff_sdf_gabung(luar_1, leher_luar);
+state luar_3: int = ff_sdf_gabung(luar_2, ulir_1);
+state luar_4: int = ff_sdf_gabung(luar_3, ulir_2);
+state luar: int = ff_sdf_gabung(luar_4, pegangan);
+
+# --- Rongga dalam (dikurangi dari luar; leher terbuka di atas) ---
+state r_dalam: float = radius_badan - tebal_dinding;
+state rl_dalam: float = radius_leher - tebal_dinding;
+state badan_dalam: int = ff_sdf_silinder(0.0, 0.0, (tinggi_badan + tebal_dinding) * 0.5,
+                                         r_dalam, tinggi_badan - tebal_dinding, 2);
+state bahu_dalam: int = ff_sdf_kerucut(0.0, 0.0, tinggi_badan + tinggi_bahu * 0.5,
+                                       r_dalam, rl_dalam, tinggi_bahu, 2);
+# Leher dalam sengaja diperpanjang melewati puncak agar mulut botol terbuka.
+state leher_dalam: int = ff_sdf_silinder(0.0, 0.0, z_bahu + tinggi_leher * 0.5 + 5.0,
+                                         rl_dalam, tinggi_leher + 10.0, 2);
+state dalam_1: int = ff_sdf_gabung(badan_dalam, bahu_dalam);
+state dalam: int = ff_sdf_gabung(dalam_1, leher_dalam);
+
+state akar: int = ff_sdf_kurang(luar, dalam);
+
+ff_bentuk(akar);
+keluar(ff_cli_main());

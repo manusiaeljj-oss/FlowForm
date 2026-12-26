@@ -1,0 +1,44 @@
+# ADR 0004 — Kebijakan lisensi dependensi dan data
+
+- Status: diterima
+- Tanggal: 2026-12-26
+
+## Keputusan
+
+1. **Kode aplikasi Flowform: Apache-2.0** (`LICENSE`). Kontribusi masuk
+   dengan lisensi yang sama.
+2. **Dependensi vendor yang diizinkan**: MIT, Apache-2.0, BSD-2-Clause,
+   BSD-3-Clause, CC0-1.0, ISC, dan domain publik (PublicDomain).
+   **Dilarang** GPL/LGPL/AGPL pada biner bawaan.
+3. **Dependensi yang disertakan pada Fase 1**:
+   - `lib/json/json.alir` — disalin dari repositori Alir v3.7.1 (MIT,
+     Copyright (c) 2026 manusiaeljj-oss); lisensi disertakan di
+     `lib/json/LICENSE`. **[S]**
+   - Tidak ada dependensi runtime lain di luar libc dan compiler Alir.
+   - Fase 2+: three.js (MIT) akan disertakan lokal tanpa CDN dengan berkas
+     lisensi; belum ada di Fase 1.
+4. **Data material** (`lib/unsur/material.alir`): setiap baris data memuat
+   nama, kerapatan g/cm³, sumber (URL/rujukan), dan lisensi sumber. Yang
+   dicatat adalah fakta numerik; teks sumber tidak disalin. Sumber wajib
+   jelas lisensinya; lisensi data yang diizinkan adalah CC0-1.0, CC-BY-4.0,
+   CC-BY-SA-4.0, atau domain publik (atribusi di berkas). Uji
+   `tests/unit.sh` gagal bila ada sumber/lisensi kosong.
+5. **Dataset unsur periodik** (Fase 5) akan mengikuti aturan yang sama:
+   setiap angka punya kolom sumber dan lisensi, dengan tes konsistensi.
+6. **Tabel marching cubes**: diekstrak oleh `scripts/gen_mc_tables.py`
+   (Apache-2.0) dari `third_party/marching_cubes/marchingsource.cpp` karya
+   Cory Bloyd, yang di kepala berkasnya menyatakan **"This code is public
+   domain."** Sumber: `https://paulbourke.net/geometry/polygonise/marchingsource.cpp`
+   (diunduh 2026-12-26). Berkas lisensi vendor: `third_party/marching_cubes/LICENSE`.
+   Skrip memverifikasi 256 kasus dan menurunkan edgeTable dari triTable.
+   (Catatan revisi: rencana awal membangkitkan tabel dari 15 kasus dasar
+   sendiri; sumber domain publik yang jelas membuat tabel klasik dapat
+   dipakai tanpa risiko topologi buatan.)
+7. **Audit otomatis**: `scripts/audit-lisensi.sh` dijalankan di CI
+   (`make audit-lisensi`).
+
+## Catatan
+
+- Alir 3.7.1 sendiri berlisensi MIT dan diunduh sebagai toolchain build
+  terpisah (tidak di-vendor ke repo ini) dengan SHA-256 terverifikasi.
+- Skill di `skills/core/` berlisensi CC0-1.0 (lihat `skills/core/LICENSE`).

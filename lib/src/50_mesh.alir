@@ -1,0 +1,922 @@
+# ff_mesh — marching cubes, weld, pemeriksaan manifold, metrik (Fase 1).
+# Bergantung pada ff_geom (SDF) dan tabel marching cubes domain publik
+# (lib/ff_mc_tabel.alir; lihat third_party/marching_cubes/LICENSE).
+#
+# Batas resolusi: 8..160 sel per sumbu → maksimum 161^3 = 4.173.281 sampel.
+# Grid kubik seragam (h sama di x/y/z) yang melingkupi kotak pembatas akar
+# ditambah padding. Indeks grid: ((k*ns)+j)*ns+i (i=x, j=y, k=z).
+# Keluaran mesh: MESH_V (xyz, mm), MESH_F (tiga indeks per segitiga).
+
+
+publik state FF_RES_MAKS: int = 160;
+publik state FF_SAMP_MAKS: int = 4173281;
+
+# Field skalar grid (float64). Hanya bagian ns^3 yang dipakai.
+state FIELD: float[4173281];
+
+publik state MESH_V: daftar_float = daftar_f_baru();
+publik state MESH_F: daftar_int = daftar_baru();
+publik state MESH_NV: int = 0;
+publik state MESH_NF: int = 0;
+publik state M_STATUS: int = 0;
+publik state M_RESOLUSI: int = 0;
+publik state M_H: float = 0.0;
+publik state M_X0: float = 0.0;
+publik state M_Y0: float = 0.0;
+publik state M_Z0: float = 0.0;
+
+publik state M_VOLUME: float = 0.0;
+publik state M_LUAS: float = 0.0;
+publik state M_CX: float = 0.0;
+publik state M_CY: float = 0.0;
+publik state M_CZ: float = 0.0;
+publik state M_MINX: float = 0.0;
+publik state M_MINY: float = 0.0;
+publik state M_MINZ: float = 0.0;
+publik state M_MAXX: float = 0.0;
+publik state M_MAXY: float = 0.0;
+publik state M_MAXZ: float = 0.0;
+
+publik state M_TERTUTUP: int = 0;
+publik state M_MANIFOLD: int = 0;
+publik state M_ORIENTASI: int = 0;
+publik state M_SISI_BATAS: int = 0;
+publik state M_SISI_TAK_MANIFOLD: int = 0;
+publik state M_SEGITIGA_DEGENERAT: int = 0;
+
+# Geometri kubus: sudut 0..7 dan 12 tepi (konvensi tabel Cory Bloyd).
+state POJOK_DX: int[8] = {0, 1, 1, 0, 0, 1, 1, 0};
+state POJOK_DY: int[8] = {0, 0, 1, 1, 0, 0, 1, 1};
+state POJOK_DZ: int[8] = {0, 0, 0, 0, 1, 1, 1, 1};
+state TEPI_A: int[12] = {0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3};
+state TEPI_B: int[12] = {1, 2, 3, 0, 5, 6, 7, 4, 4, 5, 6, 7};
+
+publik fungsi ff_mesh_status_pesan(kode: int) -> teks {
+    jika (kode == 0) { kembali "ok"; }
+    jika (kode == 1) { kembali "simpul akar SDF tidak valid (belum memanggil ff_bentuk?)"; }
+    jika (kode == 2) { kembali "resolusi di luar rentang 8..160"; }
+    jika (kode == 3) { kembali "kotak pembatas tidak valid/kosong"; }
+    jika (kode == 4) { kembali "tidak ada permukaan (mesh kosong) untuk isolevel 0"; }
+    jika (kode == 5) { kembali "mesh melebihi batas kapasitas tabel"; }
+    jika (kode == 6) { kembali "permukaan menyentuh batas grid (mesh terbuka)"; }
+    kembali "galat mesh tidak dikenal";
+}
+
+fungsi bulatkan(t: float) -> int {
+    jika (t >= 0.0) { kembali ke_int(lantai(t + 0.5)); }
+    kembali ke_int(langit(t - 0.5));
+}
+
+# ---------- Isi field skalar ----------
+
+fungsi isi_grid(root: int, ns: int, x0: float, y0: float, z0: float, h: float) -> int {
+    state i: int = 0;
+    state j: int = 0;
+    state k: int = 0;
+    state idx: int = 0;
+    state x: float = 0.0;
+    state y: float = 0.0;
+    state z: float = 0.0;
+    state ns2: int = ns * ns;
+    k = 0;
+    selama (k < ns) {
+        z = z0 + ke_float(k) * h;
+        j = 0;
+        selama (j < ns) {
+            y = y0 + ke_float(j) * h;
+            i = 0;
+            selama (i < ns) {
+                x = x0 + ke_float(i) * h;
+                idx = k * ns2 + j * ns + i;
+                FIELD[idx] = ff_sdf_nilai(root, x, y, z);
+                i = i + 1;
+            }
+            j = j + 1;
+        }
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+# ---------- Marching cubes (tabel domain publik) ----------
+
+fungsi marching_raw(n: int, ns: int, x0: float, y0: float, z0: float, h: float,
+                    rv: daftar_float, rf: daftar_int) -> int {
+    state i: int = 0;
+    state j: int = 0;
+    state k: int = 0;
+    state ns2: int = ns * ns;
+    state idx: int = 0;
+    state bx: float = 0.0;
+    state by: float = 0.0;
+    state bz: float = 0.0;
+    state vs: float[8];
+    state c: int = 0;
+    state ci: int = 0;
+    state edgetab: int = 0;
+    state trow: int = 0;
+    state tpos: int = 0;
+    state e: int = 0;
+    state ca: int = 0;
+    state cb: int = 0;
+    state keya: int = 0;
+    state keyb: int = 0;
+    state tmpi: int = 0;
+    state va: float = 0.0;
+    state vb: float = 0.0;
+    state tmpf: float = 0.0;
+    state den: float = 0.0;
+    state t: float = 0.0;
+    state xa: float = 0.0;
+    state ya: float = 0.0;
+    state za: float = 0.0;
+    state xb: float = 0.0;
+    state yb: float = 0.0;
+    state zb: float = 0.0;
+    state nvraw: int = 0;
+
+    k = 0;
+    selama (k < n) {
+        bz = z0 + ke_float(k) * h;
+        j = 0;
+        selama (j < n) {
+            by = y0 + ke_float(j) * h;
+            i = 0;
+            selama (i < n) {
+                bx = x0 + ke_float(i) * h;
+                idx = k * ns2 + j * ns + i;
+                vs[0] = FIELD[idx];
+                vs[1] = FIELD[idx + 1];
+                vs[3] = FIELD[idx + ns];
+                vs[2] = FIELD[idx + ns + 1];
+                vs[4] = FIELD[idx + ns2];
+                vs[5] = FIELD[idx + ns2 + 1];
+                vs[7] = FIELD[idx + ns2 + ns];
+                vs[6] = FIELD[idx + ns2 + ns + 1];
+                ci = 0;
+                c = 0;
+                selama (c < 8) {
+                    jika (vs[c] < 0.0) { ci = ci | (1 << c); }
+                    c = c + 1;
+                }
+                edgetab = MC_EDGETAB[ci];
+                jika (edgetab != 0) {
+                    trow = ci * 16;
+                    tpos = 0;
+                    selama (tpos < 16) {
+                        e = MC_TRITAB[trow + tpos];
+                        jika (e < 0) { henti; }
+                        ca = TEPI_A[e];
+                        cb = TEPI_B[e];
+                        va = vs[ca];
+                        vb = vs[cb];
+                        keya = ((k + POJOK_DZ[ca]) * ns + (j + POJOK_DY[ca])) * ns + (i + POJOK_DX[ca]);
+                        keyb = ((k + POJOK_DZ[cb]) * ns + (j + POJOK_DY[cb])) * ns + (i + POJOK_DX[cb]);
+                        # Urutan kanonik: selalu dari indeks grid kecil ke besar agar
+                        # titik bersama dua sel dihitung dengan bit float identik.
+                        jika (keyb < keya) {
+                            tmpi = ca; ca = cb; cb = tmpi;
+                            tmpf = va; va = vb; vb = tmpf;
+                        }
+                        den = vb - va;
+                        jika (mutlak(den) < 1.0e-30) {
+                            t = 0.5;
+                        } selain {
+                            t = (0.0 - va) / den;
+                        }
+                        jika (t < 0.0) { t = 0.0; }
+                        jika (t > 1.0) { t = 1.0; }
+                        xa = bx + ke_float(POJOK_DX[ca]) * h;
+                        ya = by + ke_float(POJOK_DY[ca]) * h;
+                        za = bz + ke_float(POJOK_DZ[ca]) * h;
+                        xb = bx + ke_float(POJOK_DX[cb]) * h;
+                        yb = by + ke_float(POJOK_DY[cb]) * h;
+                        zb = bz + ke_float(POJOK_DZ[cb]) * h;
+                        daftar_f_dorong(rv, xa + t * (xb - xa));
+                        daftar_f_dorong(rv, ya + t * (yb - ya));
+                        daftar_f_dorong(rv, za + t * (zb - za));
+                        nvraw = daftar_f_panjang(rv) / 3;
+                        daftar_dorong(rf, nvraw - 1);
+                        tpos = tpos + 1;
+                    }
+                }
+                i = i + 1;
+            }
+            j = j + 1;
+        }
+        k = k + 1;
+    }
+    kembali 0;
+}
+
+# ---------- Weld (penyatuan titik) ----------
+
+fungsi weld_proses(nraw: int, rv: daftar_float, rf: daftar_int, tol: float) -> int {
+    state cap: int = 16;
+    state inv: float = 1.0 / tol;
+    state i: int = 0;
+    state x: float = 0.0;
+    state y: float = 0.0;
+    state z: float = 0.0;
+    state qx: int = 0;
+    state qy: int = 0;
+    state qz: int = 0;
+    state cx: int = 0;
+    state cy: int = 0;
+    state cz: int = 0;
+    state hsh: int = 0;
+    state slot: int = 0;
+    state v: int = 0;
+    state w: int = 0;
+    state c: int = 0;
+    state nfraw: int = 0;
+    state f: int = 0;
+    state a: int = 0;
+    state b: int = 0;
+    state cc: int = 0;
+    state wa: int = 0;
+    state wb: int = 0;
+    state wc: int = 0;
+    state wval: daftar_int = daftar_baru();
+    state rmap: daftar_int = daftar_baru();
+
+    selama (cap < nraw * 2 + 1) {
+        jika (cap > 1073741824) {
+            daftar_bebas(wval);
+            daftar_bebas(rmap);
+            kembali 5;
+        }
+        cap = cap * 2;
+    }
+    i = 0;
+    selama (i < cap) {
+        daftar_dorong(wval, 0);
+        i = i + 1;
+    }
+    MESH_NV = 0;
+    i = 0;
+    selama (i < nraw) {
+        x = daftar_f_ambil(rv, i * 3);
+        y = daftar_f_ambil(rv, i * 3 + 1);
+        z = daftar_f_ambil(rv, i * 3 + 2);
+        qx = bulatkan(x * inv);
+        qy = bulatkan(y * inv);
+        qz = bulatkan(z * inv);
+        hsh = (qx *% 73856093) ^ (qy *% 19349663) ^ (qz *% 83492791);
+        slot = hsh & (cap - 1);
+        selama (benar) {
+            v = daftar_ambil(wval, slot);
+            jika (v == 0) {
+                w = MESH_NV;
+                daftar_f_dorong(MESH_V, x);
+                daftar_f_dorong(MESH_V, y);
+                daftar_f_dorong(MESH_V, z);
+                daftar_ubah(wval, slot, w + 1);
+                daftar_dorong(rmap, w);
+                MESH_NV = w + 1;
+                henti;
+            }
+            c = v - 1;
+            cx = bulatkan(daftar_f_ambil(MESH_V, c * 3) * inv);
+            cy = bulatkan(daftar_f_ambil(MESH_V, c * 3 + 1) * inv);
+            cz = bulatkan(daftar_f_ambil(MESH_V, c * 3 + 2) * inv);
+            jika (cx == qx && cy == qy && cz == qz) {
+                daftar_dorong(rmap, c);
+                henti;
+            }
+            slot = (slot + 1) & (cap - 1);
+        }
+        i = i + 1;
+    }
+
+    nfraw = daftar_panjang(rf) / 3;
+    f = 0;
+    selama (f < nfraw) {
+        a = daftar_ambil(rf, f * 3);
+        b = daftar_ambil(rf, f * 3 + 1);
+        cc = daftar_ambil(rf, f * 3 + 2);
+        wa = daftar_ambil(rmap, a);
+        wb = daftar_ambil(rmap, b);
+        wc = daftar_ambil(rmap, cc);
+        jika (wa != wb && wb != wc && wa != wc) {
+            daftar_dorong(MESH_F, wa);
+            daftar_dorong(MESH_F, wb);
+            daftar_dorong(MESH_F, wc);
+        }
+        f = f + 1;
+    }
+    MESH_NF = daftar_panjang(MESH_F) / 3;
+    daftar_bebas(wval);
+    daftar_bebas(rmap);
+    kembali 0;
+}
+
+# ---------- Volume bertanda & orientasi ----------
+
+publik fungsi ff_mesh_volume_bertanda() -> float {
+    state nt: int = daftar_panjang(MESH_F) / 3;
+    state i: int = 0;
+    state ia: int = 0;
+    state ib: int = 0;
+    state ic: int = 0;
+    state x0: float = 0.0;
+    state y0: float = 0.0;
+    state z0: float = 0.0;
+    state x1: float = 0.0;
+    state y1: float = 0.0;
+    state z1: float = 0.0;
+    state x2: float = 0.0;
+    state y2: float = 0.0;
+    state z2: float = 0.0;
+    state v: float = 0.0;
+    selama (i < nt) {
+        ia = daftar_ambil(MESH_F, i * 3) * 3;
+        ib = daftar_ambil(MESH_F, i * 3 + 1) * 3;
+        ic = daftar_ambil(MESH_F, i * 3 + 2) * 3;
+        x0 = daftar_f_ambil(MESH_V, ia); y0 = daftar_f_ambil(MESH_V, ia + 1); z0 = daftar_f_ambil(MESH_V, ia + 2);
+        x1 = daftar_f_ambil(MESH_V, ib); y1 = daftar_f_ambil(MESH_V, ib + 1); z1 = daftar_f_ambil(MESH_V, ib + 2);
+        x2 = daftar_f_ambil(MESH_V, ic); y2 = daftar_f_ambil(MESH_V, ic + 1); z2 = daftar_f_ambil(MESH_V, ic + 2);
+        v = v + (x0 * (y1 * z2 - z1 * y2) + y0 * (z1 * x2 - x1 * z2) + z0 * (x1 * y2 - y1 * x2)) / 6.0;
+        i = i + 1;
+    }
+    kembali v;
+}
+
+publik fungsi ff_mesh_orientasi_keluar() -> int {
+    state nt: int = daftar_panjang(MESH_F) / 3;
+    state i: int = 0;
+    state b: int = 0;
+    state c: int = 0;
+    state vol: float = ff_mesh_volume_bertanda();
+    jika (vol < 0.0) {
+        i = 0;
+        selama (i < nt) {
+            b = daftar_ambil(MESH_F, i * 3 + 1);
+            c = daftar_ambil(MESH_F, i * 3 + 2);
+            daftar_ubah(MESH_F, i * 3 + 1, c);
+            daftar_ubah(MESH_F, i * 3 + 2, b);
+            i = i + 1;
+        }
+    }
+    kembali 0;
+}
+
+# ---------- Pemeriksaan tertutup / manifold ----------
+
+fungsi tepi_tambah(ekey: daftar_int, eval: daftar_int, cap: int,
+                   nv: int, u: int, v: int) -> int {
+    state lo: int = u;
+    state hi: int = v;
+    state key: int = 0;
+    state slot: int = 0;
+    state cur: int = 0;
+    state val: int = 0;
+    state cnt: int = 0;
+    state flag: int = 0;
+    jika (u == v) { kembali 0; }
+    jika (u > v) { lo = v; hi = u; }
+    key = lo * nv + hi + 1;
+    slot = (key *% 2654435761) & (cap - 1);
+    jika (u < v) { flag = 65536; } selain { flag = 131072; }
+    selama (benar) {
+        cur = daftar_ambil(ekey, slot);
+        jika (cur == 0) {
+            daftar_ubah(ekey, slot, key);
+            daftar_ubah(eval, slot, 1 | flag);
+            kembali 0;
+        }
+        jika (cur == key) {
+            val = daftar_ambil(eval, slot);
+            cnt = (val & 65535) + 1;
+            daftar_ubah(eval, slot, (val & 196608) | flag | cnt);
+            kembali 0;
+        }
+        slot = (slot + 1) & (cap - 1);
+    }
+    kembali 0;
+}
+
+publik fungsi ff_mesh_cek_tutup() -> int {
+    state nt: int = daftar_panjang(MESH_F) / 3;
+    state nv: int = daftar_f_panjang(MESH_V) / 3;
+    state cap: int = 16;
+    state i: int = 0;
+    state a: int = 0;
+    state b: int = 0;
+    state c: int = 0;
+    state deg: int = 0;
+    state batas: int = 0;
+    state takman: int = 0;
+    state key: int = 0;
+    state val: int = 0;
+    state cnt: int = 0;
+    state plus: int = 0;
+    state minus: int = 0;
+    state ekey: daftar_int = daftar_baru();
+    state eval: daftar_int = daftar_baru();
+
+    M_TERTUTUP = 0; M_MANIFOLD = 0; M_ORIENTASI = 0;
+    M_SISI_BATAS = 0; M_SISI_TAK_MANIFOLD = 0; M_SEGITIGA_DEGENERAT = 0;
+    jika (nt <= 0 || nv <= 0) {
+        daftar_bebas(ekey);
+        daftar_bebas(eval);
+        kembali 0;
+    }
+    selama (cap < nt * 3 + 16) {
+        jika (cap > 1073741824) {
+            daftar_bebas(ekey);
+            daftar_bebas(eval);
+            kembali 5;
+        }
+        cap = cap * 2;
+    }
+    i = 0;
+    selama (i < cap) {
+        daftar_dorong(ekey, 0);
+        daftar_dorong(eval, 0);
+        i = i + 1;
+    }
+    i = 0;
+    selama (i < nt) {
+        a = daftar_ambil(MESH_F, i * 3);
+        b = daftar_ambil(MESH_F, i * 3 + 1);
+        c = daftar_ambil(MESH_F, i * 3 + 2);
+        jika (a < 0 || b < 0 || c < 0 || a >= nv || b >= nv || c >= nv) {
+            deg = deg + 1;
+        } selain jika (a == b || b == c || a == c) {
+            deg = deg + 1;
+        } selain {
+            tepi_tambah(ekey, eval, cap, nv, a, b);
+            tepi_tambah(ekey, eval, cap, nv, b, c);
+            tepi_tambah(ekey, eval, cap, nv, c, a);
+        }
+        i = i + 1;
+    }
+    i = 0;
+    selama (i < cap) {
+        key = daftar_ambil(ekey, i);
+        jika (key != 0) {
+            val = daftar_ambil(eval, i);
+            cnt = val & 65535;
+            plus = (val >> 16) & 1;
+            minus = (val >> 17) & 1;
+            jika (cnt == 1) {
+                batas = batas + 1;
+            } selain jika (cnt != 2 || plus != 1 || minus != 1) {
+                takman = takman + 1;
+            }
+        }
+        i = i + 1;
+    }
+    M_SEGITIGA_DEGENERAT = deg;
+    M_SISI_BATAS = batas;
+    M_SISI_TAK_MANIFOLD = takman;
+    jika (batas == 0 && takman == 0 && deg == 0) {
+        M_TERTUTUP = 1;
+        M_MANIFOLD = 1;
+        M_ORIENTASI = 1;
+    }
+    daftar_bebas(ekey);
+    daftar_bebas(eval);
+    kembali 0;
+}
+
+# ---------- Penutupan lubang permukaan ambigu ----------
+# Tabel marching cubes klasik dapat meninggalkan lubang pada sisi kubus
+# ambigu (dua diagonal senilai). Fungsi ini menutup setiap loop tepi batas
+# dengan kipas segitiga berorientasi berlawanan terhadap tepi yang ada.
+# Mengembalikan jumlah loop yang ditutup, atau -1 bila peta tepi terlalu besar.
+publik fungsi ff_mesh_tutup_lubang() -> int {
+    state nt: int = daftar_panjang(MESH_F) / 3;
+    state nv: int = daftar_f_panjang(MESH_V) / 3;
+    state cap: int = 16;
+    state i: int = 0;
+    state a: int = 0;
+    state b: int = 0;
+    state c: int = 0;
+    state key: int = 0;
+    state slot: int = 0;
+    state cur: int = 0;
+    state nb: int = 0;
+    state start: int = 0;
+    state cari: int = 0;
+    state j: int = 0;
+    state m: int = 0;
+    state k: int = 0;
+    state loops: int = 0;
+    state v0i: int = 0;
+    state v1i: int = 0;
+    state v2i: int = 0;
+    state rkey: int = 0;
+    state rslot: int = 0;
+    state rcount: int = 0;
+    state rk: int = 0;
+    state keys: daftar_int = daftar_baru();
+    state cnts: daftar_int = daftar_baru();
+    state bea: daftar_int = daftar_baru();
+    state beb: daftar_int = daftar_baru();
+    state used: daftar_int = daftar_baru();
+    state lv: daftar_int = daftar_baru();
+
+    jika (nt <= 0 || nv <= 0) {
+        daftar_bebas(keys); daftar_bebas(cnts); daftar_bebas(bea);
+        daftar_bebas(beb); daftar_bebas(used); daftar_bebas(lv);
+        kembali 0;
+    }
+    selama (cap < nt * 4 + 16) {
+        jika (cap > 1073741824) {
+            daftar_bebas(keys); daftar_bebas(cnts); daftar_bebas(bea);
+            daftar_bebas(beb); daftar_bebas(used); daftar_bebas(lv);
+            kembali -1;
+        }
+        cap = cap * 2;
+    }
+    i = 0;
+    selama (i < cap) {
+        daftar_dorong(keys, 0);
+        daftar_dorong(cnts, 0);
+        i = i + 1;
+    }
+    # Hitung kemunculan tiap tepi berarah.
+    i = 0;
+    selama (i < nt) {
+        a = daftar_ambil(MESH_F, i * 3);
+        b = daftar_ambil(MESH_F, i * 3 + 1);
+        c = daftar_ambil(MESH_F, i * 3 + 2);
+        # tiga tepi berarah: (a,b), (b,c), (c,a)
+        j = 0;
+        selama (j < 3) {
+            jika (j == 0) { key = a * nv + b + 1; }
+            selain jika (j == 1) { key = b * nv + c + 1; }
+            selain { key = c * nv + a + 1; }
+            slot = (key *% 2654435761) & (cap - 1);
+            selama (benar) {
+                cur = daftar_ambil(keys, slot);
+                jika (cur == 0) {
+                    daftar_ubah(keys, slot, key);
+                    daftar_ubah(cnts, slot, 1);
+                    henti;
+                }
+                jika (cur == key) {
+                    daftar_ubah(cnts, slot, daftar_ambil(cnts, slot) + 1);
+                    henti;
+                }
+                slot = (slot + 1) & (cap - 1);
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    # Kumpulkan tepi batas: (u,v) muncul sekali dan (v,u) tidak muncul.
+    i = 0;
+    selama (i < nt) {
+        a = daftar_ambil(MESH_F, i * 3);
+        b = daftar_ambil(MESH_F, i * 3 + 1);
+        c = daftar_ambil(MESH_F, i * 3 + 2);
+        j = 0;
+        selama (j < 3) {
+            jika (j == 0) { v0i = a; v1i = b; }
+            selain jika (j == 1) { v0i = b; v1i = c; }
+            selain { v0i = c; v1i = a; }
+            key = v0i * nv + v1i + 1;
+            slot = (key *% 2654435761) & (cap - 1);
+            selama (daftar_ambil(keys, slot) != key) {
+                slot = (slot + 1) & (cap - 1);
+            }
+            jika (daftar_ambil(cnts, slot) == 1) {
+                # cari arah balik
+                rkey = v1i * nv + v0i + 1;
+                rslot = (rkey *% 2654435761) & (cap - 1);
+                rcount = 0;
+                selama (benar) {
+                    rk = daftar_ambil(keys, rslot);
+                    jika (rk == 0) { henti; }
+                    jika (rk == rkey) { rcount = daftar_ambil(cnts, rslot); henti; }
+                    rslot = (rslot + 1) & (cap - 1);
+                }
+                jika (rcount == 0) {
+                    daftar_dorong(bea, v0i);
+                    daftar_dorong(beb, v1i);
+                }
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    nb = daftar_panjang(bea);
+    i = 0;
+    selama (i < nb) {
+        daftar_dorong(used, 0);
+        i = i + 1;
+    }
+    # Rangkai loop dan tutup dengan kipas.
+    i = 0;
+    selama (i < nb) {
+        jika (daftar_ambil(used, i) == 0) {
+            daftar_ubah(used, i, 1);
+            start = daftar_ambil(bea, i);
+            cur = daftar_ambil(beb, i);
+            daftar_dorong(lv, start);
+            daftar_dorong(lv, cur);
+            selama (benar) {
+                cari = -1;
+                j = 0;
+                selama (j < nb) {
+                    jika (daftar_ambil(used, j) == 0 && daftar_ambil(bea, j) == cur) {
+                        cari = j;
+                        henti;
+                    }
+                    j = j + 1;
+                }
+                jika (cari < 0) { henti; }
+                daftar_ubah(used, cari, 1);
+                cur = daftar_ambil(beb, cari);
+                jika (cur == start) { henti; }
+                daftar_dorong(lv, cur);
+                jika (daftar_panjang(lv) > nb + 2) { henti; }
+            }
+            m = daftar_panjang(lv);
+            jika (m >= 3 && cur == start) {
+                k = 2;
+                selama (k < m) {
+                    daftar_dorong(MESH_F, daftar_ambil(lv, 0));
+                    daftar_dorong(MESH_F, daftar_ambil(lv, k));
+                    daftar_dorong(MESH_F, daftar_ambil(lv, k - 1));
+                    k = k + 1;
+                }
+                loops = loops + 1;
+            }
+            daftar_bebas(lv);
+            lv = daftar_baru();
+        }
+        i = i + 1;
+    }
+    MESH_NF = daftar_panjang(MESH_F) / 3;
+    daftar_bebas(keys); daftar_bebas(cnts); daftar_bebas(bea);
+    daftar_bebas(beb); daftar_bebas(used); daftar_bebas(lv);
+    kembali loops;
+}
+
+# ---------- Metrik ----------
+
+publik fungsi ff_mesh_metrik() -> int {
+    state nt: int = daftar_panjang(MESH_F) / 3;
+    state nv: int = daftar_f_panjang(MESH_V) / 3;
+    state i: int = 0;
+    state ia: int = 0;
+    state ib: int = 0;
+    state ic: int = 0;
+    state x0: float = 0.0;
+    state y0: float = 0.0;
+    state z0: float = 0.0;
+    state x1: float = 0.0;
+    state y1: float = 0.0;
+    state z1: float = 0.0;
+    state x2: float = 0.0;
+    state y2: float = 0.0;
+    state z2: float = 0.0;
+    state ex1: float = 0.0;
+    state ey1: float = 0.0;
+    state ez1: float = 0.0;
+    state ex2: float = 0.0;
+    state ey2: float = 0.0;
+    state ez2: float = 0.0;
+    state nx: float = 0.0;
+    state ny: float = 0.0;
+    state nz: float = 0.0;
+    state vt: float = 0.0;
+    state vol: float = 0.0;
+    state luas: float = 0.0;
+    state sx: float = 0.0;
+    state sy: float = 0.0;
+    state sz: float = 0.0;
+    state x: float = 0.0;
+    state y: float = 0.0;
+    state z: float = 0.0;
+
+    vol = 0.0; luas = 0.0; sx = 0.0; sy = 0.0; sz = 0.0;
+    i = 0;
+    selama (i < nt) {
+        ia = daftar_ambil(MESH_F, i * 3) * 3;
+        ib = daftar_ambil(MESH_F, i * 3 + 1) * 3;
+        ic = daftar_ambil(MESH_F, i * 3 + 2) * 3;
+        x0 = daftar_f_ambil(MESH_V, ia); y0 = daftar_f_ambil(MESH_V, ia + 1); z0 = daftar_f_ambil(MESH_V, ia + 2);
+        x1 = daftar_f_ambil(MESH_V, ib); y1 = daftar_f_ambil(MESH_V, ib + 1); z1 = daftar_f_ambil(MESH_V, ib + 2);
+        x2 = daftar_f_ambil(MESH_V, ic); y2 = daftar_f_ambil(MESH_V, ic + 1); z2 = daftar_f_ambil(MESH_V, ic + 2);
+        vt = (x0 * (y1 * z2 - z1 * y2) + y0 * (z1 * x2 - x1 * z2) + z0 * (x1 * y2 - y1 * x2)) / 6.0;
+        vol = vol + vt;
+        sx = sx + vt * (x0 + x1 + x2) * 0.25;
+        sy = sy + vt * (y0 + y1 + y2) * 0.25;
+        sz = sz + vt * (z0 + z1 + z2) * 0.25;
+        ex1 = x1 - x0; ey1 = y1 - y0; ez1 = z1 - z0;
+        ex2 = x2 - x0; ey2 = y2 - y0; ez2 = z2 - z0;
+        nx = ey1 * ez2 - ez1 * ey2;
+        ny = ez1 * ex2 - ex1 * ez2;
+        nz = ex1 * ey2 - ey1 * ex2;
+        luas = luas + 0.5 * akar(nx * nx + ny * ny + nz * nz);
+        i = i + 1;
+    }
+    M_VOLUME = vol;
+    M_LUAS = luas;
+    jika (mutlak(vol) > 1.0e-12) {
+        M_CX = sx / vol;
+        M_CY = sy / vol;
+        M_CZ = sz / vol;
+    } selain {
+        M_CX = 0.0; M_CY = 0.0; M_CZ = 0.0;
+    }
+    i = 0;
+    selama (i < nv) {
+        x = daftar_f_ambil(MESH_V, i * 3);
+        y = daftar_f_ambil(MESH_V, i * 3 + 1);
+        z = daftar_f_ambil(MESH_V, i * 3 + 2);
+        jika (i == 0) {
+            M_MINX = x; M_MINY = y; M_MINZ = z;
+            M_MAXX = x; M_MAXY = y; M_MAXZ = z;
+        } selain {
+            jika (x < M_MINX) { M_MINX = x; }
+            jika (y < M_MINY) { M_MINY = y; }
+            jika (z < M_MINZ) { M_MINZ = z; }
+            jika (x > M_MAXX) { M_MAXX = x; }
+            jika (y > M_MAXY) { M_MAXY = y; }
+            jika (z > M_MAXZ) { M_MAXZ = z; }
+        }
+        i = i + 1;
+    }
+    kembali 0;
+}
+
+# ---------- Ketebalan dinding minimum (aproksimasi via SDF) ----------
+# Untuk titik sampel di permukaan, berjalan ke dalam sepanjang -gradien SDF
+# sampai field kembali >= 0. Galat: (a) jarak langkah dt, (b) gradien beda
+# hingga, (c) SDF bukan jarak eksak untuk kerucut/skala. Lihat docs/KETEBALAN.md.
+publik fungsi ff_mesh_tebal_min(root: int, jumlah_sampel: int, kedalaman_maks: float) -> float {
+    state nv: int = daftar_f_panjang(MESH_V) / 3;
+    state sampel: int = jumlah_sampel;
+    state dt: float = 0.0;
+    state eps: float = 0.0;
+    state i: int = 0;
+    state vi: int = 0;
+    state px: float = 0.0;
+    state py: float = 0.0;
+    state pz: float = 0.0;
+    state gx: float = 0.0;
+    state gy: float = 0.0;
+    state gz: float = 0.0;
+    state gl: float = 0.0;
+    state nx: float = 0.0;
+    state ny: float = 0.0;
+    state nz: float = 0.0;
+    state s: float = 0.0;
+    state s2: float = 0.0;
+    state d: float = 0.0;
+    state dprev: float = 0.0;
+    state tebal: float = 0.0;
+    state t: float = 0.0;
+    state min_tebal: float = kedalaman_maks;
+
+    jika (root < 0 || nv <= 0 || jumlah_sampel <= 0 || kedalaman_maks <= 0.0) { kembali -1.0; }
+    jika (sampel > nv) { sampel = nv; }
+    dt = M_H * 0.25;
+    jika (dt < 0.02) { dt = 0.02; }
+    jika (dt > 0.5) { dt = 0.5; }
+    eps = M_H * 0.01;
+    jika (eps < 0.001) { eps = 0.001; }
+    i = 0;
+    selama (i < sampel) {
+        vi = (i * nv) / sampel;
+        px = daftar_f_ambil(MESH_V, vi * 3);
+        py = daftar_f_ambil(MESH_V, vi * 3 + 1);
+        pz = daftar_f_ambil(MESH_V, vi * 3 + 2);
+        gx = ff_sdf_nilai(root, px + eps, py, pz) - ff_sdf_nilai(root, px - eps, py, pz);
+        gy = ff_sdf_nilai(root, px, py + eps, pz) - ff_sdf_nilai(root, px, py - eps, pz);
+        gz = ff_sdf_nilai(root, px, py, pz + eps) - ff_sdf_nilai(root, px, py, pz - eps);
+        gl = akar(gx * gx + gy * gy + gz * gz);
+        jika (gl > 1.0e-15) {
+            nx = gx / gl; ny = gy / gl; nz = gz / gl;
+            s = 0.0;
+            dprev = 0.0;
+            selama (s < kedalaman_maks) {
+                s2 = s + dt;
+                d = ff_sdf_nilai(root, px - nx * s2, py - ny * s2, pz - nz * s2);
+                jika (d >= 0.0) {
+                    jika (s > 0.0) {
+                        jika (d - dprev > 1.0e-15) {
+                            t = (0.0 - dprev) / (d - dprev);
+                        } selain {
+                            t = 0.0;
+                        }
+                        jika (t < 0.0) { t = 0.0; }
+                        jika (t > 1.0) { t = 1.0; }
+                        tebal = s + dt * t;
+                        jika (tebal < min_tebal) { min_tebal = tebal; }
+                    }
+                    henti;
+                }
+                dprev = d;
+                s = s2;
+            }
+        }
+        i = i + 1;
+    }
+    kembali min_tebal;
+}
+
+# ---------- Bangun mesh lengkap ----------
+
+publik fungsi ff_mesh_bangun(root: int, resolusi: int) -> int {
+    state r: int = resolusi;
+    state ns: int = 0;
+    state mnx: float = 0.0;
+    state mny: float = 0.0;
+    state mnz: float = 0.0;
+    state mxx: float = 0.0;
+    state mxy: float = 0.0;
+    state mxz: float = 0.0;
+    state dx: float = 0.0;
+    state dy: float = 0.0;
+    state dz: float = 0.0;
+    state span: float = 0.0;
+    state span2: float = 0.0;
+    state cell: float = 0.0;
+    state pad: float = 0.0;
+    state h: float = 0.0;
+    state cx: float = 0.0;
+    state cy: float = 0.0;
+    state cz: float = 0.0;
+    state x0: float = 0.0;
+    state y0: float = 0.0;
+    state z0: float = 0.0;
+    state rv: daftar_float = daftar_f_baru();
+    state rf: daftar_int = daftar_baru();
+    state nraw: int = 0;
+    state tol: float = 0.0;
+    state res: int = 0;
+    state vol: float = 0.0;
+
+    M_STATUS = 1;
+    jika (!g_valid(root)) { kembali 1; }
+    jika (r < 8 || r > FF_RES_MAKS) { M_STATUS = 2; kembali 2; }
+    jika (FF_BATAS_AKTIF == 1) {
+        mnx = FF_BMNX; mny = FF_BMNY; mnz = FF_BMNZ;
+        mxx = FF_BMXX; mxy = FF_BMXY; mxz = FF_BMXZ;
+    } selain {
+        mnx = g_batas_min(root, 0); mny = g_batas_min(root, 1); mnz = g_batas_min(root, 2);
+        mxx = g_batas_maks(root, 0); mxy = g_batas_maks(root, 1); mxz = g_batas_maks(root, 2);
+    }
+    dx = mxx - mnx; dy = mxy - mny; dz = mxz - mnz;
+    jika (dx < 0.0 || dy < 0.0 || dz < 0.0) { M_STATUS = 3; kembali 3; }
+    span = dx;
+    jika (dy > span) { span = dy; }
+    jika (dz > span) { span = dz; }
+    jika (span <= 1.0e-9) { M_STATUS = 3; kembali 3; }
+    cell = span / ke_float(r);
+    pad = cell * 2.0 + span * 0.02;
+    span2 = span + 2.0 * pad;
+    h = span2 / ke_float(r);
+    cx = (mnx + mxx) * 0.5;
+    cy = (mny + mxy) * 0.5;
+    cz = (mnz + mxz) * 0.5;
+    x0 = cx - span2 * 0.5;
+    y0 = cy - span2 * 0.5;
+    z0 = cz - span2 * 0.5;
+    ns = r + 1;
+
+    M_RESOLUSI = r;
+    M_H = h;
+    M_X0 = x0; M_Y0 = y0; M_Z0 = z0;
+
+    isi_grid(root, ns, x0, y0, z0, h);
+    marching_raw(r, ns, x0, y0, z0, h, rv, rf);
+    nraw = daftar_f_panjang(rv) / 3;
+    jika (nraw <= 0) {
+        daftar_f_bebas(rv);
+        daftar_bebas(rf);
+        MESH_NV = 0; MESH_NF = 0;
+        M_STATUS = 4;
+        kembali 4;
+    }
+    jika (daftar_f_panjang(MESH_V) > 0) { daftar_f_bebas(MESH_V); MESH_V = daftar_f_baru(); }
+    jika (daftar_panjang(MESH_F) > 0) { daftar_bebas(MESH_F); MESH_F = daftar_baru(); }
+    tol = h * 1.0e-4;
+    jika (tol < 1.0e-6) { tol = 1.0e-6; }
+    res = weld_proses(nraw, rv, rf, tol);
+    daftar_f_bebas(rv);
+    daftar_bebas(rf);
+    jika (res != 0) { M_STATUS = res; kembali res; }
+    jika (MESH_NV <= 0 || MESH_NF <= 0) { M_STATUS = 4; kembali 4; }
+    ff_mesh_orientasi_keluar();
+    ff_mesh_cek_tutup();
+    jika (M_TERTUTUP == 0 && M_SISI_BATAS > 0 && M_SISI_TAK_MANIFOLD == 0 && M_SEGITIGA_DEGENERAT == 0) {
+        ff_mesh_tutup_lubang();
+        ff_mesh_orientasi_keluar();
+        ff_mesh_cek_tutup();
+    }
+    ff_mesh_metrik();
+    jika (M_TERTUTUP == 0) {
+        M_STATUS = 6;
+        kembali 6;
+    }
+    M_STATUS = 0;
+    kembali 0;
+}

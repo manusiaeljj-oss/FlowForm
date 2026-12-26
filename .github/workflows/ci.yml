@@ -1,0 +1,76 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  uji:
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pasang clang
+        if: matrix.cc == 'clang'
+        run: sudo apt-get update && sudo apt-get install -y clang
+      - name: Toolchain Alir terkunci (SHA-256)
+        run: make toolchain CC=${{ matrix.cc }}
+      - name: Audit lisensi
+        run: make audit-lisensi
+      - name: Berkas gabungan inti & tabel MC mutakhir
+        run: |
+          sh scripts/gabung-inti.sh --check
+          python3 scripts/gen_mc_tables.py
+          git diff --exit-code -- lib/src/40_mc_tabel.alir
+      - name: Uji inti + e2e + skills
+        run: make test CC=${{ matrix.cc }}
+      - name: Fuzz berkas desain
+        run: make test-fuzz CC=${{ matrix.cc }}
+      - name: Simpan hash determinisme
+        run: |
+          mkdir -p artifacts
+          sh scripts/hash-contoh.sh > artifacts/hash-${{ matrix.cc }}.txt
+          cat artifacts/hash-${{ matrix.cc }}.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hash-${{ matrix.cc }}
+          path: artifacts/hash-${{ matrix.cc }}.txt
+
+  determinisme:
+    needs: uji
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Bandingkan hash GCC vs Clang
+        run: |
+          cat artifacts/hash-gcc/hash-gcc.txt
+          cat artifacts/hash-clang/hash-clang.txt
+          diff -u artifacts/hash-gcc/hash-gcc.txt artifacts/hash-clang/hash-clang.txt
+
+  bench:
+    needs: uji
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - run: make toolchain CC=gcc
+      - run: make bench CC=gcc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench
+          path: docs/BENCH.md
+
+  ui-mcp:
+    # Fase 2/3 belum ada pada v0.1; job ini sengaja tidak dijalankan
+    # sampai perangkat UI/MCP tersedia (lihat docs/KELAYAKAN.md).
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "aktif pada Fase 2/3"

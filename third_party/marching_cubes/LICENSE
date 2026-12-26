@@ -1,0 +1,10 @@
+Marching Cubes Example Program
+by Cory Bloyd (corysama@yahoo.com)
+Sumber: https://paulbourke.net/geometry/polygonise/marchingsource.cpp
+Diunduh: 2026-12-26
+
+Berkas sumber asli menyatakan: "This code is public domain."
+
+Status lisensi: Domain publik (PublicDomain).
+Tabel a2iTriangleConnectionTable dan aiCubeEdgeFlags di lib/ff_mc_tabel.alir
+diekstrak dari berkas ini oleh scripts/gen_mc_tables.py.

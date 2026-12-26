@@ -1,0 +1,310 @@
+# tests/unit_core.alir — uji inti Fase 1 (dikompilasi sekali oleh tests/unit.sh).
+# Menguji: material bersumber, primitif/operasi SDF, mesh tertutup untuk semua
+# primitif & operasi, volume/massa dalam toleransi turunan resolusi, ketebalan
+# dinding aproksimasi, transformasi, dan penulisan berkas ekspor.
+impor "../lib/ff_alir.alir";
+
+state JUMLAH: int = 0;
+state GAGAL: int = 0;
+state ENVBUF: int[2048];
+state PI: float = 3.14159265358979323846;
+
+fungsi cek(nm: teks, ok: bool) -> int {
+    JUMLAH = JUMLAH + 1;
+    jika (ok) {
+        cetak_teks(teks_gabung("[OK] ", nm));
+    } selain {
+        GAGAL = GAGAL + 1;
+        cetak_teks(teks_gabung("[GAGAL] ", nm));
+    }
+    kembali 0;
+}
+
+fungsi dekat(a: float, b: float, tol: float) -> bool {
+    kembali mutlak(a - b) <= tol;
+}
+
+fungsi env_teks(nama: teks) -> teks {
+    state n: int = ambil_env(nama, ENVBUF, 2048);
+    jika (n <= 0) { kembali ""; }
+    kembali teks_dari_arr(ENVBUF, 0, n);
+}
+
+fungsi gabung_jalur(dir: teks, nama: teks) -> teks {
+    state len: int = panjang(dir);
+    jika (len == 0) { kembali nama; }
+    jika (byte_teks(dir, len - 1) == 47) { kembali teks_gabung(dir, nama); }
+    kembali teks_gabung(teks_gabung(dir, "/"), nama);
+}
+
+# Bangun dan periksa mesh tertutup; mengembalikan status (0 = ok & tertutup).
+fungsi uji_mesh(nm: teks, root: int, res: int) -> int {
+    state st: int = ff_mesh_bangun(root, res);
+    state ok: bool = st == 0 && M_TERTUTUP == 1 && M_MANIFOLD == 1 && M_ORIENTASI == 1 && M_VOLUME > 0.0 && MESH_NF > 0;
+    cek(teks_gabung("mesh tertutup: ", nm), ok);
+    jika (!ok) {
+        cetak_teks(teks_gabung("  status=", float_cetak(ke_float(st))));
+        cetak(M_SISI_BATAS);
+        cetak(M_SISI_TAK_MANIFOLD);
+        cetak(M_SEGITIGA_DEGENERAT);
+    }
+    kembali st;
+}
+
+# ---------- 1. Material ----------
+state RM: int = 0;
+state I_MAT: int = 0;
+state PET_RHO: float = 0.0;
+fungsi uji_material() -> int {
+    state i: int = 0;
+    state semua_ok: bool = benar;
+    I_MAT = 0;
+    selama (i < ff_material_jumlah()) {
+        jika (panjang(ff_material_nama_ke(i)) == 0 || panjang(ff_material_sumber_ke(i)) == 0 ||
+            panjang(ff_material_lisensi_ke(i)) == 0 || ff_material_kerapatan(ff_material_nama_ke(i)) <= 0.0) {
+            semua_ok = salah;
+        }
+        i = i + 1;
+    }
+    cek("material: semua baris punya nama/kerapatan/sumber/lisensi", semua_ok);
+    cek("material: jumlah >= 8", ff_material_jumlah() >= 8);
+    PET_RHO = ff_material_kerapatan("PET");
+    cek("material: PET = 1.38 g/cm3", dekat(PET_RHO, 1.38, 1.0e-9));
+    cek("material: nama tidak dikenal -> -1", ff_material_cari("tidak-ada") == -1);
+    cek("material: kerapatan tidak dikenal -> 0", ff_material_kerapatan("tidak-ada") == 0.0);
+    kembali 0;
+}
+
+# ---------- 2. Nilai SDF primitif & operasi ----------
+fungsi uji_sdf() -> int {
+    state b: int = ff_sdf_bola(0.0, 0.0, 0.0, 10.0);
+    cek("sdf bola: pusat = -10", dekat(ff_sdf_nilai(b, 0.0, 0.0, 0.0), -10.0, 1.0e-9));
+    cek("sdf bola: permukaan = 0", dekat(ff_sdf_nilai(b, 10.0, 0.0, 0.0), 0.0, 1.0e-9));
+    cek("sdf bola: luar = 5", dekat(ff_sdf_nilai(b, 15.0, 0.0, 0.0), 5.0, 1.0e-9));
+
+    state k: int = ff_sdf_kotak(0.0, 0.0, 0.0, 10.0, 20.0, 30.0);
+    cek("sdf kotak: pusat = -10", dekat(ff_sdf_nilai(k, 0.0, 0.0, 0.0), -10.0, 1.0e-9));
+    cek("sdf kotak: permukaan +x = 0", dekat(ff_sdf_nilai(k, 10.0, 0.0, 0.0), 0.0, 1.0e-9));
+    cek("sdf kotak: luar +x = 4", dekat(ff_sdf_nilai(k, 14.0, 0.0, 0.0), 4.0, 1.0e-9));
+
+    state s: int = ff_sdf_silinder(0.0, 0.0, 0.0, 5.0, 20.0, 2);
+    cek("sdf silinder: pusat = -5", dekat(ff_sdf_nilai(s, 0.0, 0.0, 0.0), -5.0, 1.0e-9));
+    cek("sdf silinder: sisi = 0", dekat(ff_sdf_nilai(s, 5.0, 0.0, 0.0), 0.0, 1.0e-9));
+    cek("sdf silinder: luar radial = 3", dekat(ff_sdf_nilai(s, 8.0, 0.0, 0.0), 3.0, 1.0e-9));
+
+    state t: int = ff_sdf_torus(0.0, 0.0, 0.0, 10.0, 2.0, 2);
+    cek("sdf torus: pusat lubang = 8", dekat(ff_sdf_nilai(t, 0.0, 0.0, 0.0), 8.0, 1.0e-9));
+    cek("sdf torus: tabung = -2", dekat(ff_sdf_nilai(t, 10.0, 0.0, 0.0), -2.0, 1.0e-9));
+
+    state cap: int = ff_sdf_kapsul(0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 2.0);
+    cek("sdf kapsul: ujung = 0", dekat(ff_sdf_nilai(cap, 12.0, 0.0, 0.0), 0.0, 1.0e-9));
+    cek("sdf kapsul: tengah = -2", dekat(ff_sdf_nilai(cap, 5.0, 0.0, 0.0), -2.0, 1.0e-9));
+
+    state ko: int = ff_sdf_kerucut(0.0, 0.0, 0.0, 4.0, 2.0, 10.0, 2);
+    cek("sdf kerucut: pusat negatif", ff_sdf_nilai(ko, 0.0, 0.0, 0.0) < 0.0);
+    cek("sdf kerucut: luar positif", ff_sdf_nilai(ko, 6.0, 0.0, 0.0) > 0.0);
+
+    # operasi
+    state a1: int = ff_sdf_bola(-7.0, 0.0, 0.0, 6.0);
+    state a2: int = ff_sdf_bola(7.0, 0.0, 0.0, 6.0);
+    state g: int = ff_sdf_gabung(a1, a2);
+    cek("sdf gabung: titik di bola kiri negatif", ff_sdf_nilai(g, -7.0, 0.0, 0.0) < 0.0);
+    cek("sdf gabung: titik tengah tetap positif (bola terpisah)", ff_sdf_nilai(g, 0.0, 0.0, 0.0) > 0.0);
+    state kh: int = ff_sdf_gabung_halus(a1, a2, 6.0);
+    cek("sdf gabung halus: jembatan tengah negatif", ff_sdf_nilai(kh, 0.0, 0.0, 0.0) < 0.0);
+
+    state besar: int = ff_sdf_kotak(0.0, 0.0, 0.0, 10.0, 10.0, 10.0);
+    state kecil: int = ff_sdf_bola(0.0, 0.0, 0.0, 4.0);
+    state kur: int = ff_sdf_kurang(besar, kecil);
+    cek("sdf kurang: rongga tengah positif", ff_sdf_nilai(kur, 0.0, 0.0, 0.0) > 0.0);
+    cek("sdf kurang: dinding negatif", ff_sdf_nilai(kur, 7.0, 0.0, 0.0) < 0.0);
+    state ir: int = ff_sdf_irisan(besar, kecil);
+    cek("sdf irisan: di dalam bola negatif", ff_sdf_nilai(ir, 0.0, 0.0, 0.0) < 0.0);
+    cek("sdf irisan: di luar bola positif", ff_sdf_nilai(ir, 7.0, 0.0, 0.0) > 0.0);
+
+    # transformasi
+    state gs: int = ff_sdf_geser(b, 10.0, 0.0, 0.0);
+    cek("sdf geser: pusat baru = -10", dekat(ff_sdf_nilai(gs, 10.0, 0.0, 0.0), -10.0, 1.0e-9));
+    cek("sdf geser: titik asal di permukaan = 0", dekat(ff_sdf_nilai(gs, 0.0, 0.0, 0.0), 0.0, 1.0e-9));
+    state sk: int = ff_sdf_skala(b, 2.0, 2.0, 2.0, 0.0, 0.0, 0.0);
+    cek("sdf skala: permukaan baru di 20", dekat(ff_sdf_nilai(sk, 20.0, 0.0, 0.0), 0.0, 1.0e-6));
+    state pb: int = ff_sdf_putar(ff_sdf_kotak(10.0, 0.0, 0.0, 6.0, 1.0, 1.0), 2, 90.0, 0.0, 0.0, 0.0);
+    cek("sdf putar: kotak pindah ke sumbu y", ff_sdf_nilai(pb, 0.0, 10.0, 0.0) < 0.0);
+    cek("sdf putar: sumbu x lama tidak lagi di tengah", ff_sdf_nilai(pb, 10.0, 0.0, 0.0) > 0.0);
+
+    state up: int = ff_sdf_ulang(ff_sdf_bola(0.0, 0.0, 0.0, 2.0), 0.0, 0.0, 0.0, 6.0, 0.0, 0.0, 3, 1, 1);
+    cek("sdf ulang: salinan 0 negatif", ff_sdf_nilai(up, 0.0, 0.0, 0.0) < 0.0);
+    cek("sdf ulang: salinan 2 negatif", ff_sdf_nilai(up, 12.0, 0.0, 0.0) < 0.0);
+    cek("sdf ulang: celah positif", ff_sdf_nilai(up, 3.0, 0.0, 0.0) > 0.0);
+    kembali 0;
+}
+
+# ---------- 3. Mesh tertutup untuk semua primitif & operasi ----------
+fungsi uji_semua_mesh() -> int {
+    state r: int = 0;
+    r = ff_sdf_bola(0.0, 0.0, 0.0, 10.0);
+    uji_mesh("bola", r, 20);
+    r = ff_sdf_kotak(0.0, 0.0, 0.0, 10.0, 12.0, 14.0);
+    uji_mesh("kotak", r, 20);
+    r = ff_sdf_silinder(0.0, 0.0, 0.0, 8.0, 20.0, 2);
+    uji_mesh("silinder", r, 20);
+    r = ff_sdf_kerucut(0.0, 0.0, 0.0, 8.0, 2.0, 20.0, 2);
+    uji_mesh("kerucut", r, 20);
+    r = ff_sdf_kapsul(-8.0, 0.0, 0.0, 8.0, 0.0, 0.0, 4.0);
+    uji_mesh("kapsul", r, 20);
+    r = ff_sdf_torus(0.0, 0.0, 0.0, 10.0, 3.0, 2);
+    uji_mesh("torus", r, 24);
+    r = ff_sdf_gabung(ff_sdf_bola(0.0, 0.0, 0.0, 8.0), ff_sdf_kotak(8.0, 0.0, 0.0, 5.0, 5.0, 5.0));
+    uji_mesh("gabung", r, 24);
+    r = ff_sdf_kurang(ff_sdf_kotak(0.0, 0.0, 0.0, 10.0, 10.0, 10.0), ff_sdf_bola(0.0, 0.0, 0.0, 7.0));
+    uji_mesh("kurang", r, 24);
+    r = ff_sdf_irisan(ff_sdf_kotak(0.0, 0.0, 0.0, 10.0, 10.0, 10.0), ff_sdf_bola(0.0, 0.0, 0.0, 10.0));
+    uji_mesh("irisan", r, 24);
+    r = ff_sdf_gabung_halus(ff_sdf_bola(-6.0, 0.0, 0.0, 7.0), ff_sdf_bola(6.0, 0.0, 0.0, 7.0), 3.0);
+    uji_mesh("gabung_halus", r, 24);
+    r = ff_sdf_cangkang(ff_sdf_bola(0.0, 0.0, 0.0, 10.0), 2.0);
+    uji_mesh("cangkang", r, 24);
+    r = ff_sdf_offset(ff_sdf_bola(0.0, 0.0, 0.0, 10.0), 2.0);
+    uji_mesh("offset", r, 20);
+    r = ff_sdf_putar(ff_sdf_kotak(0.0, 0.0, 0.0, 12.0, 6.0, 3.0), 1, 30.0, 0.0, 0.0, 0.0);
+    uji_mesh("putar", r, 24);
+    r = ff_sdf_ulang(ff_sdf_bola(0.0, 0.0, 0.0, 2.0), 0.0, 0.0, 0.0, 6.0, 0.0, 0.0, 3, 1, 1);
+    uji_mesh("ulang", r, 24);
+    r = ff_sdf_gabung(ff_sdf_gabung(ff_sdf_bola(0.0, 0.0, 0.0, 8.0),
+                                    ff_sdf_silinder(10.0, 0.0, 0.0, 3.0, 16.0, 2)),
+                       ff_sdf_torus(0.0, 12.0, 0.0, 6.0, 2.0, 0));
+    uji_mesh("komposit", r, 24);
+    kembali 0;
+}
+
+# ---------- 4. Volume, massa, toleransi turunan resolusi ----------
+# Rumus toleransi: |V_mesh - V_analitik| <= 0.15 * S_analitik * h^2
+# (galat interpolasi permukaan orde O(h^2) dikali luas permukaan; faktor 0.15
+#  dikalibrasi dari pengukuran 48^3..128^3 dan dicatat di docs/TOLERANSI.md).
+fungsi uji_volume() -> int {
+    state res: int = 48;
+    state h: float = 0.0;
+    state ok: bool = salah;
+    state vol: float = 0.0;
+    state tol: float = 0.0;
+    state r: int = 0;
+    state st: int = 0;
+    state massa: float = 0.0;
+
+    # Bola r=12
+    r = ff_sdf_bola(0.0, 0.0, 0.0, 12.0);
+    st = ff_mesh_bangun(r, res);
+    h = M_H; vol = M_VOLUME;
+    tol = 0.15 * (4.0 * PI * 12.0 * 12.0) * h * h;
+    cetak_teks("  bola r=12: volume="); cetak_teks(float_cetak_tetap(vol, 3));
+    cetak_teks("  analitik="); cetak_teks(float_cetak_tetap(4.0 / 3.0 * PI * 12.0 * 12.0 * 12.0, 3));
+    cetak_teks("  tol="); cetak_teks(float_cetak_tetap(tol, 3));
+    cetak_teks("  h="); cetak_teks(float_cetak_tetap(h, 4));
+    ok = st == 0 && mutlak(vol - 4.0 / 3.0 * PI * 12.0 * 12.0 * 12.0) <= tol;
+    cek("volume bola r=12 dalam toleransi 0.15*S*h^2", ok);
+    massa = vol / 1000.0 * PET_RHO;
+    cek("massa bola r=12 (PET) = volume/1000*1.38", dekat(massa, vol * 0.00138, 1.0e-9));
+
+    # Kotak 30 x 30 x 40
+    r = ff_sdf_kotak(0.0, 0.0, 0.0, 15.0, 15.0, 20.0);
+    st = ff_mesh_bangun(r, res);
+    h = M_H; vol = M_VOLUME;
+    tol = 0.15 * (2.0 * (30.0 * 30.0 + 30.0 * 40.0 + 30.0 * 40.0)) * h * h;
+    cetak_teks("  kotak 30x30x40: volume="); cetak_teks(float_cetak_tetap(vol, 3));
+    cetak_teks("  tol="); cetak_teks(float_cetak_tetap(tol, 3));
+    ok = st == 0 && mutlak(vol - 36000.0) <= tol;
+    cek("volume kotak 30x30x40 dalam toleransi 0.15*S*h^2", ok);
+
+    # Silinder r=8, tinggi 20, sumbu Z
+    r = ff_sdf_silinder(0.0, 0.0, 0.0, 8.0, 20.0, 2);
+    st = ff_mesh_bangun(r, res);
+    h = M_H; vol = M_VOLUME;
+    tol = 0.15 * (2.0 * PI * 8.0 * (8.0 + 20.0)) * h * h;
+    cetak_teks("  silinder r=8 h=20: volume="); cetak_teks(float_cetak_tetap(vol, 3));
+    cetak_teks("  analitik="); cetak_teks(float_cetak_tetap(PI * 64.0 * 20.0, 3));
+    cetak_teks("  tol="); cetak_teks(float_cetak_tetap(tol, 3));
+    ok = st == 0 && mutlak(vol - PI * 64.0 * 20.0) <= tol;
+    cek("volume silinder r=8 h=20 dalam toleransi 0.15*S*h^2", ok);
+    kembali 0;
+}
+
+# ---------- 5. Ketebalan dinding & pusat gravitasi ----------
+fungsi uji_tebal_pusat() -> int {
+    state r: int = ff_sdf_bola(0.0, 0.0, 0.0, 10.0);
+    state st: int = ff_mesh_bangun(r, 24);
+    state t: float = ff_mesh_tebal_min(r, 96, 50.0);
+    cek("tebal bola padat r=10 ~ 20 mm (galat <= 1.2)", st == 0 && dekat(t, 20.0, 1.2));
+    cek("pusat gravitasi bola di (0,0,0)", dekat(M_CX, 0.0, 0.05) && dekat(M_CY, 0.0, 0.05) && dekat(M_CZ, 0.0, 0.05));
+
+    r = ff_sdf_cangkang(ff_sdf_bola(0.0, 0.0, 0.0, 10.0), 2.0);
+    st = ff_mesh_bangun(r, 32);
+    t = ff_mesh_tebal_min(r, 96, 50.0);
+    cek("tebal cangkang 2 mm terdeteksi 0.8..3.5 mm", st == 0 && t >= 0.8 && t <= 3.5);
+
+    # pusat gravitasi kotak yang digeser: (5,0,0) berukuran 10x10x10
+    r = ff_sdf_kotak(5.0, 0.0, 0.0, 5.0, 5.0, 5.0);
+    st = ff_mesh_bangun(r, 32);
+    cek("pusat gravitasi kotak geser x=5", st == 0 && dekat(M_CX, 5.0, 0.25) && dekat(M_CY, 0.0, 0.25) && dekat(M_CZ, 0.0, 0.25));
+    kembali 0;
+}
+
+# ---------- 6. Ekspor berkas (divalidasi oleh skrip Python di tests/unit.sh) ----------
+fungsi uji_ekspor() -> int {
+    state tmp: teks = env_teks("FF_TMP");
+    state r: int = ff_sdf_kotak(0.0, 0.0, 0.0, 15.0, 15.0, 20.0);
+    state st: int = ff_mesh_bangun(r, 32);
+    state n: int = 0;
+    cek("ekspor: mesh kotak siap", st == 0 && MESH_NF > 0);
+    jika (panjang(tmp) == 0) {
+        cek("ekspor: FF_TMP diset", salah);
+        kembali 0;
+    }
+    n = ff_ekspor_stl_biner(gabung_jalur(tmp, "unit_box.stl"));
+    cek("ekspor STL biner menulis byte", n > 84);
+    n = ff_ekspor_stl_ascii(gabung_jalur(tmp, "unit_box_ascii.stl"));
+    cek("ekspor STL ASCII menulis byte", n > 100);
+    n = ff_ekspor_obj(gabung_jalur(tmp, "unit_box.obj"));
+    cek("ekspor OBJ menulis byte", n > 100);
+    n = ff_ekspor_glb(gabung_jalur(tmp, "unit_box.glb"));
+    cek("ekspor GLB menulis byte", n > 200);
+    # biarkan ukuran byte terbaca oleh skrip lewat berkas jejak
+    state pb: perakit = pb_baru();
+    json_pb_objek_awal(pb);
+    json_pb_kunci(pb, "titik"); json_pb_int(pb, MESH_NV); json_pb_koma(pb);
+    json_pb_kunci(pb, "segitiga"); json_pb_int(pb, MESH_NF); json_pb_koma(pb);
+    json_pb_kunci(pb, "volume_mm3"); pastikan_tulis_float(pb, M_VOLUME);
+    json_pb_objek_tutup(pb);
+    pb_tulis_file(gabung_jalur(tmp, "unit_box.json"), pb);
+    pb_bebas(pb);
+    kembali 0;
+}
+
+fungsi pastikan_tulis_float(pb: perakit, v: float) -> int {
+    kembali pb_tambah_teks(pb, float_cetak_tetap(v, 6));
+}
+
+# ---------- 7. Hapus jurang (regresi) kotak SDF: jarak luar tidak dobel ----------
+fungsi uji_regresi_kotak() -> int {
+    state k: int = ff_sdf_kotak(0.0, 0.0, 0.0, 10.0, 10.0, 10.0);
+    cek("regresi: kotak luar sumbu-x = 2.0 (bukan 4.0)", dekat(ff_sdf_nilai(k, 12.0, 0.0, 0.0), 2.0, 1.0e-9));
+    cek("regresi: kotak luar diagonal = sqrt(3)", dekat(ff_sdf_nilai(k, 11.0, 11.0, 11.0), akar(3.0), 1.0e-9));
+    kembali 0;
+}
+
+# ---------- jalankan semua ----------
+uji_material();
+uji_sdf();
+uji_semua_mesh();
+uji_volume();
+uji_tebal_pusat();
+uji_ekspor();
+uji_regresi_kotak();
+
+cetak(JUMLAH);
+cetak(GAGAL);
+jika (GAGAL > 0) {
+    cetak_teks("UNIT: GAGAL");
+    keluar(1);
+}
+cetak_teks("UNIT: SEMUA LULUS");
+keluar(0);
