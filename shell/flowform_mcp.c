@@ -149,6 +149,14 @@ __attribute__((unused)) static char *xstrdup(const char *s) {
     return p;
 }
 
+static void salin_cap(char *dst, size_t cap, const char *src) {
+    if (!cap) return;
+    size_t n = strlen(src);
+    if (n >= cap) n = cap - 1;
+    memcpy(dst, src, n);
+    dst[n] = '\0';
+}
+
 static int tulis_semua_fd(int fd, const char *buf, size_t len) {
     while (len > 0) {
         ssize_t n = write(fd, buf, len);
@@ -2644,6 +2652,598 @@ static int mcp_jalan(const char *root) {
 }
 
 /* =====================================================================
+ * perintah agen: status | pasang | hapus (F3.5)
+ * ===================================================================== */
+static jval *jv_str(const char *s) {
+    jval *v = jval_baru(J_STR);
+    v->str = xstrdup(s ? s : "");
+    v->slen = strlen(v->str);
+    return v;
+}
+static jval *jv_obj_baru(void) { return jval_baru(J_OBJ); }
+static jval *jv_arr_baru(void) { return jval_baru(J_ARR); }
+static void jv_arr_push(jval *a, jval *el) {
+    if (a->n == a->cap) {
+        size_t nc = a->cap ? a->cap * 2 : 4;
+        jval **na = (jval **)realloc(a->arr, nc * sizeof(jval *));
+        if (!na) { perror("realloc"); exit(1); }
+        a->arr = na; a->cap = nc;
+    }
+    a->arr[a->n++] = el;
+}
+static void jv_obj_set(jval *o, const char *k, jval *val) {
+    for (size_t i = 0; i < o->n; i++) {
+        if (strcmp(o->keys[i], k) == 0) { jval_bebas(o->vals[i]); o->vals[i] = val; return; }
+    }
+    if (o->n == o->cap) {
+        size_t nc = o->cap ? o->cap * 2 : 4;
+        char **nk = (char **)realloc(o->keys, nc * sizeof(char *));
+        jval **nv = (jval **)realloc(o->vals, nc * sizeof(jval *));
+        if (!nk || !nv) { perror("realloc"); exit(1); }
+        o->keys = nk; o->vals = nv; o->cap = nc;
+    }
+    o->keys[o->n] = xstrdup(k);
+    o->vals[o->n] = val;
+    o->n++;
+}
+static int jv_obj_hapus(jval *o, const char *k) {
+    for (size_t i = 0; i < o->n; i++) {
+        if (strcmp(o->keys[i], k) == 0) {
+            free(o->keys[i]);
+            jval_bebas(o->vals[i]);
+            for (size_t j = i + 1; j < o->n; j++) { o->keys[j - 1] = o->keys[j]; o->vals[j - 1] = o->vals[j]; }
+            o->n--;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Buang komentar baris/blok dan koma sebelum kurung tutup (JSONC) di luar string. */
+static char *strip_jsonc(const char *src) {
+    sb_t s;
+    sb_init(&s);
+    const char *p = src;
+    int dlm_str = 0;
+    while (*p) {
+        if (dlm_str) {
+            sb_putc(&s, *p);
+            if (*p == '\\' && p[1]) { sb_putc(&s, p[1]); p += 2; continue; }
+            if (*p == '"') dlm_str = 0;
+            p++;
+            continue;
+        }
+        if (*p == '"') { dlm_str = 1; sb_putc(&s, *p++); continue; }
+        if (p[0] == '/' && p[1] == '/') { while (*p && *p != '\n') p++; continue; }
+        if (p[0] == '/' && p[1] == '*') {
+            p += 2;
+            while (*p && !(p[0] == '*' && p[1] == '/')) p++;
+            if (*p) p += 2;
+            continue;
+        }
+        sb_putc(&s, *p++);
+    }
+    /* hapus koma sebelum } atau ] */
+    char *tmp = (char *)malloc(s.len + 1);
+    if (!tmp) { perror("malloc"); exit(1); }
+    size_t n = 0;
+    dlm_str = 0;
+    for (size_t i = 0; i < s.len; i++) {
+        char c = s.buf[i];
+        if (dlm_str) {
+            tmp[n++] = c;
+            if (c == '\\' && i + 1 < s.len) { tmp[n++] = s.buf[++i]; continue; }
+            if (c == '"') dlm_str = 0;
+            continue;
+        }
+        if (c == '"') { dlm_str = 1; tmp[n++] = c; continue; }
+        if (c == ',') {
+            size_t j = i + 1;
+            while (j < s.len && (s.buf[j] == ' ' || s.buf[j] == '\t' || s.buf[j] == '\r' || s.buf[j] == '\n')) j++;
+            if (j < s.len && (s.buf[j] == '}' || s.buf[j] == ']')) continue;
+        }
+        tmp[n++] = c;
+    }
+    tmp[n] = '\0';
+    sb_free(&s);
+    return tmp;
+}
+
+static int jalankan_tangkap(char *const argv[], char *out, size_t cap) {
+    int pfd[2];
+    if (pipe(pfd) != 0) return -1;
+    pid_t pid = fork();
+    if (pid < 0) { close(pfd[0]); close(pfd[1]); return -1; }
+    if (pid == 0) {
+        dup2(pfd[1], 1); dup2(pfd[1], 2);
+        close(pfd[0]); close(pfd[1]);
+        execv(argv[0], argv);
+        _exit(127);
+    }
+    close(pfd[1]);
+    size_t total = 0;
+    ssize_t r;
+    while ((r = read(pfd[0], out + total, cap - 1 - total)) > 0) {
+        total += (size_t)r;
+        if (total >= cap - 1) break;
+    }
+    close(pfd[0]);
+    out[total] = '\0';
+    int st = 0;
+    while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+    return (WIFEXITED(st)) ? WEXITSTATUS(st) : 1;
+}
+
+static int cari_di_path(const char *nama, char *out, size_t cap) {
+    const char *path = getenv("PATH");
+    if (!path) return -1;
+    const char *p = path;
+    while (*p) {
+        const char *q = strchr(p, ':');
+        size_t n = q ? (size_t)(q - p) : strlen(p);
+        char cand[PATH_MAX];
+        if (n > 0 && n + 1 + strlen(nama) + 1 <= sizeof(cand)) {
+            memcpy(cand, p, n);
+            cand[n] = '/';
+            strcpy(cand + n + 1, nama);
+            struct stat st;
+            if (stat(cand, &st) == 0 && S_ISREG(st.st_mode) && access(cand, X_OK) == 0) {
+                if (strlen(cand) + 1 > cap) return -1;
+                strcpy(out, cand);
+                return 0;
+            }
+        }
+        if (!q) break;
+        p = q + 1;
+    }
+    return -1;
+}
+
+static void versi_program(const char *path, char *out, size_t cap) {
+    out[0] = '\0';
+    if (!path || !path[0]) return;
+    char buf[256];
+    char *argv[] = {(char *)path, (char *)"--version", NULL};
+    int pfd[2];
+    if (pipe(pfd) != 0) return;
+    pid_t pid = fork();
+    if (pid < 0) { close(pfd[0]); close(pfd[1]); return; }
+    if (pid == 0) {
+        int dn = open("/dev/null", O_RDWR);
+        if (dn >= 0) { dup2(dn, 0); dup2(dn, 2); if (dn > 2) close(dn); }
+        dup2(pfd[1], 1);
+        close(pfd[0]); close(pfd[1]);
+        execv(path, argv);
+        _exit(127);
+    }
+    close(pfd[1]);
+    size_t total = 0;
+    for (int tunggu = 0; tunggu < 200; tunggu++) {
+        struct pollfd pf = {pfd[0], POLLIN, 0};
+        int pr = poll(&pf, 1, 25);
+        if (pr > 0 && (pf.revents & (POLLIN | POLLHUP))) {
+            ssize_t r = read(pfd[0], buf + total, sizeof(buf) - 1 - total);
+            if (r > 0) total += (size_t)r;
+            else if (r == 0) break;
+        }
+        int st = 0;
+        pid_t w = waitpid(pid, &st, WNOHANG);
+        if (w == pid) { while (total == 0) { ssize_t r = read(pfd[0], buf + total, sizeof(buf) - 1); if (r <= 0) break; total += (size_t)r; } break; }
+        if (total >= sizeof(buf) - 1) break;
+    }
+    close(pfd[0]);
+    int st = 0;
+    while (waitpid(pid, &st, WNOHANG) == 0) { struct timespec ts = {0, 10 * 1000 * 1000}; nanosleep(&ts, NULL); }
+    buf[total] = '\0';
+    char *nl = strchr(buf, '\n');
+    if (nl) *nl = '\0';
+    size_t n = strlen(buf);
+    if (n >= cap) n = cap - 1;
+    memcpy(out, buf, n); out[n] = '\0';
+}
+
+static void dir_konfig_opencode(char *out, size_t cap) {
+    const char *xdg = getenv("XDG_CONFIG_HOME");
+    const char *home = getenv("HOME");
+    if (xdg && *xdg) snprintf(out, cap, "%s/opencode", xdg);
+    else if (home && *home) snprintf(out, cap, "%s/.config/opencode", home);
+    else snprintf(out, cap, ".config/opencode");
+}
+static void dir_konfig_claude(char *out, size_t cap) {
+    const char *cd = getenv("CLAUDE_CONFIG_DIR");
+    const char *home = getenv("HOME");
+    if (cd && *cd) snprintf(out, cap, "%s", cd);
+    else if (home && *home) snprintf(out, cap, "%s/.claude", home);
+    else snprintf(out, cap, ".claude");
+}
+static int dir_ada(const char *p) { struct stat st; return stat(p, &st) == 0 && S_ISDIR(st.st_mode); }
+static int file_ada(const char *p) { struct stat st; return stat(p, &st) == 0 && S_ISREG(st.st_mode); }
+
+static const char *pilih_konfig_opencode(const char *proyek, char *out, size_t cap) {
+    char p[PATH_MAX];
+    snprintf(p, sizeof(p), "%s/opencode.jsonc", proyek);
+    if (file_ada(p)) { snprintf(out, cap, "%s", p); return out; }
+    snprintf(p, sizeof(p), "%s/opencode.json", proyek);
+    if (file_ada(p)) { snprintf(out, cap, "%s", p); return out; }
+    snprintf(out, cap, "%s/opencode.jsonc", proyek);
+    return out;
+}
+static void path_konfig_claude(const char *proyek, char *out, size_t cap) {
+    char tmp[PATH_MAX + 32];
+    snprintf(tmp, sizeof(tmp), "%s/.mcp.json", proyek);
+    salin_cap(out, cap, tmp);
+}
+
+static int daftar_nama_skill(char nama[][64], int maks) {
+    const char *base = direktori_skill(".");
+    DIR *d = opendir(base);
+    if (!d) return 0;
+    int n = 0;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL && n < maks) {
+        if (e->d_name[0] == '.') continue;
+        char p[PATH_MAX];
+        snprintf(p, sizeof(p), "%s/%s/SKILL.md", base, e->d_name);
+        if (!file_ada(p)) continue;
+        size_t l = strlen(e->d_name);
+        if (l >= 64) continue;
+        memcpy(nama[n], e->d_name, l + 1);
+        n++;
+    }
+    closedir(d);
+    return n;
+}
+
+static int skill_terpasang_di(const char *proyek, const char *sub) {
+    char nama[32][64];
+    int n = daftar_nama_skill(nama, 32);
+    if (n == 0) return 0;
+    for (int i = 0; i < n; i++) {
+        char p[PATH_MAX];
+        snprintf(p, sizeof(p), "%s/%s/%s/SKILL.md", proyek, sub, nama[i]);
+        if (!file_ada(p)) return 0;
+    }
+    return 1;
+}
+
+static int mcp_terdaftar_opencode(const char *proyek) {
+    char cfg[PATH_MAX];
+    pilih_konfig_opencode(proyek, cfg, sizeof(cfg));
+    if (!file_ada(cfg)) return 0;
+    size_t uk = 0;
+    char *raw = baca_penuh_path(cfg, 1024 * 1024, &uk);
+    if (!raw) return 0;
+    char *bersih = strip_jsonc(raw);
+    free(raw);
+    const char *err = NULL;
+    jval *root = jp_parse(bersih, strlen(bersih), &err);
+    free(bersih);
+    if (!root || root->t != J_OBJ) { jval_bebas(root); return 0; }
+    const jval *mcp = jval_obj_get(root, "mcp");
+    const jval *srv = mcp && mcp->t == J_OBJ ? jval_obj_get(mcp, "servers") : NULL;
+    int ada = srv && srv->t == J_OBJ && jval_obj_get(srv, "flowform") && jval_obj_get(srv, "flowform")->t == J_OBJ;
+    jval_bebas(root);
+    return ada;
+}
+static int mcp_terdaftar_claude(const char *proyek) {
+    char cfg[PATH_MAX];
+    path_konfig_claude(proyek, cfg, sizeof(cfg));
+    if (!file_ada(cfg)) return 0;
+    size_t uk = 0;
+    char *raw = baca_penuh_path(cfg, 1024 * 1024, &uk);
+    if (!raw) return 0;
+    const char *err = NULL;
+    jval *root = jp_parse(raw, uk, &err);
+    free(raw);
+    if (!root || root->t != J_OBJ) { jval_bebas(root); return 0; }
+    const jval *srv = jval_obj_get(root, "mcpServers");
+    int ada = srv && srv->t == J_OBJ && jval_obj_get(srv, "flowform") && jval_obj_get(srv, "flowform")->t == J_OBJ;
+    jval_bebas(root);
+    return ada;
+}
+
+static void agen_status_json(const char *proyek, sb_t *out) {
+    char path_open[PATH_MAX], path_claude[PATH_MAX], ver[128] = "", versi[128] = "", d_open[PATH_MAX], d_claude[PATH_MAX];
+    int ada_open = cari_di_path("opencode", path_open, sizeof(path_open)) == 0;
+    int ada_claude = cari_di_path("claude", path_claude, sizeof(path_claude)) == 0;
+    if (ada_open) versi_program(path_open, ver, sizeof(ver));
+    if (ada_claude) versi_program(path_claude, versi, sizeof(versi));
+    dir_konfig_opencode(d_open, sizeof(d_open));
+    dir_konfig_claude(d_claude, sizeof(d_claude));
+    char cfg_open[PATH_MAX], cfg_claude[PATH_MAX];
+    pilih_konfig_opencode(proyek, cfg_open, sizeof(cfg_open));
+    path_konfig_claude(proyek, cfg_claude, sizeof(cfg_claude));
+    int so = skill_terpasang_di(proyek, ".opencode/skills");
+    int sc = skill_terpasang_di(proyek, ".claude/skills");
+    int mo = mcp_terdaftar_opencode(proyek);
+    int mc = mcp_terdaftar_claude(proyek);
+    char nama[32][64];
+    int ns = daftar_nama_skill(nama, 32);
+    sb_puts(out, "{\"ok\":true,\"proyek\":");
+    sb_json_str(out, proyek);
+    sb_puts(out, ",\"opencode\":{\"ada\":");
+    sb_puts(out, ada_open ? "true" : "false");
+    sb_puts(out, ",\"versi\":");
+    if (ver[0]) sb_json_str(out, ver); else sb_puts(out, "null");
+    sb_puts(out, ",\"direktori_konfigurasi\":");
+    sb_puts(out, dir_ada(d_open) ? "true" : "false");
+    sb_puts(out, ",\"jalur_konfigurasi\":");
+    sb_json_str(out, d_open);
+    sb_puts(out, ",\"skill_terpasang\":");
+    sb_puts(out, so ? "true" : "false");
+    sb_puts(out, ",\"mcp_terdaftar\":");
+    sb_puts(out, mo ? "true" : "false");
+    sb_puts(out, "}");
+    sb_puts(out, ",\"claude\":{\"ada\":");
+    sb_puts(out, ada_claude ? "true" : "false");
+    sb_puts(out, ",\"versi\":");
+    if (versi[0]) sb_json_str(out, versi); else sb_puts(out, "null");
+    sb_puts(out, ",\"direktori_konfigurasi\":");
+    sb_puts(out, dir_ada(d_claude) ? "true" : "false");
+    sb_puts(out, ",\"jalur_konfigurasi\":");
+    sb_json_str(out, d_claude);
+    sb_puts(out, ",\"skill_terpasang\":");
+    sb_puts(out, sc ? "true" : "false");
+    sb_puts(out, ",\"mcp_terdaftar\":");
+    sb_puts(out, mc ? "true" : "false");
+    sb_puts(out, "}");
+    sb_printf(out, ",\"skill\":{\"jumlah\":%d,\"opencode\":%s,\"claude\":%s,\"terpasang\":%s}",
+              ns, so ? "true" : "false", sc ? "true" : "false", (so || sc) ? "true" : "false");
+    sb_printf(out, ",\"mcp\":{\"opencode\":%s,\"claude\":%s,\"terdaftar\":%s}",
+              mo ? "true" : "false", mc ? "true" : "false", (mo || mc) ? "true" : "false");
+    sb_puts(out, ",\"konfigurasi\":{\"opencode\":");
+    sb_json_str(out, cfg_open);
+    sb_puts(out, ",\"claude\":");
+    sb_json_str(out, cfg_claude);
+    sb_puts(out, "}}");
+}
+
+static int agen_gagal(const char *kode, const char *pesan, const char *saran) {
+    sb_t s;
+    sb_init(&s);
+    galat_json(&s, kode, pesan, saran, 0);
+    printf("%s\n", s.buf);
+    sb_free(&s);
+    return 1;
+}
+
+static int agen_pasang_hapus(int hapus, int argc, char **argv) {
+    if (argc < 1) return agen_gagal("E_ARGUMEN", "agen wajib: opencode|claude", "pakai: flowform agen pasang <opencode|claude> [--proyek DIR] [--dry-run] [--ya]");
+    const char *target = argv[0];
+    int is_open = strcmp(target, "opencode") == 0;
+    int is_claude = strcmp(target, "claude") == 0;
+    if (!is_open && !is_claude) return agen_gagal("E_ARGUMEN", "agen tidak dikenal (pakai opencode|claude)", "contoh: flowform agen pasang opencode --proyek .");
+    const char *proyek_arg = ".";
+    int dry = 0, ya = 0;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--proyek") == 0 && i + 1 < argc) proyek_arg = argv[++i];
+        else if (strcmp(argv[i], "--dry-run") == 0) dry = 1;
+        else if (strcmp(argv[i], "--ya") == 0) ya = 1;
+        else return agen_gagal("E_OPTION", "opsi tidak dikenal untuk agen", "pakai --proyek DIR --dry-run --ya");
+    }
+    char proyek[PATH_MAX];
+    if (!realpath(proyek_arg, proyek) || !dir_ada(proyek)) return agen_gagal("E_JALUR", "direktori proyek tidak ditemukan", "berikan --proyek DIR yang ada");
+    char cfg[PATH_MAX];
+    if (is_open) pilih_konfig_opencode(proyek, cfg, sizeof(cfg));
+    else path_konfig_claude(proyek, cfg, sizeof(cfg));
+
+    /* baca konfigurasi lama (bila ada) */
+    jval *root = NULL;
+    int ada_cfg = file_ada(cfg);
+    if (ada_cfg) {
+        size_t uk = 0;
+        char *raw = baca_penuh_path(cfg, 1024 * 1024, &uk);
+        if (!raw) return agen_gagal("E_KONFIG", "konfigurasi agen tidak dapat dibaca (melebihi 1 MiB?)", "periksa berkas konfigurasi");
+        char *bersih = is_open ? strip_jsonc(raw) : xstrdup(raw);
+        free(raw);
+        const char *err = NULL;
+        root = jp_parse(bersih, strlen(bersih), &err);
+        free(bersih);
+        if (!root || root->t != J_OBJ) {
+            jval_bebas(root);
+            return agen_gagal("E_KONFIG", "konfigurasi agen bukan objek JSON/JSONC yang valid", "perbaiki berkas konfigurasi atau cadangkan lalu hapus");
+        }
+    } else {
+        root = jv_obj_baru();
+    }
+
+    char bin[PATH_MAX + 32];
+    snprintf(bin, sizeof(bin), "%s/bin/flowform", proyek);
+    if (access(bin, X_OK) != 0) snprintf(bin, sizeof(bin), "%s/bin/flowform", akar_repo());
+    char bin_abs[PATH_MAX];
+    if (!realpath(bin, bin_abs)) salin_cap(bin_abs, sizeof(bin_abs), bin);
+
+    char lama_entry[1024] = "";
+    int perubahan = 0;
+    sb_t ringkas;
+    sb_init(&ringkas);
+    if (is_open) {
+        jval *mcp = NULL, *srv = NULL;
+        const jval *m0 = jval_obj_get(root, "mcp");
+        if (m0 && m0->t != J_OBJ) { jval_bebas(root); sb_free(&ringkas); return agen_gagal("E_KONFIG", "field mcp pada opencode.jsonc bukan objek", "perbaiki konfigurasi OpenCode"); }
+        if (!m0) { mcp = jv_obj_baru(); jv_obj_set(root, "mcp", mcp); } else mcp = (jval *)m0;
+        const jval *s0 = jval_obj_get(mcp, "servers");
+        if (s0 && s0->t != J_OBJ) { jval_bebas(root); sb_free(&ringkas); return agen_gagal("E_KONFIG", "field mcp.servers bukan objek", "perbaiki konfigurasi OpenCode"); }
+        if (!s0) { srv = jv_obj_baru(); jv_obj_set(mcp, "servers", srv); } else srv = (jval *)s0;
+        const jval *lama = jval_obj_get(srv, "flowform");
+        if (lama) { sb_t t; sb_init(&t); jval_tulis(&t, lama); salin_cap(lama_entry, sizeof(lama_entry), t.buf); sb_free(&t); }
+        if (hapus) {
+            perubahan = jv_obj_hapus(srv, "flowform");
+            if (perubahan) sb_puts(&ringkas, "hapus entri mcp.servers.flowform dari konfigurasi OpenCode");
+        } else {
+            jval *e = jv_obj_baru();
+            jv_obj_set(e, "type", jv_str("local"));
+            jval *cmd = jv_arr_baru();
+            jv_arr_push(cmd, jv_str(bin_abs));
+            jv_arr_push(cmd, jv_str("mcp"));
+            jv_arr_push(cmd, jv_str("--proyek"));
+            jv_arr_push(cmd, jv_str(proyek));
+            jv_obj_set(e, "command", cmd);
+            sb_t t; sb_init(&t); jval_tulis(&t, e);
+            const jval *lama = jval_obj_get(srv, "flowform");
+            if (!lama || strcmp(lama_entry, t.buf) != 0) perubahan = 1;
+            jv_obj_set(srv, "flowform", e);
+            sb_free(&t);
+            sb_puts(&ringkas, perubahan ? "tambah/perbarui entri mcp.servers.flowform di " : "entri mcp.servers.flowform sudah sesuai di ");
+            sb_puts(&ringkas, cfg);
+        }
+    } else {
+        const jval *srv0 = jval_obj_get(root, "mcpServers");
+        jval *srv = NULL;
+        if (srv0 && srv0->t != J_OBJ) { jval_bebas(root); sb_free(&ringkas); return agen_gagal("E_KONFIG", "field mcpServers bukan objek", "perbaiki .mcp.json"); }
+        if (!srv0) { srv = jv_obj_baru(); jv_obj_set(root, "mcpServers", srv); } else srv = (jval *)srv0;
+        const jval *lama = jval_obj_get(srv, "flowform");
+        if (lama) { sb_t t; sb_init(&t); jval_tulis(&t, lama); salin_cap(lama_entry, sizeof(lama_entry), t.buf); sb_free(&t); }
+        if (hapus) {
+            perubahan = jv_obj_hapus(srv, "flowform");
+            if (perubahan) sb_puts(&ringkas, "hapus entri mcpServers.flowform dari .mcp.json");
+        } else {
+            jval *e = jv_obj_baru();
+            jv_obj_set(e, "type", jv_str("stdio"));
+            jv_obj_set(e, "command", jv_str(bin_abs));
+            jval *args = jv_arr_baru();
+            jv_arr_push(args, jv_str("mcp"));
+            jv_arr_push(args, jv_str("--proyek"));
+            jv_arr_push(args, jv_str(proyek));
+            jv_obj_set(e, "args", args);
+            sb_t t; sb_init(&t); jval_tulis(&t, e);
+            if (!lama || strcmp(lama_entry, t.buf) != 0) perubahan = 1;
+            jv_obj_set(srv, "flowform", e);
+            sb_free(&t);
+            sb_puts(&ringkas, perubahan ? "tambah/perbarui entri mcpServers.flowform di " : "entri mcpServers.flowform sudah sesuai di ");
+            sb_puts(&ringkas, cfg);
+        }
+    }
+
+    /* skill installer */
+    char skrip[PATH_MAX + 32];
+    snprintf(skrip, sizeof(skrip), "%s/skills/install.sh", akar_repo());
+    char out_inst[4096];
+    out_inst[0] = '\0';
+    int rc_inst = 0;
+    if (file_ada(skrip)) {
+        char agen_flag[48];
+        {
+            size_t tl = strlen(target);
+            if (tl > sizeof(agen_flag) - 8) tl = sizeof(agen_flag) - 8;
+            memcpy(agen_flag, "--agen=", 7);
+            memcpy(agen_flag + 7, target, tl);
+            agen_flag[7 + tl] = '\0';
+        }
+        char *iargv[10];
+        int ai = 0;
+        iargv[ai++] = (char *)"/bin/sh";
+        iargv[ai++] = skrip;
+        iargv[ai++] = (char *)"--proyek";
+        iargv[ai++] = proyek;
+        iargv[ai++] = agen_flag;
+        if (hapus) iargv[ai++] = (char *)"--hapus";
+        if (dry) iargv[ai++] = (char *)"--dry-run";
+        iargv[ai] = NULL;
+        rc_inst = jalankan_tangkap(iargv, out_inst, sizeof(out_inst));
+    } else {
+        salin_cap(out_inst, sizeof(out_inst), "skills/install.sh tidak ditemukan di ");
+        {
+            size_t lo = strlen(out_inst);
+            salin_cap(out_inst + lo, sizeof(out_inst) - lo, akar_repo());
+        }
+        rc_inst = 1;
+    }
+    int skill_berubah = strstr(out_inst, "dry-run:") != NULL || (strstr(out_inst, "identik") == NULL && strstr(out_inst, "sudah terpasang") == NULL && strstr(out_inst, "belum terpasang") == NULL);
+    if (rc_inst != 0 && !hapus) {
+        jval_bebas(root); sb_free(&ringkas);
+        return agen_gagal("E_INSTALASI", "skills/install.sh gagal", out_inst[0] ? out_inst : "periksa izin proyek");
+    }
+
+    if (dry) {
+        sb_t out;
+        sb_init(&out);
+        sb_puts(&out, "{\"ok\":true,\"dry_run\":true,\"agen\":");
+        sb_json_str(&out, target);
+        sb_puts(&out, ",\"proyek\":");
+        sb_json_str(&out, proyek);
+        sb_puts(&out, ",\"konfigurasi\":");
+        sb_json_str(&out, cfg);
+        sb_printf(&out, ",\"perubahan\":%s,\"perubahan_skill\":%s,\"ringkasan\":[",
+                  (perubahan || skill_berubah) ? "true" : "false", skill_berubah ? "true" : "false");
+        sb_json_str(&out, ringkas.buf);
+        sb_puts(&out, "],\"skill_output\":");
+        sb_json_str(&out, out_inst);
+        sb_puts(&out, "}");
+        printf("%s\n", out.buf);
+        sb_free(&out);
+        sb_free(&ringkas);
+        jval_bebas(root);
+        return 0;
+    }
+
+    if (!hapus && (perubahan || skill_berubah) && !ya) {
+        int tty = isatty(0);
+        if (!tty) {
+            jval_bebas(root); sb_free(&ringkas);
+            return agen_gagal("E_KONFIRMASI", "pemasangan memerlukan konfirmasi (ringkasan perubahan tersedia dengan --dry-run)", "jalankan dengan --ya untuk non-interaktif");
+        }
+        fprintf(stderr, "Ringkasan perubahan:\n%s\n%s\nLanjutkan pemasangan? [y/N] ", ringkas.buf, out_inst);
+        fflush(stderr);
+        char jawab[16] = "";
+        if (!fgets(jawab, sizeof(jawab), stdin) || (jawab[0] != 'y' && jawab[0] != 'Y')) {
+            jval_bebas(root); sb_free(&ringkas);
+            return agen_gagal("E_DIBATALKAN", "pemasangan dibatalkan pengguna", "jalankan lagi bila ingin memasang");
+        }
+    }
+
+    char cadangan[PATH_MAX * 2 + 32] = "";
+    int ditulis = 0;
+    if (perubahan) {
+        if (ada_cfg) {
+            char cap[32];
+            cap_waktu(cap, sizeof(cap));
+            snprintf(cadangan, sizeof(cadangan), "%s.bak.%s", cfg, cap);
+            int n = 0;
+            while (file_ada(cadangan) && n < 100) {
+                n++;
+                snprintf(cadangan, sizeof(cadangan), "%s.bak.%s-%03d", cfg, cap, n);
+            }
+            size_t uk = 0;
+            char *raw = baca_penuh_path(cfg, 1024 * 1024, &uk);
+            if (raw) { (void)mcp_tulis_atomik(cadangan, raw, uk, 0644); free(raw); }
+        }
+        sb_t js;
+        sb_init(&js);
+        jval_tulis(&js, root);
+        sb_putc(&js, '\n');
+        if (mcp_tulis_atomik(cfg, js.buf, js.len, 0644) != 0) {
+            sb_free(&js); jval_bebas(root); sb_free(&ringkas);
+            return agen_gagal("E_TULIS", "gagal menulis konfigurasi agen", "periksa izin berkas konfigurasi");
+        }
+        sb_free(&js);
+        ditulis = 1;
+    }
+
+    sb_t out;
+    sb_init(&out);
+    sb_puts(&out, "{\"ok\":true,\"dry_run\":false,\"agen\":");
+    sb_json_str(&out, target);
+    sb_puts(&out, ",\"proyek\":");
+    sb_json_str(&out, proyek);
+    sb_puts(&out, ",\"konfigurasi\":");
+    sb_json_str(&out, cfg);
+    sb_printf(&out, ",\"perubahan\":%s,\"ditulis\":%s,\"perubahan_skill\":%s,\"cadangan\":",
+              (perubahan || skill_berubah) ? "true" : "false", ditulis ? "true" : "false", skill_berubah ? "true" : "false");
+    if (cadangan[0]) sb_json_str(&out, cadangan); else sb_puts(&out, "null");
+    sb_puts(&out, ",\"ringkasan\":[");
+    sb_json_str(&out, ringkas.buf);
+    sb_puts(&out, "],\"skill_output\":");
+    sb_json_str(&out, out_inst);
+    sb_puts(&out, "}");
+    printf("%s\n", out.buf);
+    sb_free(&out);
+    sb_free(&ringkas);
+    jval_bebas(root);
+    return 0;
+}
+
+/* =====================================================================
  * Titik masuk subperintah: flowformd mcp --proyek DIR | agen ...
  * ===================================================================== */
 static void usage_mcp(FILE *f) {
@@ -2672,7 +3272,25 @@ int flowform_subperintah(int argc, char **argv) {
         return mcp_jalan(rp);
     }
     if (strcmp(argv[0], "agen") == 0) {
-        fprintf(stderr, "flowform agen: belum tersedia pada tahap F3.1\n");
+        if (argc < 2) { fprintf(stderr, "pemakaian: flowform agen status|pasang|hapus ...\n"); return 2; }
+        if (strcmp(argv[1], "status") == 0) {
+            const char *proyek = ".";
+            for (int i = 2; i < argc; i++) {
+                if (strcmp(argv[i], "--proyek") == 0 && i + 1 < argc) proyek = argv[++i];
+                else { return agen_gagal("E_OPTION", "opsi tidak dikenal untuk agen status", "pakai --proyek DIR"); }
+            }
+            char rp[PATH_MAX];
+            if (!realpath(proyek, rp) || !dir_ada(rp)) return agen_gagal("E_JALUR", "direktori proyek tidak ditemukan", "berikan --proyek DIR yang ada");
+            sb_t out;
+            sb_init(&out);
+            agen_status_json(rp, &out);
+            printf("%s\n", out.buf);
+            sb_free(&out);
+            return 0;
+        }
+        if (strcmp(argv[1], "pasang") == 0) return agen_pasang_hapus(0, argc - 2, argv + 2);
+        if (strcmp(argv[1], "hapus") == 0) return agen_pasang_hapus(1, argc - 2, argv + 2);
+        fprintf(stderr, "flowform agen: subperintah tidak dikenal: %s\n", argv[1]);
         return 2;
     }
     usage_mcp(stderr);
