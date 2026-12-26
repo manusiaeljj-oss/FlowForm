@@ -85,7 +85,7 @@ try {
   if (!ringkas.trim()) throw new Error('ringkasan pemasangan kosong');
   if (fs.existsSync(path.join(tmp, 'opencode.jsonc'))) throw new Error('dry-run menulis opencode.jsonc');
   await page.click('#agen-batal');
-  await page.waitForSelector('#agen-konfirmasi.hidden');
+  await page.waitForFunction(() => document.getElementById('agen-konfirmasi').classList.contains('hidden'));
 
   // cek overflow lebar 1000
   const overflow1000 = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
