@@ -49,8 +49,8 @@
 
       <div class="mode-switch" role="group" aria-label="Mode fisika">
         <button type="button" class="mode-btn active" id="mode-physics" aria-pressed="true" title="Mode bawaan; fisika analitik penuh menyusul Fase 5">Real Physics</button>
-        <button type="button" class="mode-btn" id="mode-artistic" disabled title="Rencana Fase 5">
-          <svg class="icon"><use href="#i-lock"/></svg>Artistic<span class="tag-plan">Rencana</span>
+        <button type="button" class="mode-btn" id="mode-artistic" disabled title="Mode Artistic belum tersedia — lihat Peta jalan (Fase 5)">
+          <svg class="icon"><use href="#i-lock"/></svg>Artistic
         </button>
       </div>
 
@@ -94,29 +94,6 @@
           <ul id="skill-list" class="skill-list"></ul>
         </section>
 
-        <section class="section section-quiet">
-          <header class="section-head">
-            <h2>Community Plugins</h2>
-            <span class="tag tag-plan">Rencana Fase 7</span>
-          </header>
-          <p class="section-desc">Registry modul komunitas dengan gerbang "modul murni" belum tersedia.</p>
-          <button type="button" class="btn btn-ghost btn-small" disabled><svg class="icon"><use href="#i-lock"/></svg>Rencana</button>
-        </section>
-
-        <section class="section section-quiet">
-          <header class="section-head">
-            <h2>Periodic Elements</h2>
-            <span class="tag tag-plan">Rencana Fase 5</span>
-          </header>
-          <div class="elements" aria-label="Pilihan cepat unsur (belum aktif)">
-            <button type="button" class="el" disabled title="Rencana Fase 5">Al</button>
-            <button type="button" class="el" disabled title="Rencana Fase 5">Fe</button>
-            <button type="button" class="el" disabled title="Rencana Fase 5">Ti</button>
-            <button type="button" class="el" disabled title="Rencana Fase 5">H₂O</button>
-          </div>
-          <p class="section-desc">Dataset unsur periodik bersumber menyusul di Fase 5.</p>
-        </section>
-
         <section class="section section-grow">
           <header class="section-head">
             <h2>.alir Code Tree</h2>
@@ -132,6 +109,25 @@
             <span class="tag tag-ok"><i class="dot"></i>Bersumber</span>
           </header>
           <ul id="material-list" class="material-list"></ul>
+        </section>
+
+        <section class="section section-quiet section-roadmap">
+          <details class="roadmap" id="peta-jalan">
+            <summary>
+              <span class="roadmap-title">Peta jalan</span>
+              <span class="roadmap-count">6 tahap</span>
+              <svg class="icon roadmap-chevron"><use href="#i-chevron-down"/></svg>
+            </summary>
+            <ul class="roadmap-list">
+              <li><span>Agen MCP &amp; chat</span><em>Fase 3</em></li>
+              <li><span>Graf node &amp; bypass</span><em>Fase 4</em></li>
+              <li><span>Mode Artistic &amp; fisika</span><em>Fase 5</em></li>
+              <li><span>Unsur periodik</span><em>Fase 5</em></li>
+              <li><span>Simulasi dinamis</span><em>Fase 6</em></li>
+              <li><span>Registry komunitas</span><em>Fase 7</em></li>
+            </ul>
+            <p class="roadmap-note">BYOK (kunci model) ditunda. Fitur di atas belum tersedia.</p>
+          </details>
         </section>
       </aside>
 
@@ -224,14 +220,6 @@
 
       <!-- KANAN -->
       <aside class="panel panel-right" id="panel-right" aria-label="Panel kanan">
-        <section class="section section-quiet agent-stub">
-          <header class="section-head">
-            <h2>AI Agent</h2>
-            <span class="tag tag-plan">Rencana Fase 3</span>
-          </header>
-          <p class="section-desc">Panel agen (OpenCode / Claude Code via MCP) hadir setelah Fase 3. Belum ada klien LLM di UI ini.</p>
-        </section>
-
         <section class="section section-grow inspector">
           <header class="section-head">
             <h2><svg class="icon section-icon"><use href="#i-sliders"/></svg>Parametric Inspector</h2>

@@ -944,3 +944,68 @@ body.resizing #viewport canvas { cursor: col-resize; }
     scroll-behavior: auto !important;
   }
 }
+
+/* ================= Peta jalan (satu seksi, dilipat bawaan) ================= */
+.section-roadmap { padding-top: 10px; padding-bottom: 10px; }
+.roadmap summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  color: #9eafc3;
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 24px;
+  border-radius: 5px;
+}
+.roadmap summary::-webkit-details-marker { display: none; }
+.roadmap summary:hover { color: var(--text); }
+.roadmap-title { flex: none; }
+.roadmap-count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--faint);
+  margin-left: auto;
+}
+.roadmap-chevron {
+  width: 12px;
+  height: 12px;
+  color: var(--faint);
+  transition: transform 0.18s var(--ease);
+  order: 3;
+}
+.roadmap[open] .roadmap-chevron { transform: rotate(180deg); }
+.roadmap-list {
+  list-style: none;
+  margin: 9px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.roadmap-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 11.5px;
+  color: #96a7bc;
+  white-space: nowrap;
+}
+.roadmap-list li span { overflow: hidden; text-overflow: ellipsis; }
+.roadmap-list li em {
+  flex: none;
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #b8a577;
+}
+.roadmap-note {
+  margin: 8px 0 0;
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
