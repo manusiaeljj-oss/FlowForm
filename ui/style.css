@@ -79,17 +79,22 @@
   --danger-text: #F3C6C6;
 
   /* ---- Tipografi ---- */
-  --font-ui: "Inter", "SF Pro Text", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
-  --font-code: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-code: "JetBrains Mono", "Fira Code", monospace;
   --font-sans: var(--font-ui);
   --font-mono: var(--font-code);
+  --text-header: #8E929B;   /* judul seksi/grup */
+  --text-ui: #E2E4E9;       /* item file & nama parameter */
+  --text-number: #F3F4F6;   /* nilai angka */
+  --text-unit: #6B7280;     /* satuan mm */
+  --status-sep: #2E3138;    /* pemisah vertikal status bar */
 
   /* ---- Bentuk & gerak ---- */
   --r-sm: 2px;
   --r-md: 3px;
   --r-lg: 4px;
   --ribbon-w: 40px;
-  --statusbar-h: 24px;
+  --statusbar-h: 26px;
   --doc-tab-h: 36px;
   --crumb-h: 28px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -102,13 +107,14 @@ html, body { height: 100%; margin: 0; }
 body {
   background: var(--bg-0);
   color: var(--text-primary);
-  font-family: var(--font-ui);
+  font-family: var(--font-sans);
   font-size: 12.5px;
   line-height: 1.4;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  font-kerning: normal;
 }
 
 body.resizing { cursor: col-resize; user-select: none; -webkit-user-select: none; }
@@ -248,16 +254,17 @@ button:disabled { cursor: not-allowed; }
   border-bottom: 1px solid var(--line);
 }
 .pane-title {
-  font-size: 10.5px;
+  font-family: var(--font-sans);
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--text-header);
   white-space: nowrap;
 }
 .count {
-  font-family: var(--font-mono);
-  font-size: 10px;
+  font-family: var(--font-sans);
+  font-size: 11px;
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -286,20 +293,22 @@ button:disabled { cursor: not-allowed; }
   border: 0;
   border-left: 2px solid transparent;
   border-radius: 0;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 12px;
+  color: var(--text-ui);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 400;
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.tree-list li button .icon { width: 13px; height: 13px; color: var(--text-faint); }
-.tree-list li button:hover { background: var(--bg-3); color: var(--text-primary); }
+.tree-list li button .icon { width: 14px; height: 14px; color: var(--text-faint); }
+.tree-list li button:hover { background: var(--bg-3); color: var(--text-ui); }
 .tree-list li button.active {
   background: var(--bg-3);
   border-left-color: var(--accent);
-  color: var(--text-primary);
+  color: var(--text-ui);
+  font-weight: 500;
 }
 .tree-list li button.active .icon { color: var(--accent-text); }
 
@@ -309,12 +318,13 @@ button:disabled { cursor: not-allowed; }
   align-items: center;
   gap: 6px;
   padding: 0 10px 0 12px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-ui);
 }
-.skill-item:hover { background: var(--bg-3); color: var(--text-primary); }
-.skill-item strong { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skill-item:hover { background: var(--bg-3); color: var(--text-ui); }
+.skill-item strong { font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .skill-item span { display: none; }
 
 .material-list li {
@@ -323,8 +333,10 @@ button:disabled { cursor: not-allowed; }
   align-items: center;
   gap: 7px;
   padding: 0 10px 0 12px;
-  font-size: 12px;
-  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-ui);
 }
 .material-list li:hover { background: var(--bg-3); }
 .material-swatch {
@@ -340,13 +352,13 @@ button:disabled { cursor: not-allowed; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 500;
-  color: var(--text-primary);
+  font-weight: 400;
+  color: var(--text-ui);
 }
 .material-densitas {
   flex: none;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -436,7 +448,8 @@ button:disabled { cursor: not-allowed; }
   border-right: 1px solid var(--line);
   border-radius: 0;
   color: var(--text-muted);
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
   font-weight: 500;
   white-space: nowrap;
   position: relative;
@@ -495,9 +508,10 @@ button:disabled { cursor: not-allowed; }
 .crumb { white-space: nowrap; }
 .crumb-sep { color: #5C6068; }
 .crumb-file {
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  color: var(--text-ui);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -801,14 +815,15 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10.5px;
+  font-family: var(--font-sans);
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--text-header);
   white-space: nowrap;
 }
-.section-icon { width: 12px; height: 12px; color: var(--text-muted); }
+.section-icon { width: 12px; height: 12px; color: var(--text-header); }
 
 .inspector-head {
   height: 28px;
@@ -844,27 +859,33 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
 #params > p.muted { padding: 10px; }
 
 .param-group { margin: 0; }
+.param-group + .param-group {
+  margin-top: 10px;
+  border-top: 1px solid var(--border-soft);
+}
 .param-group-title {
-  height: 22px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
   margin: 0;
-  padding: 0 10px;
+  padding: 8px 10px 0;
   background: var(--bg-2);
   border-bottom: 1px solid var(--border-soft);
-  font-size: 10px;
+  font-family: var(--font-sans);
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--text-faint);
+  color: var(--text-header);
 }
 .param-group-count {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 400;
   color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
 }
 
 .param-row {
@@ -875,9 +896,9 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
 .param-head {
   height: 28px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 46px 42px 18px 18px;
+  grid-template-columns: minmax(0, 1fr) 44px 42px 18px 18px;
   align-items: center;
-  column-gap: 4px;
+  column-gap: 3px;
   min-width: 0;
 }
 .param-head label {
@@ -885,13 +906,14 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-ui);
   cursor: default;
 }
-.param-head label:hover { color: var(--text-primary); }
+.param-head label:hover { color: #FFFFFF; }
+.param-row:focus-within .param-head label { color: #FFFFFF; font-weight: 500; }
 
 .param-range {
   width: 100%;
@@ -914,12 +936,13 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
   background: var(--input-bg);
   border: 1px solid var(--line);
   border-radius: 2px;
-  color: var(--text-primary);
+  color: var(--text-number);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
   line-height: 20px;
 }
 .param-number:hover { border-color: var(--line-strong); }
@@ -935,8 +958,9 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
 .param-satuan {
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 9.5px;
-  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-unit);
   white-space: nowrap;
   text-align: left;
 }
@@ -970,13 +994,13 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
 }
 .param-foot {
   flex: none;
-  min-height: 22px;
+  min-height: 24px;
   display: flex;
   align-items: center;
   padding: 4px 10px;
   border-top: 1px solid var(--line);
-  font-family: var(--font-mono);
-  font-size: 10px;
+  font-family: var(--font-sans);
+  font-size: 11px;
   color: var(--text-faint);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1097,7 +1121,7 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
 /* ---------- Mobile tabs (hidden on desktop) ---------- */
 .mobile-tabs { display: none; }
 
-/* ---------- Obsidian Status Bar (24px) ---------- */
+/* ---------- Obsidian Status Bar (26px) ---------- */
 .statusbar {
   flex: 0 0 var(--statusbar-h);
   height: var(--statusbar-h);
@@ -1109,7 +1133,9 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
   background: var(--ribbon-bg);
   border-top: 1px solid var(--line);
   color: var(--text-muted);
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
   overflow: hidden;
   white-space: nowrap;
 }
@@ -1121,16 +1147,16 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 16px;
+  height: 18px;
   padding: 0 8px;
-  border-left: 1px solid var(--line);
+  border-left: 1px solid var(--status-sep);
   font-variant-numeric: tabular-nums;
 }
 .status-left .status-item:first-child { padding-left: 0; border-left: 0; }
 .status-right .status-item:last-child { padding-right: 0; }
 .status-key { color: var(--text-faint); }
 .statusbar strong { font-weight: 500; color: var(--text-primary); }
-.hud-name { font-family: var(--font-mono); font-size: 11px; color: var(--text-primary); }
+.hud-name { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-number); }
 .status-dot {
   width: 6px;
   height: 6px;
@@ -1143,10 +1169,10 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
 .hud-status.is-warn strong { color: var(--warn-text); }
 .hud-status.is-error .status-dot { background: var(--danger); }
 .hud-status.is-error strong { color: var(--danger-text); }
-.hud-thickness { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-faint); }
+.hud-thickness { font-family: var(--font-mono); font-size: 11px; color: var(--text-faint); }
 #hud-dimensi {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-muted);
 }
 .status-warning {
@@ -1156,7 +1182,7 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
   min-width: 0;
   overflow: hidden;
   color: var(--warn-text);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 .status-warning span {
   min-width: 0;
@@ -1165,7 +1191,7 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
   white-space: nowrap;
 }
 .status-warning span + span { display: none; }
-#status-tris, #status-bahan, #build-info { font-family: var(--font-mono); font-size: 10.5px; }
+#status-tris, #status-bahan, #build-info { font-family: var(--font-mono); font-size: 11.5px; }
 #status-tris { color: var(--text-secondary); }
 .status-tris .status-key { display: none; }
 #status-bahan { color: var(--text-primary); }
@@ -1176,11 +1202,8 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
    ===================================================================== */
 
 /* Desktop lebar: rapatkan status bar sekunder agar tidak meluap */
-@media (max-width: 1360px) {
-  .status-dims { display: none; }
-}
-@media (max-width: 1160px) {
-  .status-build { display: none; }
+@media (max-width: 1500px) {
+  .status-dims, .status-build { display: none; }
 }
 
 /* ---------- Tablet 700–1099px: viewport di atas, panel berdampingan ---------- */
@@ -1333,15 +1356,15 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
   .param-foot { white-space: nowrap; }
   .inspector-head { height: 30px; }
   .param-head { height: 30px; grid-template-columns: minmax(0, 1fr) 64px 50px 20px 22px; column-gap: 5px; }
-  .param-head label { font-size: 11.5px; }
-  .param-number { height: 24px; font-size: 11.5px; line-height: 22px; }
-  .param-satuan { font-size: 10px; }
+  .param-head label { font-size: 13px; }
+  .param-number { height: 24px; font-size: 12.5px; line-height: 22px; }
+  .param-satuan { font-size: 11px; }
   .param-reset { width: 22px; height: 22px; }
   .param-reset .icon { width: 12px; height: 12px; }
   .export-section { padding: 8px 10px 10px !important; }
 
   /* Status bar ponsel: hanya indikator inti + peringatan */
-  .statusbar { gap: 6px; padding: 0 6px; font-size: 10.5px; }
+  .statusbar { gap: 6px; padding: 0 6px; font-size: 11.5px; }
   .status-mesh .status-key,
   .hud-status,
   .status-massa,
@@ -1351,6 +1374,10 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
   .status-item { padding: 0 6px; }
   .status-left .status-item:first-child { padding-left: 0; }
   .status-warning { padding-right: 6px; }
+}
+
+@media (max-width: 430px) {
+  .status-bahan .status-key { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
