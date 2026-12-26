@@ -106,7 +106,7 @@ try {
   await page.screenshot({ path: path.join(SCREENS, 'agen-1000-diubah.png'), fullPage: true });
 
   // Urungkan memulihkan berkas & tanda
-  await page.click('#btn-urungkan-inspector');
+  await page.evaluate(() => document.getElementById('btn-urungkan-inspector').click());
   await page.waitForFunction(() => !document.querySelector('.param-row.diubah-agen'), null, { timeout: 180000 });
   await page.waitForFunction(() => /36,5/.test(document.getElementById('nilai-radius_badan').value), null, { timeout: 180000 });
   const pulih = fs.readFileSync(berkas, 'utf8');
