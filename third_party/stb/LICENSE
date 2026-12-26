@@ -1,0 +1,8 @@
+SPDX-License-Identifier: MIT
+stb_truetype.h — Sean Barrett / stb project (https://github.com/nothings/stb)
+
+This software is dual-licensed to the public domain and under the following
+license: you are granted a perpetual, irrevocable license to copy, modify,
+publish, and distribute this file as you see fit.
+
+Public Domain / MIT (dual). See the full notice at the end of stb_truetype.h.

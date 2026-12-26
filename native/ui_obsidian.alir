@@ -1,0 +1,1692 @@
+# ui_obsidian.alir - engine UI immediate-mode murni Alir (dialek v0.2 seed).
+#
+# Tema Obsidian Dark Matte + workstation CAD. Seluruh tata letak, warna, teks,
+# hit-test, slider presisi satu baris, state tab/sidebar, dan format angka ada
+# di berkas ini. Panggilan ffios_* hanya menggambar primitif 2D/3D ke GPU.
+# Lihat docs/adr/0007-native-cad-sdl.md.
+
+# =====================================================================
+# Tema (Obsidian Dark Matte; warna datar 0xRRGGBB dalam desimal karena
+# dialek seed tidak mengenal literal heksadesimal)
+# =====================================================================
+state WARNA_KANVAS: int = 1973790;        # #1E1E1E
+state WARNA_PANEL: int = 1579291;         # #18191B
+state WARNA_RIBBON: int = 1316119;        # #141517
+state WARNA_HOVER: int = 2434859;         # #25272B
+state WARNA_BORDER: int = 2763824;        # #2A2C30
+state WARNA_BORDER_LEMBUT: int = 2303273; # #232529
+state WARNA_BARIS_AKTIF: int = 2040101;   # #1F2125
+state WARNA_TEKS: int = 15132907;         # #E6E8EB
+state WARNA_TEKS_UI: int = 14869737;      # #E2E4E9
+state WARNA_HEADER: int = 9343643;        # #8E929B
+state WARNA_FAINT: int = 9409693;         # #8F949D
+state WARNA_MUTED: int = 10725552;        # #A3A8B0
+state WARNA_SUBTEKS: int = 13225427;      # #C9CDD3
+state WARNA_AKSEN: int = 8351218;         # #7F6DF2
+state WARNA_AKSEN_TERANG: int = 9272821;  # #8D7DF5
+state WARNA_AKSEN_TEKS: int = 10984439;   # #A79BF7
+state WARNA_AKSEN_SOFT: int = 2564664;    # #272238
+state WARNA_AKSEN_GARIS: int = 4931488;   # #4B3FA0
+state WARNA_ANGKA: int = 15987958;        # #F3F4F6
+state WARNA_UNIT: int = 7041664;          # #6B7280
+state WARNA_INPUT: int = 1316119;         # #141517
+state WARNA_TOMBOL: int = 2237480;        # #222428
+state WARNA_TOMBOL_AKTIF: int = 3027254;  # #2E3136
+state WARNA_TINTA_AKSEN: int = 855058;    # #0D0C12
+state WARNA_OK: int = 8176794;            # #7CC49A
+state WARNA_WARN: int = 14725468;         # #E0B15C
+state WARNA_WARN_TEKS: int = 15254141;    # #E8C27D
+state WARNA_DANGER: int = 15764106;       # #F08A8A
+state WARNA_SEP_STATUS: int = 3027256;    # #2E3138
+state WARNA_PUTIH: int = 16777215;
+state WARNA_HITAM: int = 0;
+
+# =====================================================================
+# Konstanta layout
+# =====================================================================
+state RIBBON_W: int = 40;
+state SIDEBAR_W: int = 230;
+state INSPECTOR_W: int = 260;
+state TABBAR_H: int = 36;
+state CRUMB_H: int = 28;
+state STATUS_H: int = 24;
+state ROW_H: int = 28;
+state HEAD_H: int = 28;
+state JUMLAH_PARAM: int = 9;
+
+# =====================================================================
+# State UI
+# =====================================================================
+state sidebar_lipat: int = 0;
+state tampilan_kiri: int = 0;        # 0 Explorer, 1 Materials, 2 AI Skills
+state berkas_aktif: int = 0;         # 0 examples/botol.alir, 1 examples/braket.alir
+state pengaturan_terbuka: int = 0;
+state slider_aktif: int = -1;
+state drag_viewport: int = 0;
+state drag_x: int = 0;
+state drag_y: int = 0;
+state kamera_theta: int = 32000;     # mili-derajat
+state kamera_phi: int = 18000;
+state kamera_zoom: int = 1000;       # 1000 = 1x
+state tampilan_kamera: int = 4;      # 0 depan,1 atas,2 kanan,3 iso,4 fit
+state mode_wireframe: int = 0;
+state mode_edges: int = 0;
+state putar_otomatis: int = 0;
+state generasi: int = 0;
+state waktu_bangun_ms: int = 42;
+state ekspor_selesai: int = 0;
+state format_idx: int = 0;           # 0 STL, 1 OBJ, 2 GLB
+state resolusi_idx: int = 3;         # 64^3
+
+# Input frame (diisi ui_baca_input)
+state M_X: int = 0;
+state M_Y: int = 0;
+state M_DOWN: int = 0;
+state M_CLICK: int = 0;
+state M_RELEASE: int = 0;
+state M_WHEEL: int = 0;
+
+# Parameter fixed-point mili-mm
+state P_NILAI: int[9] = {36500, 125000, 5000, 14000, 25000, 35000, 20000, 7000, 2200};
+state P_MIN: int[9] = {25000, 80000, 2000, 10000, 15000, 10000, 12000, 3000, 1000};
+state P_MAX: int[9] = {55000, 160000, 8000, 24000, 45000, 50000, 40000, 14000, 4000};
+state P_LANGKAH: int[9] = {500, 1000, 250, 500, 1000, 1000, 500, 250, 100};
+state P_AWAL: int[9] = {36500, 125000, 5000, 14000, 25000, 35000, 20000, 7000, 2200};
+
+state RESOLUSI: int[5] = {24, 32, 48, 64, 96};
+
+# String statis UTF-8 (seed hanya menerima literal ASCII; byte dirakit sekali
+# di ui_init, bukan di loop frame -> loop UI bebas alokasi per frame).
+state S_SUP3: teks = "";
+state S_TITIK: teks = "";
+state S_CM3: teks = "";
+state S_GCM3: teks = "";
+state S_HINT: teks = "";
+state S_META0: teks = "";
+state S_META1: teks = "";
+state S_RES0: teks = "";
+state S_RES1: teks = "";
+state S_RES2: teks = "";
+state S_RES3: teks = "";
+state S_RES4: teks = "";
+
+# =====================================================================
+# Primitif gambar 2D murni (memanggil FFI OS)
+# =====================================================================
+fungsi gambar_kotak(x: int, y: int, w: int, h: int, warna: int) -> int {
+    ffios_kotak(x, y, w, h, warna);
+    kembali 0;
+}
+
+fungsi gambar_garis_1px(x1: int, y1: int, x2: int, y2: int, warna: int) -> int {
+    ffios_garis(x1, y1, x2, y2, warna);
+    kembali 0;
+}
+
+fungsi gambar_teks(x: int, y: int, s: teks, px: int, warna: int, rata: int, font: int) -> int {
+    state w: int = 0;
+    w = ffios_teks(x, y, s, px, warna, rata, font);
+    kembali w;
+}
+
+fungsi ui_lebar(s: teks, px: int, font: int) -> int {
+    state w: int = 0;
+    w = ffios_lebar_teks(s, px, font);
+    kembali w;
+}
+
+fungsi cek_interaksi_rect(x: int, y: int, w: int, h: int) -> int {
+    jika (M_X >= x && M_X < x + w && M_Y >= y && M_Y < y + h) { kembali 1; }
+    kembali 0;
+}
+
+fungsi ui_klik_rect(x: int, y: int, w: int, h: int) -> int {
+    state di: int = 0;
+    di = cek_interaksi_rect(x, y, w, h);
+    jika (M_CLICK == 1 && di == 1) { kembali 1; }
+    kembali 0;
+}
+
+fungsi ui_teks_y(y: int, h: int, px: int) -> int {
+    kembali y + h / 2 - (px * 72) / 100;
+}
+
+fungsi ui_sep_v(x: int, y: int, h: int, warna: int) -> int {
+    gambar_garis_1px(x, y, x, y + h, warna);
+    kembali 0;
+}
+
+fungsi ui_sep_h(x: int, y: int, w: int, warna: int) -> int {
+    gambar_garis_1px(x, y, x + w, y, warna);
+    kembali 0;
+}
+
+fungsi ui_bingkai(x: int, y: int, w: int, h: int, warna: int) -> int {
+    gambar_kotak(x, y, w, 1, warna);
+    gambar_kotak(x, y + h - 1, w, 1, warna);
+    gambar_kotak(x, y, 1, h, warna);
+    gambar_kotak(x + w - 1, y, 1, h, warna);
+    kembali 0;
+}
+
+# =====================================================================
+# Format angka murni Alir
+# =====================================================================
+fungsi ui_angka_ke_teks(nilai: int) -> teks {
+    state buf: int[24];
+    state tmp: int[24];
+    state n: int = nilai;
+    state i: int = 0;
+    state j: int = 0;
+    jika (n == 0) {
+        buf[0] = 48;
+        kembali teks_dari_arr(buf, 0, 1);
+    }
+    jika (n < 0) {
+        buf[0] = 45;
+        i = 1;
+        n = 0 - n;
+    }
+    selama (n > 0) {
+        tmp[j] = 48 + n % 10;
+        n = n / 10;
+        j = j + 1;
+    }
+    selama (j > 0) {
+        j = j - 1;
+        buf[i] = tmp[j];
+        i = i + 1;
+    }
+    kembali teks_dari_arr(buf, 0, i);
+}
+
+fungsi ui_format_desimal(nilai: int, digit: int) -> teks {
+    state skala: int = 1;
+    state n: int = nilai;
+    state neg: int = 0;
+    state i: int = 0;
+    state bulat: int = 0;
+    state pecahan: int = 0;
+    state tb: teks = "";
+    state buf: int[16];
+    state j: int = 0;
+    state p: int = 0;
+    state d: int = 0;
+    state tf: teks = "";
+    state hasil: teks = "";
+    selama (i < digit) {
+        skala = skala * 10;
+        i = i + 1;
+    }
+    jika (n < 0) {
+        neg = 1;
+        n = 0 - n;
+    }
+    bulat = n / skala;
+    pecahan = n % skala;
+    tb = ui_angka_ke_teks(bulat);
+    jika (pecahan == 0) {
+        jika (neg == 1) { kembali teks_gabung("-", tb); }
+        kembali tb;
+    }
+    p = skala / 10;
+    selama (j < digit) {
+        d = pecahan / p;
+        buf[j] = 48 + d;
+        pecahan = pecahan % p;
+        p = p / 10;
+        j = j + 1;
+    }
+    selama (j > 0 && buf[j - 1] == 48) {
+        j = j - 1;
+    }
+    tf = teks_dari_arr(buf, 0, j);
+    hasil = teks_gabung(tb, ",");
+    hasil = teks_gabung(hasil, tf);
+    jika (neg == 1) { hasil = teks_gabung("-", hasil); }
+    kembali hasil;
+}
+
+fungsi ui_format_ribuan(nilai: int) -> teks {
+    state buf: int[32];
+    state tmp: int[24];
+    state n: int = nilai;
+    state j: int = 0;
+    state i: int = 0;
+    state k: int = 0;
+    jika (n == 0) {
+        buf[0] = 48;
+        kembali teks_dari_arr(buf, 0, 1);
+    }
+    jika (n < 0) {
+        buf[0] = 45;
+        i = 1;
+        n = 0 - n;
+    }
+    selama (n > 0) {
+        tmp[j] = 48 + n % 10;
+        n = n / 10;
+        j = j + 1;
+    }
+    state idx: int = j - 1;
+    selama (idx >= 0) {
+        jika (k > 0 && (idx + 1) % 3 == 0 && idx + 1 != j) {
+            buf[i] = 46;
+            i = i + 1;
+        }
+        buf[i] = tmp[idx];
+        i = i + 1;
+        k = k + 1;
+        idx = idx - 1;
+    }
+    kembali teks_dari_arr(buf, 0, i);
+}
+
+fungsi ui_digit_teks(d: int) -> teks {
+    jika (d == 0) { kembali "0"; }
+    jika (d == 1) { kembali "1"; }
+    jika (d == 2) { kembali "2"; }
+    jika (d == 3) { kembali "3"; }
+    jika (d == 4) { kembali "4"; }
+    jika (d == 5) { kembali "5"; }
+    jika (d == 6) { kembali "6"; }
+    jika (d == 7) { kembali "7"; }
+    jika (d == 8) { kembali "8"; }
+    kembali "9";
+}
+
+fungsi ui_jumlah_digit(nilai: int) -> int {
+    state n: int = nilai;
+    state nd: int = 1;
+    jika (n < 0) { n = 0 - n; }
+    selama (n >= 10) {
+        n = n / 10;
+        nd = nd + 1;
+    }
+    kembali nd;
+}
+
+# Lebar teks angka desimal (tanpa alokasi teks) memakai font monospace.
+fungsi ui_lebar_desimal(nilai: int, digit: int, px: int, font: int) -> int {
+    state neg: int = 0;
+    state n: int = nilai;
+    state skala: int = 1;
+    state i: int = 0;
+    state bulat: int = 0;
+    state pecahan: int = 0;
+    state nd: int = 0;
+    state nf: int = 0;
+    state p: int = 0;
+    state rem: int = 0;
+    state j: int = 0;
+    state d: int = 0;
+    state wd: int = 0;
+    state wk: int = 0;
+    state w: int = 0;
+    state buf: int[16];
+    jika (n < 0) { neg = 1; n = 0 - n; }
+    selama (i < digit) { skala = skala * 10; i = i + 1; }
+    bulat = n / skala;
+    pecahan = n % skala;
+    nd = ui_jumlah_digit(bulat);
+    jika (pecahan != 0) {
+        p = skala / 10;
+        rem = pecahan;
+        j = 0;
+        selama (j < digit) {
+            d = rem / p;
+            buf[j] = d;
+            rem = rem % p;
+            p = p / 10;
+            j = j + 1;
+        }
+        selama (j > 0 && buf[j - 1] == 0) { j = j - 1; }
+        nf = j;
+    }
+    wd = ui_lebar("0", px, font);
+    wk = ui_lebar(",", px, font);
+    w = nd * wd;
+    jika (nf > 0) { w = w + wk + nf * wd; }
+    jika (neg == 1) { w = w + ui_lebar("-", px, font); }
+    kembali w;
+}
+
+fungsi ui_lebar_ribuan(nilai: int, px: int, font: int) -> int {
+    state nd: int = 0;
+    state sep: int = 0;
+    state wd: int = 0;
+    state ws: int = 0;
+    nd = ui_jumlah_digit(nilai);
+    sep = (nd - 1) / 3;
+    wd = ui_lebar("0", px, font);
+    ws = ui_lebar(".", px, font);
+    kembali nd * wd + sep * ws;
+}
+
+# Gambar angka desimal langsung per digit (tabular-nums murni Alir, tanpa
+# teks_gabung/teks_dari_arr di hot path). Mengembalikan lebar total (px).
+fungsi ui_gambar_desimal(x: int, y: int, nilai: int, digit: int, px: int, warna: int, font: int, rata: int) -> int {
+    state w: int = 0;
+    state cur: int = x;
+    state neg: int = 0;
+    state n: int = nilai;
+    state skala: int = 1;
+    state i: int = 0;
+    state bulat: int = 0;
+    state pecahan: int = 0;
+    state nd: int = 0;
+    state nf: int = 0;
+    state p: int = 0;
+    state rem: int = 0;
+    state j: int = 0;
+    state d: int = 0;
+    state wd: int = 0;
+    state wk: int = 0;
+    state div: int = 1;
+    state k: int = 1;
+    state buf: int[16];
+    w = ui_lebar_desimal(nilai, digit, px, font);
+    cur = x;
+    jika (rata == 1) { cur = x - w / 2; }
+    selain jika (rata == 2) { cur = x - w; }
+    jika (n < 0) { neg = 1; n = 0 - n; }
+    selama (i < digit) { skala = skala * 10; i = i + 1; }
+    bulat = n / skala;
+    pecahan = n % skala;
+    nd = ui_jumlah_digit(bulat);
+    wd = ui_lebar("0", px, font);
+    wk = ui_lebar(",", px, font);
+    jika (neg == 1) {
+        gambar_teks(cur, y, "-", px, warna, K_RATA_KIRI, font);
+        cur = cur + ui_lebar("-", px, font);
+    }
+    div = 1;
+    k = 1;
+    selama (k < nd) { div = div * 10; k = k + 1; }
+    k = 0;
+    selama (k < nd) {
+        d = bulat / div;
+        gambar_teks(cur, y, ui_digit_teks(d), px, warna, K_RATA_KIRI, font);
+        cur = cur + wd;
+        bulat = bulat % div;
+        div = div / 10;
+        k = k + 1;
+    }
+    jika (pecahan != 0 && digit > 0) {
+        p = skala / 10;
+        rem = pecahan;
+        j = 0;
+        selama (j < digit) {
+            d = rem / p;
+            buf[j] = d;
+            rem = rem % p;
+            p = p / 10;
+            j = j + 1;
+        }
+        selama (j > 0 && buf[j - 1] == 0) { j = j - 1; }
+        nf = j;
+        jika (nf > 0) {
+            gambar_teks(cur, y, ",", px, warna, K_RATA_KIRI, font);
+            cur = cur + wk;
+            j = 0;
+            selama (j < nf) {
+                gambar_teks(cur, y, ui_digit_teks(buf[j]), px, warna, K_RATA_KIRI, font);
+                cur = cur + wd;
+                j = j + 1;
+            }
+        }
+    }
+    kembali w;
+}
+
+fungsi ui_gambar_ribuan(x: int, y: int, nilai: int, px: int, warna: int, font: int, rata: int) -> int {
+    state w: int = 0;
+    state cur: int = x;
+    state n: int = nilai;
+    state nd: int = 0;
+    state wd: int = 0;
+    state ws: int = 0;
+    state div: int = 1;
+    state k: int = 1;
+    state d: int = 0;
+    state sisa: int = 0;
+    state buf: int[24];
+    state j: int = 0;
+    state i: int = 0;
+    w = ui_lebar_ribuan(nilai, px, font);
+    cur = x;
+    jika (rata == 1) { cur = x - w / 2; }
+    selain jika (rata == 2) { cur = x - w; }
+    jika (n < 0) { n = 0 - n; }
+    nd = ui_jumlah_digit(n);
+    wd = ui_lebar("0", px, font);
+    ws = ui_lebar(".", px, font);
+    selama (k < nd) { div = div * 10; k = k + 1; }
+    k = 0;
+    sisa = n;
+    selama (k < nd) {
+        d = sisa / div;
+        buf[k] = d;
+        sisa = sisa % div;
+        div = div / 10;
+        k = k + 1;
+    }
+    j = 0;
+    selama (j < nd) {
+        jika (j > 0 && (nd - j) % 3 == 0) {
+            gambar_teks(cur, y, ".", px, warna, K_RATA_KIRI, font);
+            cur = cur + ws;
+        }
+        gambar_teks(cur, y, ui_digit_teks(buf[j]), px, warna, K_RATA_KIRI, font);
+        cur = cur + wd;
+        j = j + 1;
+    }
+    kembali w;
+}
+
+# =====================================================================
+# Data & metrik placeholder
+# =====================================================================
+fungsi ui_nama_berkas() -> teks {
+    jika (berkas_aktif == 1) { kembali "braket.alir"; }
+    kembali "botol.alir";
+}
+
+fungsi ui_path_berkas() -> teks {
+    jika (berkas_aktif == 1) { kembali "examples/braket.alir"; }
+    kembali "examples/botol.alir";
+}
+
+fungsi ui_nama_param(i: int) -> teks {
+    jika (i == 0) { kembali "radius_badan"; }
+    jika (i == 1) { kembali "tinggi_badan"; }
+    jika (i == 2) { kembali "tebal_dinding"; }
+    jika (i == 3) { kembali "radius_leher"; }
+    jika (i == 4) { kembali "tinggi_leher"; }
+    jika (i == 5) { kembali "tinggi_bahu"; }
+    jika (i == 6) { kembali "lebar_pegangan"; }
+    jika (i == 7) { kembali "tebal_pegangan"; }
+    jika (i == 8) { kembali "tebal_ulir"; }
+    kembali "";
+}
+
+fungsi ui_nama_bahan(i: int) -> teks {
+    jika (i == 0) { kembali "PET"; }
+    jika (i == 1) { kembali "ABS"; }
+    jika (i == 2) { kembali "PLA"; }
+    jika (i == 3) { kembali "PETG"; }
+    jika (i == 4) { kembali "aluminium"; }
+    jika (i == 5) { kembali "baja"; }
+    jika (i == 6) { kembali "titanium"; }
+    jika (i == 7) { kembali "air"; }
+    jika (i == 8) { kembali "kaca"; }
+    kembali "";
+}
+
+fungsi ui_kerapatan_bahan(i: int) -> int {
+    jika (i == 0) { kembali 138; }
+    jika (i == 1) { kembali 105; }
+    jika (i == 2) { kembali 124; }
+    jika (i == 3) { kembali 127; }
+    jika (i == 4) { kembali 270; }
+    jika (i == 5) { kembali 785; }
+    jika (i == 6) { kembali 451; }
+    jika (i == 7) { kembali 100; }
+    jika (i == 8) { kembali 250; }
+    kembali 0;
+}
+
+fungsi ui_warna_bahan(i: int) -> int {
+    jika (i == 0) { kembali 10925250; }
+    jika (i == 1) { kembali 13815751; }
+    jika (i == 2) { kembali 10336159; }
+    jika (i == 3) { kembali 9482925; }
+    jika (i == 4) { kembali 13028048; }
+    jika (i == 5) { kembali 8159884; }
+    jika (i == 6) { kembali 10856881; }
+    jika (i == 7) { kembali 8363964; }
+    jika (i == 8) { kembali 12044240; }
+    kembali 10725552;
+}
+
+fungsi ui_nama_skill(i: int) -> teks {
+    jika (i == 0) { kembali "mesh.generate"; }
+    jika (i == 1) { kembali "sdf.evaluasi"; }
+    jika (i == 2) { kembali "ekspor.stl"; }
+    jika (i == 3) { kembali "teks.parse"; }
+    jika (i == 4) { kembali "alir.param"; }
+    jika (i == 5) { kembali "bahan.densitas"; }
+    kembali "";
+}
+
+fungsi ui_teks_resolusi() -> teks {
+    jika (resolusi_idx == 0) { kembali S_RES0; }
+    jika (resolusi_idx == 1) { kembali S_RES1; }
+    jika (resolusi_idx == 2) { kembali S_RES2; }
+    jika (resolusi_idx == 3) { kembali S_RES3; }
+    kembali S_RES4;
+}
+
+fungsi ui_teks_format() -> teks {
+    jika (format_idx == 1) { kembali "OBJ"; }
+    jika (format_idx == 2) { kembali "GLB"; }
+    kembali "STL";
+}
+
+fungsi ui_nilai_resolusi() -> int {
+    state r: int = RESOLUSI[resolusi_idx];
+    kembali r;
+}
+
+fungsi ui_tris() -> int {
+    state a: int = 18000;
+    state b: int = 0;
+    a = a + (P_NILAI[0] - 25000) / 50;
+    b = P_NILAI[1] - 80000;
+    a = a + b / 100;
+    a = a + (P_NILAI[3] - 10000) / 40;
+    a = a + (P_NILAI[4] - 15000) / 80;
+    a = a + generasi * 1200;
+    kembali a;
+}
+
+fungsi ui_volume_x100() -> int {
+    # Estimasi placeholder botol berongga (cm^3 x100), integer murni.
+    state r10: int = P_NILAI[0] / 100;
+    state h10: int = P_NILAI[1] / 100;
+    state t10: int = P_NILAI[2] / 100;
+    state rn10: int = P_NILAI[3] / 100;
+    state hn10: int = P_NILAI[4] / 100;
+    state hb10: int = P_NILAI[5] / 100;
+    state ri: int = r10 - t10;
+    state hi: int = h10 - 2 * t10;
+    state rni: int = rn10 - t10;
+    state hni: int = hn10 - 2 * t10;
+    state v: int = 0;
+    state tmp: int = 0;
+    jika (ri < 1) { ri = 1; }
+    jika (hi < 1) { hi = 1; }
+    jika (rni < 1) { rni = 1; }
+    jika (hni < 1) { hni = 1; }
+    v = 31416 * r10 * r10 * h10 / 100000000;
+    tmp = 31416 * ri * ri * hi / 100000000;
+    v = v - tmp;
+    v = v + 31416 * (r10 + rn10) * hb10 * (r10 + rn10) * hb10 / 400000000000;
+    v = v + 31416 * rn10 * rn10 * hn10 / 100000000;
+    tmp = 31416 * rni * rni * hni / 100000000;
+    v = v - tmp;
+    jika (v < 0) { v = 0; }
+    kembali v;
+}
+
+fungsi ui_dua_voxel_mili() -> int {
+    state span: int = P_NILAI[1] + P_NILAI[4] + P_NILAI[5];
+    state res: int = ui_nilai_resolusi();
+    state x: int = span * 11025 / (res * 5000);
+    kembali x;
+}
+
+fungsi ui_dinding_tipis() -> int {
+    state dua: int = ui_dua_voxel_mili();
+    jika (P_NILAI[2] < dua) { kembali 1; }
+    kembali 0;
+}
+
+# =====================================================================
+# Reset & navigasi
+# =====================================================================
+fungsi ui_reset_semua() -> int {
+    state i: int = 0;
+    selama (i < JUMLAH_PARAM) {
+        P_NILAI[i] = P_AWAL[i];
+        i = i + 1;
+    }
+    slider_aktif = -1;
+    kembali 0;
+}
+
+fungsi ui_init() -> int {
+    state b: int[2];
+    state t: teks = "";
+    b[0] = 194;
+    b[1] = 179;
+    S_SUP3 = teks_dari_arr(b, 0, 2);
+    b[0] = 194;
+    b[1] = 183;
+    t = teks_dari_arr(b, 0, 2);
+    S_TITIK = t;
+    S_CM3 = teks_gabung("cm", S_SUP3);
+    S_GCM3 = teks_gabung("g/cm", S_SUP3);
+    S_HINT = teks_gabung("Seret: orbit ", S_TITIK);
+    S_HINT = teks_gabung(S_HINT, " roda: zoom");
+    S_META0 = teks_gabung("9 parameter ", S_TITIK);
+    S_META0 = teks_gabung(S_META0, " examples/botol.alir");
+    S_META1 = teks_gabung("9 parameter ", S_TITIK);
+    S_META1 = teks_gabung(S_META1, " examples/braket.alir");
+    S_RES0 = teks_gabung("24", S_SUP3);
+    S_RES1 = teks_gabung("32", S_SUP3);
+    S_RES2 = teks_gabung("48", S_SUP3);
+    S_RES3 = teks_gabung("64", S_SUP3);
+    S_RES4 = teks_gabung("96", S_SUP3);
+    ui_reset_semua();
+    kembali 0;
+}
+
+fungsi ui_ada_perubahan() -> int {
+    state i: int = 0;
+    selama (i < JUMLAH_PARAM) {
+        jika (P_NILAI[i] != P_AWAL[i]) { kembali 1; }
+        i = i + 1;
+    }
+    kembali 0;
+}
+
+fungsi ui_atur_kamera(jenis: int) -> int {
+    tampilan_kamera = jenis;
+    jika (jenis == 0) { kamera_theta = 0; kamera_phi = 0; kamera_zoom = 1000; }
+    selain jika (jenis == 1) { kamera_theta = 0; kamera_phi = 86000; kamera_zoom = 1000; }
+    selain jika (jenis == 2) { kamera_theta = 90000; kamera_phi = 0; kamera_zoom = 1000; }
+    selain jika (jenis == 3) { kamera_theta = 45000; kamera_phi = 35000; kamera_zoom = 1000; }
+    selain { kamera_theta = 32000; kamera_phi = 18000; kamera_zoom = 1000; }
+    kembali 0;
+}
+
+fungsi ui_sidebar_w() -> int {
+    jika (sidebar_lipat == 1) { kembali 0; }
+    kembali SIDEBAR_W;
+}
+
+fungsi ui_kiri_x() -> int {
+    kembali RIBBON_W + ui_sidebar_w();
+}
+
+fungsi ui_center_w() -> int {
+    kembali ffios_width() - ui_kiri_x() - INSPECTOR_W;
+}
+
+fungsi ui_status_y() -> int {
+    kembali ffios_height() - STATUS_H;
+}
+
+# =====================================================================
+# Left Ribbon (40px)
+# =====================================================================
+fungsi ui_gambar_ikon_file(cx: int, cy: int, warna: int) -> int {
+    gambar_kotak(cx - 6, cy - 7, 12, 14, WARNA_PANEL);
+    ui_bingkai(cx - 6, cy - 7, 12, 14, warna);
+    gambar_garis_1px(cx - 3, cy - 2, cx + 3, cy - 2, warna);
+    gambar_garis_1px(cx - 3, cy + 1, cx + 3, cy + 1, warna);
+    gambar_garis_1px(cx - 3, cy + 4, cx + 1, cy + 4, warna);
+    kembali 0;
+}
+
+fungsi ui_gambar_ikon_bahan(cx: int, cy: int, warna: int) -> int {
+    gambar_garis_1px(cx, cy - 7, cx + 7, cy - 3, warna);
+    gambar_garis_1px(cx + 7, cy - 3, cx + 7, cy + 4, warna);
+    gambar_garis_1px(cx + 7, cy + 4, cx, cy + 8, warna);
+    gambar_garis_1px(cx, cy + 8, cx - 7, cy + 4, warna);
+    gambar_garis_1px(cx - 7, cy + 4, cx - 7, cy - 3, warna);
+    gambar_garis_1px(cx - 7, cy - 3, cx, cy - 7, warna);
+    gambar_garis_1px(cx, cy - 7, cx, cy + 1, warna);
+    gambar_garis_1px(cx, cy + 1, cx + 7, cy - 3, warna);
+    gambar_garis_1px(cx, cy + 1, cx - 7, cy - 3, warna);
+    gambar_garis_1px(cx, cy + 1, cx, cy + 8, warna);
+    kembali 0;
+}
+
+fungsi ui_gambar_ikon_skill(cx: int, cy: int, warna: int) -> int {
+    gambar_garis_1px(cx, cy - 7, cx + 8, cy - 2, warna);
+    gambar_garis_1px(cx + 8, cy - 2, cx, cy + 3, warna);
+    gambar_garis_1px(cx, cy + 3, cx - 8, cy - 2, warna);
+    gambar_garis_1px(cx - 8, cy - 2, cx, cy - 7, warna);
+    gambar_garis_1px(cx - 8, cy + 2, cx, cy + 7, warna);
+    gambar_garis_1px(cx, cy + 7, cx + 8, cy + 2, warna);
+    kembali 0;
+}
+
+fungsi ui_gambar_ikon_sidebar(cx: int, cy: int, warna: int) -> int {
+    ui_bingkai(cx - 8, cy - 7, 16, 14, warna);
+    gambar_garis_1px(cx - 3, cy - 7, cx - 3, cy + 7, warna);
+    kembali 0;
+}
+
+fungsi ui_gambar_ikon_gear(cx: int, cy: int, warna: int) -> int {
+    gambar_garis_1px(cx - 7, cy - 4, cx + 7, cy - 4, warna);
+    gambar_garis_1px(cx - 7, cy, cx + 7, cy, warna);
+    gambar_garis_1px(cx - 7, cy + 4, cx + 7, cy + 4, warna);
+    gambar_kotak(cx - 3, cy - 6, 5, 4, warna);
+    gambar_kotak(cx + 1, cy - 2, 5, 4, warna);
+    gambar_kotak(cx - 5, cy + 2, 5, 4, warna);
+    kembali 0;
+}
+
+fungsi ui_gambar_ribbon() -> int {
+    state H: int = ffios_height();
+    state tinggi: int = H - STATUS_H;
+    state y: int = 40;
+    state i: int = 0;
+    state aktif: int = 0;
+    state bg: int = 0;
+    state warna_ikon: int = 0;
+    state bx: int = 0;
+    gambar_kotak(0, 0, RIBBON_W, tinggi, WARNA_RIBBON);
+    gambar_kotak(RIBBON_W - 1, 0, 1, tinggi, WARNA_BORDER);
+
+    # tombol toggle sidebar di atas
+    jika (ui_klik_rect(0, 4, RIBBON_W, 32) == 1) {
+        jika (sidebar_lipat == 1) { sidebar_lipat = 0; } selain { sidebar_lipat = 1; }
+    }
+    jika (cek_interaksi_rect(0, 4, RIBBON_W, 32) == 1) {
+        gambar_kotak(0, 4, RIBBON_W - 1, 32, WARNA_HOVER);
+    }
+    ui_gambar_ikon_sidebar(20, 20, WARNA_MUTED);
+
+    # navigasi: Explorer (0), Materials (1), AI Skills (2)
+    i = 0;
+    selama (i < 3) {
+        state by: int = 40 + i * 34;
+        aktif = 0;
+        jika (tampilan_kiri == i) { aktif = 1; }
+        bg = WARNA_RIBBON;
+        warna_ikon = WARNA_FAINT;
+        jika (aktif == 1) {
+            bg = WARNA_PANEL;
+            warna_ikon = WARNA_AKSEN_TEKS;
+        }
+        jika (ui_klik_rect(0, by, RIBBON_W, 32) == 1) {
+            tampilan_kiri = i;
+            sidebar_lipat = 0;
+            pengaturan_terbuka = 0;
+            aktif = 1;
+            bg = WARNA_PANEL;
+            warna_ikon = WARNA_AKSEN_TEKS;
+        }
+        jika (aktif == 0 && cek_interaksi_rect(0, by, RIBBON_W, 32) == 1) {
+            bg = WARNA_HOVER;
+            warna_ikon = WARNA_TEKS;
+        }
+        gambar_kotak(0, by, RIBBON_W - 1, 32, bg);
+        jika (aktif == 1) { gambar_kotak(0, by, 2, 32, WARNA_AKSEN); }
+        jika (i == 0) { ui_gambar_ikon_file(20, by + 16, warna_ikon); }
+        selain jika (i == 1) { ui_gambar_ikon_bahan(20, by + 16, warna_ikon); }
+        selain { ui_gambar_ikon_skill(20, by + 16, warna_ikon); }
+        i = i + 1;
+    }
+
+    # tombol settings di bawah
+    bx = tinggi - 4 - 32;
+    bg = WARNA_RIBBON;
+    jika (pengaturan_terbuka == 1) { bg = WARNA_PANEL; }
+    jika (ui_klik_rect(0, bx, RIBBON_W, 32) == 1) {
+        jika (pengaturan_terbuka == 1) { pengaturan_terbuka = 0; } selain { pengaturan_terbuka = 1; }
+    }
+    jika (pengaturan_terbuka == 0 && cek_interaksi_rect(0, bx, RIBBON_W, 32) == 1) { bg = WARNA_HOVER; }
+    gambar_kotak(0, bx, RIBBON_W - 1, 32, bg);
+    ui_gambar_ikon_gear(20, bx + 16, WARNA_MUTED);
+    kembali 0;
+}
+
+# =====================================================================
+# Collapsible Explorer / Materials / AI Skills (230px)
+# =====================================================================
+fungsi ui_gambar_baris_berkas(x: int, y: int, w: int, idx: int) -> int {
+    state aktif: int = 0;
+    state hover: int = 0;
+    state bg: int = 0;
+    state label: teks = "";
+    state warna_teks: int = 0;
+    state font: int = 3;
+    state tx: int = 0;
+    state tw: int = 0;
+    jika (berkas_aktif == idx) { aktif = 1; }
+    hover = cek_interaksi_rect(x, y, w, ROW_H);
+    bg = WARNA_PANEL;
+    warna_teks = WARNA_TEKS_UI;
+    font = 0;
+    jika (hover == 1 && aktif == 0) { bg = WARNA_HOVER; }
+    jika (aktif == 1) { bg = WARNA_HOVER; font = 1; }
+    jika (ui_klik_rect(x, y, w, ROW_H) == 1) {
+        berkas_aktif = idx;
+        aktif = 1;
+        bg = WARNA_HOVER;
+        font = 1;
+    }
+    gambar_kotak(x, y, w, ROW_H, bg);
+    jika (aktif == 1) { gambar_kotak(x, y, 2, ROW_H, WARNA_AKSEN); }
+    ui_gambar_ikon_file(x + 18, y + 14, WARNA_FAINT);
+    label = "examples/botol.alir";
+    jika (idx == 1) { label = "examples/braket.alir"; }
+    tx = x + 32;
+    tw = ui_teks_y(y, ROW_H, 13);
+    gambar_teks(tx, tw, label, 13, warna_teks, K_RATA_KIRI, font);
+    gambar_garis_1px(x, y + ROW_H, x + w, y + ROW_H, WARNA_BORDER_LEMBUT);
+    kembali 0;
+}
+
+fungsi ui_gambar_sidebar() -> int {
+    state H: int = ffios_height();
+    state x: int = RIBBON_W;
+    state w: int = SIDEBAR_W;
+    state tinggi: int = H - STATUS_H;
+    state y: int = 0;
+    state i: int = 0;
+    state judul: teks = "";
+    state kanan: teks = "";
+    state nama: teks = "";
+    state tw: int = 0;
+    state nw: int = 0;
+    state swid: int = 0;
+    state gw: int = 0;
+    state dx: int = 0;
+    jika (sidebar_lipat == 1) { kembali 0; }
+    gambar_kotak(x, 0, w, tinggi, WARNA_PANEL);
+    gambar_kotak(x + w - 1, 0, 1, tinggi, WARNA_BORDER);
+
+    # header 28px
+    jika (tampilan_kiri == 0) { judul = "EXPLORER"; kanan = "2 berkas"; }
+    selain jika (tampilan_kiri == 1) { judul = "MATERIALS"; kanan = S_GCM3; }
+    selain { judul = "AI SKILLS"; kanan = "TERSEDIA"; }
+    gambar_teks(x + 12, ui_teks_y(0, HEAD_H, 11), judul, 11, WARNA_HEADER, K_RATA_KIRI, K_FONT_UI_TEBAL);
+    gambar_teks(x + w - 10, ui_teks_y(0, HEAD_H, 11), kanan, 11, WARNA_FAINT, K_RATA_KANAN, K_FONT_UI);
+    gambar_garis_1px(x, HEAD_H - 1, x + w - 1, HEAD_H - 1, WARNA_BORDER);
+
+    y = HEAD_H;
+    jika (tampilan_kiri == 0) {
+        i = 0;
+        selama (i < 2) {
+            ui_gambar_baris_berkas(x, y, w - 1, i);
+            y = y + ROW_H;
+            i = i + 1;
+        }
+    } selain jika (tampilan_kiri == 1) {
+        i = 0;
+        selama (i < 9) {
+            state sw: int = 0;
+            state hov: int = 0;
+            state wr: int = 0;
+            hov = cek_interaksi_rect(x, y, w - 1, ROW_H);
+            jika (hov == 1) { gambar_kotak(x, y, w - 1, ROW_H, WARNA_HOVER); }
+            sw = ui_warna_bahan(i);
+            gambar_kotak(x + 12, y + 10, 8, 8, sw);
+            nama = ui_nama_bahan(i);
+            gambar_teks(x + 26, ui_teks_y(y, ROW_H, 13), nama, 13, WARNA_TEKS_UI, K_RATA_KIRI, K_FONT_UI);
+            wr = ui_kerapatan_bahan(i);
+            nw = ui_lebar_desimal(wr, 2, 11, K_FONT_MONO);
+            swid = ui_lebar(" ", 11, K_FONT_MONO);
+            gw = ui_lebar(S_GCM3, 11, K_FONT_MONO);
+            dx = x + w - 10 - (nw + swid + gw);
+            ui_gambar_desimal(dx, ui_teks_y(y, ROW_H, 11), wr, 2, 11, WARNA_MUTED, K_FONT_MONO, K_RATA_KIRI);
+            gambar_teks(dx + nw + swid, ui_teks_y(y, ROW_H, 11), S_GCM3, 11, WARNA_MUTED, K_RATA_KIRI, K_FONT_MONO);
+            gambar_garis_1px(x, y + ROW_H, x + w - 1, y + ROW_H, WARNA_BORDER_LEMBUT);
+            y = y + ROW_H;
+            i = i + 1;
+        }
+    } selain {
+        i = 0;
+        selama (i < 6) {
+            state hov2: int = 0;
+            hov2 = cek_interaksi_rect(x, y, w - 1, ROW_H);
+            jika (hov2 == 1) { gambar_kotak(x, y, w - 1, ROW_H, WARNA_HOVER); }
+            nama = ui_nama_skill(i);
+            gambar_kotak(x + 12, y + 12, 4, 4, WARNA_AKSEN);
+            gambar_teks(x + 24, ui_teks_y(y, ROW_H, 13), nama, 13, WARNA_TEKS_UI, K_RATA_KIRI, K_FONT_UI);
+            gambar_garis_1px(x, y + ROW_H, x + w - 1, y + ROW_H, WARNA_BORDER_LEMBUT);
+            y = y + ROW_H;
+            i = i + 1;
+        }
+    }
+    kembali 0;
+}
+
+# =====================================================================
+# Document Tab Bar (36px) + Breadcrumb Bar (28px)
+# =====================================================================
+fungsi ui_gambar_tab(x: int, y: int, judul: teks, aktif: int, lebar: int, idx: int) -> int {
+    state bg: int = WARNA_PANEL;
+    state warna: int = WARNA_HEADER;
+    state font: int = 3;
+    state hover: int = 0;
+    hover = cek_interaksi_rect(x, y, lebar, TABBAR_H);
+    jika (ui_klik_rect(x, y, lebar, TABBAR_H) == 1) {
+        berkas_aktif = idx;
+        aktif = 1;
+    }
+    jika (aktif == 1) {
+        bg = WARNA_KANVAS;
+        warna = WARNA_TEKS_UI;
+        font = K_FONT_UI_SEDANG;
+    } selain jika (hover == 1) {
+        bg = WARNA_HOVER;
+        warna = WARNA_TEKS;
+    }
+    gambar_kotak(x, y, lebar, TABBAR_H + 1, bg);
+    jika (aktif == 1) { gambar_kotak(x, y, lebar, 2, WARNA_AKSEN); }
+    gambar_kotak(x + 10, y + 11, 9, 12, bg);
+    ui_bingkai(x + 10, y + 11, 9, 12, WARNA_FAINT);
+    gambar_teks(x + 26, ui_teks_y(y, TABBAR_H, 12), judul, 12, warna, K_RATA_KIRI, font);
+    jika (aktif == 0) { ui_sep_v(x + lebar - 1, y + 1, TABBAR_H - 2, WARNA_BORDER); }
+    kembali 0;
+}
+
+fungsi ui_gambar_docbar() -> int {
+    state x: int = ui_kiri_x();
+    state w: int = ui_center_w();
+    state y: int = 0;
+    state bw: int = 96;
+    state tab_x: int = 0;
+    state i: int = 0;
+    state hover: int = 0;
+    gambar_kotak(x, y, w, TABBAR_H, WARNA_PANEL);
+    # blok merek
+    gambar_kotak(x, y, bw, TABBAR_H, WARNA_RIBBON);
+    ui_sep_v(x + bw, y, TABBAR_H, WARNA_BORDER);
+    # ikon heksagon kecil
+    gambar_garis_1px(x + 16, y + 10, x + 22, y + 7, WARNA_TEKS_UI);
+    gambar_garis_1px(x + 22, y + 7, x + 28, y + 10, WARNA_TEKS_UI);
+    gambar_garis_1px(x + 28, y + 10, x + 28, y + 17, WARNA_TEKS_UI);
+    gambar_garis_1px(x + 28, y + 17, x + 22, y + 20, WARNA_TEKS_UI);
+    gambar_garis_1px(x + 22, y + 20, x + 16, y + 17, WARNA_TEKS_UI);
+    gambar_garis_1px(x + 16, y + 17, x + 16, y + 10, WARNA_TEKS_UI);
+    gambar_teks(x + 36, ui_teks_y(y, TABBAR_H, 12), "Flowform", 12, WARNA_TEKS_UI, K_RATA_KIRI, K_FONT_UI_TEBAL);
+
+    # tab tidak aktif dulu, lalu garis bawah, lalu tab aktif agar menyatu kanvas
+    tab_x = x + bw;
+    jika (berkas_aktif != 0) {
+        ui_gambar_tab(tab_x, y, "botol.alir", 0, 96, 0);
+    }
+    tab_x = x + bw + 96;
+    jika (berkas_aktif != 1) {
+        ui_gambar_tab(tab_x, y, "braket.alir", 0, 104, 1);
+    }
+    ui_sep_h(x, y + TABBAR_H - 1, w, WARNA_BORDER);
+    jika (berkas_aktif == 0) {
+        ui_gambar_tab(x + bw, y, "botol.alir", 1, 96, 0);
+    } selain {
+        ui_gambar_tab(x + bw + 96, y, "braket.alir", 1, 104, 1);
+    }
+    # tombol buka/tutup popover settings kecil di kanan tab bar
+    # (ruang kosong; versi awal tanpa kontrol tambahan)
+    kembali 0;
+}
+
+fungsi ui_gambar_crumb() -> int {
+    state x: int = ui_kiri_x();
+    state w: int = ui_center_w();
+    state y: int = TABBAR_H;
+    state cy: int = ui_teks_y(y, CRUMB_H, 11);
+    state tx: int = x + 10;
+    state nama: teks = "";
+    state bw: int = 112;
+    state bx: int = 0;
+    state res_w: int = 48;
+    state mode_w: int = 150;
+    state mx: int = 0;
+    state rx: int = 0;
+    state gx: int = 0;
+    nama = ui_nama_berkas();
+    gambar_kotak(x, y, w, CRUMB_H, WARNA_KANVAS);
+    gambar_teks(tx, cy, "Workspace", 11, WARNA_HEADER, K_RATA_KIRI, K_FONT_UI);
+    tx = tx + ui_lebar("Workspace", 11, K_FONT_UI) + 7;
+    gambar_teks(tx, cy, "/", 11, WARNA_FAINT, K_RATA_KIRI, K_FONT_UI);
+    tx = tx + ui_lebar("/", 11, K_FONT_UI) + 7;
+    gambar_teks(tx, cy, nama, 12, WARNA_TEKS_UI, K_RATA_KIRI, K_FONT_UI_SEDANG);
+
+    # kontrol kanan: Generate Mesh (aksen), resolusi, mode
+    gx = x + w - 8 - bw;
+    rx = gx - 7 - res_w;
+    mx = rx - 7 - mode_w;
+    # mode switch
+    gambar_kotak(mx, y + 3, mode_w, 22, WARNA_RIBBON);
+    ui_bingkai(mx, y + 3, mode_w, 22, WARNA_BORDER);
+    gambar_kotak(mx + 1, y + 4, 84, 20, WARNA_TOMBOL_AKTIF);
+    gambar_teks(mx + 42, ui_teks_y(y + 3, 22, 11), "Real Physics", 11, WARNA_TEKS, K_RATA_TENGAH, K_FONT_UI_SEDANG);
+    # ikon gembok kecil + Artistic
+    gambar_kotak(mx + 93, y + 9, 5, 5, WARNA_FAINT);
+    ui_bingkai(mx + 93, y + 9, 5, 5, WARNA_FAINT);
+    gambar_teks(mx + 111, ui_teks_y(y + 3, 22, 11), "Artistic", 11, WARNA_HEADER, K_RATA_KIRI, K_FONT_UI);
+
+    # resolusi (klik untuk siklus)
+    gambar_kotak(rx, y + 3, res_w, 22, WARNA_RIBBON);
+    ui_bingkai(rx, y + 3, res_w, 22, WARNA_BORDER);
+    gambar_teks(rx + res_w / 2, ui_teks_y(y + 3, 22, 11), ui_teks_resolusi(), 11, WARNA_TEKS, K_RATA_TENGAH, K_FONT_MONO_SEDANG);
+    jika (ui_klik_rect(rx, y + 3, res_w, 22) == 1) {
+        resolusi_idx = (resolusi_idx + 1) % 5;
+    }
+
+    # Generate Mesh (aksen datar)
+    gambar_kotak(gx, y + 3, bw, 22, WARNA_AKSEN);
+    jika (cek_interaksi_rect(gx, y + 3, bw, 22) == 1) {
+        gambar_kotak(gx, y + 3, bw, 22, WARNA_AKSEN_TERANG);
+    }
+    gambar_kotak(gx + 12, y + 10, 8, 8, WARNA_TINTA_AKSEN);
+    gambar_teks(gx + 26, ui_teks_y(y + 3, 22, 12), "Generate Mesh", 12, WARNA_TINTA_AKSEN, K_RATA_KIRI, K_FONT_UI_TEBAL);
+    jika (ui_klik_rect(gx, y + 3, bw, 22) == 1) {
+        generasi = generasi + 1;
+        waktu_bangun_ms = (generasi * 137 + 42) % 380 + 18;
+    }
+    gambar_garis_1px(x, y + CRUMB_H - 1, x + w, y + CRUMB_H - 1, WARNA_BORDER);
+    kembali 0;
+}
+
+# =====================================================================
+# Viewport 3D + overlay 2D
+# =====================================================================
+fungsi ui_gambar_ikon_mesh(cx: int, cy: int, warna: int) -> int {
+    gambar_garis_1px(cx, cy - 6, cx + 6, cy - 3, warna);
+    gambar_garis_1px(cx + 6, cy - 3, cx + 6, cy + 3, warna);
+    gambar_garis_1px(cx + 6, cy + 3, cx, cy + 6, warna);
+    gambar_garis_1px(cx, cy + 6, cx - 6, cy + 3, warna);
+    gambar_garis_1px(cx - 6, cy + 3, cx - 6, cy - 3, warna);
+    gambar_garis_1px(cx - 6, cy - 3, cx, cy - 6, warna);
+    gambar_garis_1px(cx, cy, cx - 6, cy - 3, warna);
+    gambar_garis_1px(cx, cy, cx + 6, cy - 3, warna);
+    gambar_garis_1px(cx, cy, cx, cy + 6, warna);
+    kembali 0;
+}
+
+fungsi ui_gambar_ikon_edges(cx: int, cy: int, warna: int) -> int {
+    gambar_garis_1px(cx - 6, cy + 5, cx, cy - 6, warna);
+    gambar_garis_1px(cx, cy - 6, cx + 6, cy + 5, warna);
+    gambar_garis_1px(cx + 6, cy + 5, cx - 6, cy + 5, warna);
+    gambar_garis_1px(cx - 3, cy, cx + 3, cy, warna);
+    kembali 0;
+}
+
+fungsi ui_gambar_ikon_rotate(cx: int, cy: int, warna: int) -> int {
+    gambar_garis_1px(cx - 6, cy - 1, cx - 3, cy - 5, warna);
+    gambar_garis_1px(cx - 3, cy - 5, cx + 3, cy - 6, warna);
+    gambar_garis_1px(cx + 3, cy - 6, cx + 6, cy - 2, warna);
+    gambar_garis_1px(cx + 6, cy - 2, cx + 6, cy + 2, warna);
+    gambar_garis_1px(cx + 6, cy + 2, cx + 2, cy + 6, warna);
+    gambar_garis_1px(cx + 2, cy + 6, cx - 2, cy + 5, warna);
+    gambar_garis_1px(cx - 5, cy - 5, cx - 6, cy - 1, warna);
+    gambar_garis_1px(cx - 6, cy - 1, cx - 2, cy - 1, warna);
+    kembali 0;
+}
+
+fungsi ui_gambar_toolbar(vx: int, vy: int) -> int {
+    state bx: int = vx + 8;
+    state by: int = vy + 8;
+    state i: int = 0;
+    state akt: int = 0;
+    state bg: int = 0;
+    state ikon: int = 0;
+    gambar_kotak(bx, by, 86, 28, WARNA_RIBBON);
+    ui_bingkai(bx, by, 86, 28, WARNA_BORDER);
+    i = 0;
+    selama (i < 3) {
+        state x: int = bx + 2 + i * 28;
+        state y: int = by + 2;
+        akt = 0;
+        jika (i == 0 && mode_wireframe == 1) { akt = 1; }
+        jika (i == 1 && mode_edges == 1) { akt = 1; }
+        jika (i == 2 && putar_otomatis == 1) { akt = 1; }
+        bg = WARNA_RIBBON;
+        ikon = WARNA_MUTED;
+        jika (akt == 1) {
+            bg = WARNA_AKSEN_SOFT;
+            ikon = WARNA_AKSEN_TEKS;
+        } selain jika (cek_interaksi_rect(x, y, 26, 24) == 1) {
+            bg = WARNA_HOVER;
+            ikon = WARNA_TEKS;
+        }
+        gambar_kotak(x, y, 26, 24, bg);
+        jika (akt == 1) { ui_bingkai(x, y, 26, 24, WARNA_AKSEN_GARIS); }
+        jika (i == 0) { ui_gambar_ikon_mesh(x + 13, y + 12, ikon); }
+        selain jika (i == 1) { ui_gambar_ikon_edges(x + 13, y + 12, ikon); }
+        selain { ui_gambar_ikon_rotate(x + 13, y + 12, ikon); }
+        jika (ui_klik_rect(x, y, 26, 24) == 1) {
+            jika (i == 0) { mode_wireframe = 1 - mode_wireframe; }
+            selain jika (i == 1) { mode_edges = 1 - mode_edges; }
+            selain { putar_otomatis = 1 - putar_otomatis; }
+        }
+        i = i + 1;
+    }
+    kembali 0;
+}
+
+fungsi ui_gambar_viewbar(vx: int, vy: int, vw: int) -> int {
+    state total: int = 5 * 44 + 4;
+    state bx: int = vx + vw - 8 - total;
+    state by: int = vy + 8;
+    state i: int = 0;
+    state label: teks = "";
+    state bg: int = WARNA_RIBBON;
+    state warna: int = WARNA_MUTED;
+    state font: int = 3;
+    gambar_kotak(bx, by, total, 28, WARNA_RIBBON);
+    ui_bingkai(bx, by, total, 28, WARNA_BORDER);
+    selama (i < 5) {
+        state x: int = bx + 2 + i * 44;
+        state y: int = by + 2;
+        label = "Depan";
+        jika (i == 1) { label = "Atas"; }
+        selain jika (i == 2) { label = "Kanan"; }
+        selain jika (i == 3) { label = "Iso"; }
+        selain jika (i == 4) { label = "Fit"; }
+        bg = WARNA_RIBBON;
+        warna = WARNA_MUTED;
+        font = 0;
+        jika (tampilan_kamera == i) {
+            bg = WARNA_AKSEN_SOFT;
+            warna = WARNA_AKSEN_TEKS;
+            font = K_FONT_UI_SEDANG;
+        } selain jika (cek_interaksi_rect(x, y, 44, 24) == 1) {
+            bg = WARNA_HOVER;
+            warna = WARNA_TEKS;
+        }
+        gambar_kotak(x, y, 44, 24, bg);
+        gambar_teks(x + 22, ui_teks_y(y, 24, 11), label, 11, warna, K_RATA_TENGAH, font);
+        jika (ui_klik_rect(x, y, 44, 24) == 1) {
+            ui_atur_kamera(i);
+        }
+        i = i + 1;
+    }
+    kembali 0;
+}
+
+fungsi ui_gambar_gizmo(vx: int, vy: int, vh: int) -> int {
+    state gx: int = vx + 8;
+    state gy: int = vy + vh - 8 - 52;
+    state cx: int = gx + 26;
+    state cy: int = gy + 26;
+    gambar_kotak(gx, gy, 52, 52, WARNA_RIBBON);
+    ui_bingkai(gx, gy, 52, 52, WARNA_BORDER);
+    # sumbu X (merah), Y (hijau, atas), Z (biru)
+    gambar_garis_1px(cx, cy, cx + 18, cy + 6, 13208234);
+    gambar_garis_1px(cx, cy, cx, cy - 18, 8833423);
+    gambar_garis_1px(cx, cy, cx - 15, cy + 8, 9417945);
+    gambar_teks(cx + 17, cy + 5, "X", 8, 14260634, K_RATA_KIRI, K_FONT_MONO_SEDANG);
+    gambar_teks(cx, cy - 20, "Y", 8, 10147506, K_RATA_TENGAH, K_FONT_MONO_SEDANG);
+    gambar_teks(cx - 17, cy + 5, "Z", 8, 11057382, K_RATA_KANAN, K_FONT_MONO_SEDANG);
+    kembali 0;
+}
+
+fungsi ui_gambar_viewport() -> int {
+    state vx: int = ui_kiri_x();
+    state vy: int = TABBAR_H + CRUMB_H;
+    state vw: int = ui_center_w();
+    state vh: int = ffios_height() - STATUS_H - vy;
+    state i: int = 0;
+    state mode: int = 0;
+    state di_overlay: int = 0;
+    state di: int = 0;
+    state wc: int = 0;
+
+    # daftarkan viewport 3D ke bridge
+    ffios_3d_viewport(vx, vy, vw, vh);
+    i = 0;
+    selama (i < JUMLAH_PARAM) {
+        ffios_3d_param(i, P_NILAI[i]);
+        i = i + 1;
+    }
+    jika (putar_otomatis == 1) {
+        kamera_theta = kamera_theta + 600;
+        jika (kamera_theta >= 360000) { kamera_theta = kamera_theta - 360000; }
+    }
+    mode = 0;
+    jika (mode_wireframe == 1) { mode = 1; }
+    selain jika (mode_edges == 1) { mode = 2; }
+    ffios_3d_kamera(kamera_theta, kamera_phi, kamera_zoom);
+    ffios_3d_mode(mode);
+
+    # drag orbit di area viewport (bukan overlay)
+    di_overlay = 0;
+    jika (cek_interaksi_rect(vx + 8, vy + 8, 86, 28) == 1) { di_overlay = 1; }
+    jika (cek_interaksi_rect(vx + vw - 8 - 224, vy + 8, 224, 28) == 1) { di_overlay = 1; }
+    jika (cek_interaksi_rect(vx + 8, vy + vh - 8 - 52, 52, 52) == 1) { di_overlay = 1; }
+    di = cek_interaksi_rect(vx, vy, vw, vh);
+    jika (M_CLICK == 1 && di == 1 && di_overlay == 0) {
+        drag_viewport = 1;
+        drag_x = M_X;
+        drag_y = M_Y;
+    }
+    jika (M_DOWN == 0) { drag_viewport = 0; }
+    jika (drag_viewport == 1 && M_DOWN == 1) {
+        kamera_theta = kamera_theta + (M_X - drag_x) * 250;
+        kamera_phi = kamera_phi - (M_Y - drag_y) * 200;
+        jika (kamera_theta < 0) { kamera_theta = kamera_theta + 360000; }
+        jika (kamera_theta >= 360000) { kamera_theta = kamera_theta - 360000; }
+        jika (kamera_phi < -60000) { kamera_phi = -60000; }
+        jika (kamera_phi > 82000) { kamera_phi = 82000; }
+        drag_x = M_X;
+        drag_y = M_Y;
+        tampilan_kamera = 5;
+    }
+    jika (di == 1 && M_WHEEL != 0) {
+        kamera_zoom = kamera_zoom + M_WHEEL * 120;
+        jika (kamera_zoom < 300) { kamera_zoom = 300; }
+        jika (kamera_zoom > 4000) { kamera_zoom = 4000; }
+    }
+
+    # overlay 2D viewport
+    ui_gambar_toolbar(vx, vy);
+    ui_gambar_viewbar(vx, vy, vw);
+    ui_gambar_gizmo(vx, vy, vh);
+    wc = ui_lebar(S_HINT, 11, K_FONT_UI);
+    jika (vw > 560) {
+        gambar_teks(vx + 68, vy + vh - 16, S_HINT, 11, WARNA_FAINT, K_RATA_KIRI, K_FONT_UI);
+    }
+    kembali 0;
+}
+
+# =====================================================================
+# Right Parametric Inspector (260px)
+# =====================================================================
+fungsi ui_gambar_baris_param(ix: int, y: int, idx: int) -> int {
+    state w: int = INSPECTOR_W;
+    state row_x: int = ix + 1;
+    state row_w: int = w - 1;
+    state aktif: int = 0;
+    state hover: int = 0;
+    state label: teks = "";
+    state font_label: int = 3;
+    state warna_label: int = WARNA_TEKS_UI;
+    state min: int = 0;
+    state maks: int = 0;
+    state langkah: int = 0;
+    state nilai: int = 0;
+    state range: int = 0;
+    state pct: int = 0;
+    state sx: int = 0;
+    state fillw: int = 0;
+    state thumbx: int = 0;
+    state raw: int = 0;
+    state nsteps: int = 0;
+    state baru: int = 0;
+    state nx: int = 0;
+    state nilai_awal: int = 0;
+    state warna_reset: int = 0;
+
+    aktif = 0;
+    jika (slider_aktif == idx) { aktif = 1; }
+    hover = cek_interaksi_rect(row_x, y, row_w, ROW_H);
+    jika (aktif == 1) {
+        gambar_kotak(row_x, y, row_w, ROW_H, WARNA_BARIS_AKTIF);
+        warna_label = WARNA_PUTIH;
+        font_label = K_FONT_UI_SEDANG;
+    } selain jika (hover == 1) {
+        gambar_kotak(row_x, y, row_w, ROW_H, WARNA_HOVER);
+    }
+    min = P_MIN[idx];
+    maks = P_MAX[idx];
+    langkah = P_LANGKAH[idx];
+    nilai = P_NILAI[idx];
+    range = maks - min;
+    jika (range < 1) { range = 1; }
+    pct = (nilai - min) * 10000 / range;
+    jika (pct < 0) { pct = 0; }
+    jika (pct > 10000) { pct = 10000; }
+
+    label = ui_nama_param(idx);
+    gambar_teks(ix + 11, ui_teks_y(y, ROW_H, 13), label, 13, warna_label, K_RATA_KIRI, font_label);
+
+    # slider mini: x = ix+110, lebar 44
+    sx = ix + 110;
+    # interaksi klik / drag slider
+    jika (M_CLICK == 1 && cek_interaksi_rect(sx - 4, y, 52, ROW_H) == 1) {
+        slider_aktif = idx;
+        aktif = 1;
+    }
+    jika (slider_aktif == idx) {
+        jika (M_DOWN == 0) {
+            slider_aktif = -1;
+            aktif = 0;
+        } selain {
+            raw = min + (M_X - sx) * range / 43;
+            jika (raw < min) { raw = min; }
+            jika (raw > maks) { raw = maks; }
+            nsteps = (raw - min + langkah / 2) / langkah;
+            baru = min + nsteps * langkah;
+            jika (baru > maks) { baru = maks; }
+            P_NILAI[idx] = baru;
+            nilai = baru;
+            pct = (nilai - min) * 10000 / range;
+            jika (pct < 0) { pct = 0; }
+            jika (pct > 10000) { pct = 10000; }
+            gambar_kotak(row_x, y, row_w, ROW_H, WARNA_BARIS_AKTIF);
+            gambar_teks(ix + 11, ui_teks_y(y, ROW_H, 13), label, 13, WARNA_PUTIH, K_RATA_KIRI, K_FONT_UI_SEDANG);
+        }
+    }
+    # roda mouse di atas baris mengubah nilai per langkah
+    jika (hover == 1 && M_WHEEL != 0 && slider_aktif != idx) {
+        baru = nilai + M_WHEEL * langkah;
+        jika (baru < min) { baru = min; }
+        jika (baru > maks) { baru = maks; }
+        P_NILAI[idx] = baru;
+        nilai = baru;
+        pct = (nilai - min) * 10000 / range;
+        jika (pct < 0) { pct = 0; }
+        jika (pct > 10000) { pct = 10000; }
+    }
+    # track 2px + isi aksen + thumb 4x12
+    gambar_kotak(sx, y + 13, 44, 2, WARNA_BORDER);
+    fillw = 44 * pct / 10000;
+    jika (fillw > 0) { gambar_kotak(sx, y + 13, fillw, 2, WARNA_AKSEN); }
+    thumbx = sx + (43 * pct / 10000);
+    jika (aktif == 1) {
+        gambar_kotak(thumbx - 1, y + 8, 4, 12, WARNA_AKSEN_TEKS);
+    } selain {
+        gambar_kotak(thumbx - 1, y + 8, 4, 12, WARNA_AKSEN_TERANG);
+    }
+
+    # kotak angka (bg input, border hairline, fokus aksen)
+    nx = ix + 160;
+    gambar_kotak(nx, y + 4, 44, 20, WARNA_INPUT);
+    ui_bingkai(nx, y + 4, 44, 20, WARNA_BORDER);
+    jika (aktif == 1) { ui_bingkai(nx, y + 4, 44, 20, WARNA_AKSEN_TERANG); }
+    ui_gambar_desimal(nx + 42, ui_teks_y(y + 4, 20, 12), nilai, 3, 12, WARNA_ANGKA, K_FONT_MONO_SEDANG, K_RATA_KANAN);
+
+    # satuan mm redup
+    gambar_teks(ix + 208, ui_teks_y(y, ROW_H, 11), "mm", 11, WARNA_UNIT, K_RATA_KIRI, K_FONT_MONO);
+
+    # tombol reset kecil per baris
+    nilai_awal = P_AWAL[idx];
+    warna_reset = WARNA_FAINT;
+    jika (nilai != nilai_awal) { warna_reset = WARNA_MUTED; }
+    jika (cek_interaksi_rect(ix + 230, y, 22, ROW_H) == 1) { warna_reset = WARNA_AKSEN_TEKS; }
+    gambar_garis_1px(ix + 237, y + 9, ix + 244, y + 9, warna_reset);
+    gambar_garis_1px(ix + 244, y + 9, ix + 241, y + 6, warna_reset);
+    gambar_garis_1px(ix + 244, y + 9, ix + 241, y + 12, warna_reset);
+    gambar_garis_1px(ix + 237, y + 9, ix + 237, y + 17, warna_reset);
+    gambar_garis_1px(ix + 237, y + 17, ix + 244, y + 17, warna_reset);
+    jika (ui_klik_rect(ix + 230, y, 22, ROW_H) == 1) {
+        P_NILAI[idx] = P_AWAL[idx];
+        slider_aktif = -1;
+    }
+    gambar_garis_1px(row_x, y + ROW_H, row_x + row_w, y + ROW_H, WARNA_BORDER_LEMBUT);
+    kembali 0;
+}
+
+fungsi ui_gambar_judul_grup(ix: int, y: int, judul: teks, jumlah: int) -> int {
+    gambar_teks(ix + 11, ui_teks_y(y + 6, HEAD_H - 8, 11), judul, 11, WARNA_HEADER, K_RATA_KIRI, K_FONT_UI_TEBAL);
+    ui_gambar_desimal(ix + INSPECTOR_W - 11, ui_teks_y(y + 6, HEAD_H - 8, 10), jumlah, 0, 10, WARNA_FAINT, K_FONT_MONO, K_RATA_KANAN);
+    gambar_garis_1px(ix + 1, y + HEAD_H - 1, ix + INSPECTOR_W - 1, y + HEAD_H - 1, WARNA_BORDER_LEMBUT);
+    kembali 0;
+}
+
+fungsi ui_gambar_inspector() -> int {
+    state W: int = ffios_width();
+    state ix: int = W - INSPECTOR_W;
+    state H: int = ffios_height();
+    state tinggi: int = H - STATUS_H;
+    state y: int = HEAD_H;
+    state ada_ubah: int = 0;
+    state warna_reset: int = 0;
+    state ey: int = 0;
+    state i: int = 0;
+    state tx: int = 0;
+    state meta: teks = "";
+    state info: teks = "";
+
+    gambar_kotak(ix, 0, INSPECTOR_W, tinggi, WARNA_PANEL);
+    gambar_kotak(ix, 0, 1, tinggi, WARNA_BORDER);
+
+    # header Parametric Inspector
+    gambar_teks(ix + 11, ui_teks_y(0, HEAD_H, 11), "PARAMETRIC INSPECTOR", 11, WARNA_HEADER, K_RATA_KIRI, K_FONT_UI_TEBAL);
+    ada_ubah = ui_ada_perubahan();
+    warna_reset = WARNA_FAINT;
+    jika (ada_ubah == 1) { warna_reset = WARNA_AKSEN_TEKS; }
+    jika (cek_interaksi_rect(ix + INSPECTOR_W - 54, 0, 48, HEAD_H) == 1) { warna_reset = WARNA_TEKS; }
+    gambar_teks(ix + INSPECTOR_W - 11, ui_teks_y(0, HEAD_H, 11), "Reset", 11, warna_reset, K_RATA_KANAN, K_FONT_UI_SEDANG);
+    jika (ui_klik_rect(ix + INSPECTOR_W - 54, 0, 48, HEAD_H) == 1) {
+        ui_reset_semua();
+    }
+    gambar_garis_1px(ix, HEAD_H - 1, ix + INSPECTOR_W, HEAD_H - 1, WARNA_BORDER);
+
+    # grup BADAN
+    ui_gambar_judul_grup(ix, y, "BADAN", 3);
+    y = y + HEAD_H;
+    ui_gambar_baris_param(ix, y, 0); y = y + ROW_H;
+    ui_gambar_baris_param(ix, y, 1); y = y + ROW_H;
+    ui_gambar_baris_param(ix, y, 2); y = y + ROW_H;
+
+    # grup LEHER (jarak 10px)
+    y = y + 10;
+    ui_gambar_judul_grup(ix, y, "LEHER", 4);
+    y = y + HEAD_H;
+    ui_gambar_baris_param(ix, y, 3); y = y + ROW_H;
+    ui_gambar_baris_param(ix, y, 4); y = y + ROW_H;
+    ui_gambar_baris_param(ix, y, 5); y = y + ROW_H;
+    ui_gambar_baris_param(ix, y, 8); y = y + ROW_H;
+
+    # grup PEGANGAN
+    y = y + 10;
+    ui_gambar_judul_grup(ix, y, "PEGANGAN", 2);
+    y = y + HEAD_H;
+    ui_gambar_baris_param(ix, y, 6); y = y + ROW_H;
+    ui_gambar_baris_param(ix, y, 7); y = y + ROW_H;
+
+    # seksi Ekspor di dasar inspector
+    ey = tinggi - 92;
+    gambar_kotak(ix + 1, ey, INSPECTOR_W - 1, 92, WARNA_PANEL);
+    gambar_garis_1px(ix + 1, ey, ix + INSPECTOR_W, ey, WARNA_BORDER);
+    meta = S_META0;
+    jika (berkas_aktif == 1) { meta = S_META1; }
+    gambar_teks(ix + 11, ui_teks_y(ey - 24, 24, 11), meta, 11, WARNA_FAINT, K_RATA_KIRI, K_FONT_UI);
+    gambar_garis_1px(ix + 1, ey - 24, ix + INSPECTOR_W, ey - 24, WARNA_BORDER);
+    gambar_teks(ix + 11, ui_teks_y(ey + 2, 18, 11), "EKSPOR", 11, WARNA_HEADER, K_RATA_KIRI, K_FONT_UI_TEBAL);
+    # format box
+    gambar_kotak(ix + 10, ey + 26, 74, 26, WARNA_INPUT);
+    ui_bingkai(ix + 10, ey + 26, 74, 26, WARNA_BORDER);
+    gambar_teks(ix + 18, ui_teks_y(ey + 26, 26, 11), ui_teks_format(), 11, WARNA_TEKS, K_RATA_KIRI, K_FONT_MONO_SEDANG);
+    gambar_teks(ix + 76, ui_teks_y(ey + 26, 26, 11), "v", 9, WARNA_FAINT, K_RATA_KANAN, K_FONT_UI);
+    jika (ui_klik_rect(ix + 10, ey + 26, 74, 26) == 1) {
+        format_idx = (format_idx + 1) % 3;
+        ekspor_selesai = 0;
+    }
+    # tombol Export
+    gambar_kotak(ix + 90, ey + 26, 160, 26, WARNA_TOMBOL);
+    ui_bingkai(ix + 90, ey + 26, 160, 26, WARNA_BORDER);
+    jika (cek_interaksi_rect(ix + 90, ey + 26, 160, 26) == 1) {
+        gambar_kotak(ix + 90, ey + 26, 160, 26, WARNA_HOVER);
+    }
+    gambar_teks(ix + 170, ui_teks_y(ey + 26, 26, 12), "Export", 12, WARNA_TEKS, K_RATA_TENGAH, K_FONT_UI_SEDANG);
+    jika (ui_klik_rect(ix + 90, ey + 26, 160, 26) == 1) {
+        ekspor_selesai = 1;
+    }
+    jika (ekspor_selesai == 1) {
+        info = "flowform.stl - 1,2 MB";
+        jika (format_idx == 1) { info = "flowform.obj - 1,4 MB"; }
+        selain jika (format_idx == 2) { info = "flowform.glb - 0,9 MB"; }
+    } selain {
+        info = "Belum ada ekspor.";
+    }
+    gambar_teks(ix + 11, ey + 62, info, 11, WARNA_MUTED, K_RATA_KIRI, K_FONT_UI);
+    kembali 0;
+}
+
+# =====================================================================
+# Status Bar (24px)
+# =====================================================================
+fungsi ui_gambar_status() -> int {
+    state W: int = ffios_width();
+    state H: int = ffios_height();
+    state y: int = H - STATUS_H;
+    state cy: int = ui_teks_y(y, STATUS_H, 11);
+    state x: int = 10;
+    state s: teks = "";
+    state res: teks = "";
+    state wnum: int = 0;
+    state wb: int = 0;
+    state wba: int = 0;
+    state wv: int = 0;
+    state wt: int = 0;
+    state xb: int = 0;
+    state xba: int = 0;
+    state xv: int = 0;
+    state xt: int = 0;
+    state kursor: int = 0;
+    state nvol: int = 0;
+    state ntris: int = 0;
+
+    gambar_kotak(0, y, W, STATUS_H, WARNA_RIBBON);
+    gambar_garis_1px(0, y, W, y, WARNA_BORDER);
+
+    # ---- kiri: Mesh aktif <berkas> | status + tebal | peringatan ----
+    gambar_teks(x, cy, "Mesh aktif", 11, WARNA_MUTED, K_RATA_KIRI, K_FONT_UI);
+    x = x + ui_lebar("Mesh aktif", 11, K_FONT_UI) + 6;
+    s = ui_nama_berkas();
+    gambar_teks(x, cy, s, 11, WARNA_ANGKA, K_RATA_KIRI, K_FONT_MONO_SEDANG);
+    x = x + ui_lebar(s, 11, K_FONT_MONO_SEDANG) + 10;
+    ui_sep_v(x, y + 5, 14, WARNA_SEP_STATUS);
+    x = x + 10;
+    gambar_kotak(x, y + 9, 6, 6, WARNA_OK);
+    x = x + 12;
+    gambar_teks(x, cy, "Tertutup & manifold", 11, WARNA_SUBTEKS, K_RATA_KIRI, K_FONT_UI);
+    x = x + ui_lebar("Tertutup & manifold", 11, K_FONT_UI) + 8;
+    wnum = ui_gambar_desimal(x, cy, P_NILAI[2], 3, 11, WARNA_FAINT, K_FONT_MONO, K_RATA_KIRI);
+    x = x + wnum + 3;
+    gambar_teks(x, cy, "mm", 11, WARNA_FAINT, K_RATA_KIRI, K_FONT_MONO);
+    x = x + ui_lebar("mm", 11, K_FONT_MONO);
+
+    jika (ui_dinding_tipis() == 1 && W >= 1180) {
+        ui_sep_v(x + 10, y + 5, 14, WARNA_SEP_STATUS);
+        x = x + 20;
+        gambar_teks(x, cy, "Dinding tipis: ", 11, WARNA_WARN_TEKS, K_RATA_KIRI, K_FONT_UI);
+        x = x + ui_lebar("Dinding tipis: ", 11, K_FONT_UI);
+        wnum = ui_gambar_desimal(x, cy, P_NILAI[2], 3, 11, WARNA_WARN_TEKS, K_FONT_MONO, K_RATA_KIRI);
+        x = x + wnum;
+        gambar_teks(x, cy, " mm < ", 11, WARNA_WARN_TEKS, K_RATA_KIRI, K_FONT_UI);
+        x = x + ui_lebar(" mm < ", 11, K_FONT_UI);
+        wnum = ui_gambar_desimal(x, cy, ui_dua_voxel_mili(), 3, 11, WARNA_WARN_TEKS, K_FONT_MONO, K_RATA_KIRI);
+        x = x + wnum;
+        gambar_teks(x, cy, " mm", 11, WARNA_WARN_TEKS, K_RATA_KIRI, K_FONT_UI);
+    }
+
+    # ---- kanan: <ms> ms - <res> | Bahan PET | Volume <cm3> | <tris> tris ----
+    res = ui_teks_resolusi();
+    nvol = ui_volume_x100();
+    ntris = ui_tris();
+    wb = ui_lebar_desimal(waktu_bangun_ms, 0, 11, K_FONT_MONO) + ui_lebar(" ms ", 11, K_FONT_MONO) + ui_lebar(S_TITIK, 11, K_FONT_MONO) + ui_lebar(" ", 11, K_FONT_MONO) + ui_lebar(res, 11, K_FONT_MONO);
+    wba = ui_lebar("Bahan PET", 11, K_FONT_MONO_SEDANG);
+    wv = ui_lebar("Volume ", 11, K_FONT_MONO) + ui_lebar_desimal(nvol, 2, 11, K_FONT_MONO) + ui_lebar(" ", 11, K_FONT_MONO) + ui_lebar(S_CM3, 11, K_FONT_MONO);
+    wt = ui_lebar_ribuan(ntris, 11, K_FONT_MONO_SEDANG) + ui_lebar(" tris", 11, K_FONT_MONO_SEDANG);
+
+    xb = W - 10 - wb;
+    xba = xb - 21 - wba;
+    xv = xba - 21 - wv;
+    xt = xv - 21 - wt;
+
+    kursor = xb;
+    wnum = ui_gambar_desimal(kursor, cy, waktu_bangun_ms, 0, 11, WARNA_FAINT, K_FONT_MONO, K_RATA_KIRI);
+    kursor = kursor + wnum;
+    gambar_teks(kursor, cy, " ms ", 11, WARNA_FAINT, K_RATA_KIRI, K_FONT_MONO);
+    kursor = kursor + ui_lebar(" ms ", 11, K_FONT_MONO);
+    gambar_teks(kursor, cy, S_TITIK, 11, WARNA_FAINT, K_RATA_KIRI, K_FONT_MONO);
+    kursor = kursor + ui_lebar(S_TITIK, 11, K_FONT_MONO);
+    kursor = kursor + ui_lebar(" ", 11, K_FONT_MONO);
+    gambar_teks(kursor, cy, res, 11, WARNA_FAINT, K_RATA_KIRI, K_FONT_MONO);
+    ui_sep_v(xb - 11, y + 5, 14, WARNA_SEP_STATUS);
+
+    gambar_teks(xba, cy, "Bahan PET", 11, WARNA_TEKS_UI, K_RATA_KIRI, K_FONT_MONO_SEDANG);
+    ui_sep_v(xba - 11, y + 5, 14, WARNA_SEP_STATUS);
+
+    kursor = xv;
+    gambar_teks(kursor, cy, "Volume ", 11, WARNA_SUBTEKS, K_RATA_KIRI, K_FONT_MONO);
+    kursor = kursor + ui_lebar("Volume ", 11, K_FONT_MONO);
+    wnum = ui_gambar_desimal(kursor, cy, nvol, 2, 11, WARNA_SUBTEKS, K_FONT_MONO, K_RATA_KIRI);
+    kursor = kursor + wnum + ui_lebar(" ", 11, K_FONT_MONO);
+    gambar_teks(kursor, cy, S_CM3, 11, WARNA_SUBTEKS, K_RATA_KIRI, K_FONT_MONO);
+    ui_sep_v(xv - 11, y + 5, 14, WARNA_SEP_STATUS);
+
+    kursor = xt;
+    wnum = ui_gambar_ribuan(kursor, cy, ntris, 11, WARNA_SUBTEKS, K_FONT_MONO_SEDANG, K_RATA_KIRI);
+    kursor = kursor + wnum;
+    gambar_teks(kursor, cy, " tris", 11, WARNA_SUBTEKS, K_RATA_KIRI, K_FONT_MONO_SEDANG);
+    kembali 0;
+}
+
+# =====================================================================
+# Popover Settings (Peta jalan)
+# =====================================================================
+fungsi ui_gambar_pengaturan() -> int {
+    state H: int = ffios_height();
+    state x: int = 44;
+    state w: int = 252;
+    state h: int = 246;
+    state y: int = 0;
+    state i: int = 0;
+    state s: teks = "";
+    state judul: teks = "";
+    state fase: teks = "";
+    jika (pengaturan_terbuka == 0) { kembali 0; }
+    y = H - STATUS_H - 28 - h;
+    jika (y < 8) { y = 8; }
+    gambar_kotak(x, y, w, h, WARNA_PANEL);
+    ui_bingkai(x, y, w, h, WARNA_BORDER);
+    gambar_kotak(x, y, w, 28, WARNA_RIBBON);
+    gambar_teks(x + 10, ui_teks_y(y, 28, 11), "SETTINGS", 11, WARNA_HEADER, K_RATA_KIRI, K_FONT_UI_TEBAL);
+    gambar_teks(x + w - 10, ui_teks_y(y, 28, 11), "esc", 10, WARNA_FAINT, K_RATA_KANAN, K_FONT_MONO);
+    ui_sep_h(x, y + 28, w, WARNA_BORDER);
+    s = "Flowform 0.2.0 / Alir 3.7.1";
+    gambar_teks(x + 10, y + 36, s, 10, WARNA_FAINT, K_RATA_KIRI, K_FONT_MONO);
+    gambar_teks(x + 10, y + 56, "PETA JALAN", 11, WARNA_HEADER, K_RATA_KIRI, K_FONT_UI_TEBAL);
+    i = 0;
+    selama (i < 6) {
+        state ry: int = y + 76 + i * 24;
+        judul = "Agen MCP & chat";
+        fase = "Fase 3";
+        jika (i == 1) { judul = "Graf node & bypass"; fase = "Fase 4"; }
+        selain jika (i == 2) { judul = "Mode Artistic & fisika"; fase = "Fase 5"; }
+        selain jika (i == 3) { judul = "Unsur periodik"; fase = "Fase 5"; }
+        selain jika (i == 4) { judul = "Simulasi dinamis"; fase = "Fase 6"; }
+        selain jika (i == 5) { judul = "Registry komunitas"; fase = "Fase 7"; }
+        gambar_teks(x + 10, ui_teks_y(ry, 24, 11), judul, 11, WARNA_MUTED, K_RATA_KIRI, K_FONT_UI);
+        gambar_teks(x + w - 10, ui_teks_y(ry, 24, 10), fase, 10, WARNA_FAINT, K_RATA_KANAN, K_FONT_MONO);
+        gambar_garis_1px(x + 10, ry + 24, x + w - 10, ry + 24, WARNA_BORDER_LEMBUT);
+        i = i + 1;
+    }
+    s = "BYOK ditunda. Fitur di atas belum tersedia.";
+    gambar_teks(x + 10, y + h - 22, s, 10, WARNA_FAINT, K_RATA_KIRI, K_FONT_UI);
+    kembali 0;
+}
+
+# =====================================================================
+# Input & loop frame
+# =====================================================================
+fungsi ui_baca_input() -> int {
+    M_X = ffios_mouse_x();
+    M_Y = ffios_mouse_y();
+    M_DOWN = ffios_mouse_down();
+    M_CLICK = ffios_mouse_clicked();
+    M_RELEASE = ffios_mouse_released();
+    M_WHEEL = ffios_mouse_wheel();
+    kembali 0;
+}
+
+fungsi ui_gambar_ui() -> int {
+    state W: int = ffios_width();
+    state H: int = ffios_height();
+    state px: int = 44;
+    state pw: int = 252;
+    state ph: int = 246;
+    state py: int = 0;
+    state di_dalam: int = 0;
+    state di_tombol: int = 0;
+
+    # Kanvas viewport sudah dibersihkan oleh bridge (clear #1E1E1E) dan
+    # dirender di bawah batch 2D; JANGAN menimpa area viewport dengan quad.
+    # panel & chrome utama
+    ui_gambar_docbar();
+    ui_gambar_crumb();
+    ui_gambar_viewport();
+    ui_gambar_inspector();
+    ui_gambar_sidebar();
+    ui_gambar_ribbon();
+    ui_gambar_status();
+
+    # popover settings di paling atas
+    jika (pengaturan_terbuka == 1) {
+        py = H - STATUS_H - 28 - ph;
+        jika (py < 8) { py = 8; }
+        di_dalam = cek_interaksi_rect(px, py, pw, ph);
+        di_tombol = cek_interaksi_rect(0, H - STATUS_H - 4 - 32, RIBBON_W, 32);
+        jika (M_CLICK == 1 && di_dalam == 0 && di_tombol == 0) {
+            pengaturan_terbuka = 0;
+        } selain {
+            ui_gambar_pengaturan();
+        }
+    }
+    kembali 0;
+}

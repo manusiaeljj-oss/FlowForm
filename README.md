@@ -35,6 +35,7 @@ dan Export.
 | Fuzz berkas desain (0 crash) | **Tersedia** | `tests/fuzz.py` |
 | Cangkang HTTP lokal C + API `/api/bangun|ukur|ekspor|param|mesh|pantau` | **Tersedia** (Fase 2; 127.0.0.1, batas jalur proyek) | `tests/ui_api.py`, ADR 0006 |
 | Viewport 3D (three.js lokal), orbit/zoom, overlay massa/volume/status, panel ala Obsidian | **Tersedia** (Fase 2; tanpa chat agen) | `tests/ui_playwright.mjs`, artefak CI `ui-artefak` |
+| Aplikasi native CAD (Alir murni + FFI C minimalis SDL2/GLES3/stb_truetype, engine UI Obsidian) | **Tersedia (tahap awal/kerangka)** — build & uji headless/Xvfb; mesh 3D masih placeholder | `native/README.md`, `docs/adr/0007-native-cad-sdl.md`, CI `native` |
 | Sinkron slider ↔ `@param` di sumber (tulis ulang literal + bangun ulang) | **Tersedia** (Fase 2; dua arah penuh dari graf node ditunda ke Fase 4) | `tests/ui_api.py`, `tests/ui_playwright.mjs` |
 | Peringatan dinding tipis di UI + mode bangun cepat saat slider | **Tersedia** (ambang 2 dtk; resolusi cepat 24³) | ADR 0006, `ui/app.js` |
 | Ekspor dari UI (STL/STL ASCII/OBJ/GLB) + unduh | **Tersedia** (Fase 2) | `tests/ui_playwright.mjs` |
@@ -132,6 +133,31 @@ keluar(ff_cli_main());
   `.flowform/cache/<sha256>/app`, lalu menjalankan biner dengan argumen
   perintah. Kompilasi pertama butuh beberapa detik; lihat `docs/BENCH.md`.
 
+## Aplikasi native CAD (tahap awal)
+
+Di samping UI web, repo ini menyiapkan kerangka aplikasi native yang ditulis
+dalam **Alir murni** tanpa ImGui/Raygui/Web: `native/ffi_os.alir`,
+`native/ui_obsidian.alir` (engine UI immediate-mode + tema Obsidian Dark
+Matte), `native/app.alir`, dan bridge C tipis `native/ffi_os.c` yang hanya
+menyentuh SDL2 (jendela/input), OpenGL ES 3.0 (2D/3D), dan `stb_truetype.h`
+(font Inter & JetBrains Mono).
+
+```sh
+# Termux: pkg install sdl2 mesa-dev xorg-server-xvfb
+# Debian: sudo apt-get install libsdl2-dev libgles2-mesa-dev libegl1-mesa-dev xvfb
+make toolchain
+make test-native                         # build + headless + 46 cek unit UI (+ Xvfb)
+FLOWFORM_FONTS="$PWD/native/assets/fonts" ./build/native/flowform-native
+```
+
+Temuan penting: compiler Alir 3.7.1 native **belum punya FFI pengguna**
+(`ekstern` hanya didukung seed v0.2 yang ikut toolchain). Karena itu lapisan
+UI native memakai seed v0.2 (integer fixed-point, tanpa float), sedangkan
+inti geometri/CLI tetap Alir 3.7.1. Detail analisis, tata letak 40/230/36/
+28/260/24 px, kontrol, uji, dan langkah porting Android NDK ada di
+[`native/README.md`](native/README.md) dan
+[ADR 0007](docs/adr/0007-native-cad-sdl.md).
+
 ## Struktur repo
 
 | Path | Isi |
@@ -143,12 +169,14 @@ keluar(ff_cli_main());
 | `bin/flowform` | peluncur CLI POSIX sh tipis |
 | `shell/flowformd.c` | cangkang HTTP lokal C11 (Fase 2) — dibangun ke `build/flowformd` |
 | `ui/` | UI web `index.html`, `style.css`, `app.js`, `data.json` (dibangkitkan), `vendor/three.module.min.js` (three.js r170, MIT) |
+| `native/` | aplikasi native CAD: `ffi_os.alir`, `ui_obsidian.alir`, `app.alir`, bridge `ffi_os.c`, font Inter & JetBrains Mono (OFL-1.1), `build.sh`, `tests/` |
 | `examples/` | `botol.alir`, `braket.alir` |
 | `skills/core/` | skill `geometri-sdf`, `material`, `desain-cetak` (CC0-1.0) + `skills/install.sh` |
 | `tests/` | unit core, e2e, fuzz, skills, `ui_api.py`, `ui_playwright.mjs`, `fixtures/` |
 | `scripts/` | gabung inti, audit lisensi, hash determinisme, bench, pembaca validasi ekspor, generator tabel MC, `gen-ui-data.py`, `bench.py` |
-| `docs/` | ADR 0001–0006, `KELAYAKAN.md`, `BENCH.md`, `KODE-GALAT.md`, `TOLERANSI.md`, `KETEBALAN.md`, `KELUARAN.md`, `ALIR-FEEDBACK.md`, `UI-REFERENSI.md`, `ui-konsep.jpg` |
+| `docs/` | ADR 0001–0007, `KELAYAKAN.md`, `BENCH.md`, `KODE-GALAT.md`, `TOLERANSI.md`, `KETEBALAN.md`, `KELUARAN.md`, `ALIR-FEEDBACK.md`, `UI-REFERENSI.md`, `ui-konsep.jpg` |
 | `third_party/marching_cubes/` | sumber tabel MC (Cory Bloyd, domain publik) |
+| `third_party/stb/` | `stb_truetype.h` (Sean Barrett, MIT/Public Domain) |
 | `package.json` | dependensi pengembangan uji browser (Playwright), tidak dibundel |
 
 ### Catatan arsitektur: mengapa inti satu berkas?
@@ -177,6 +205,8 @@ dikunci).
 - `lib/json/` dari Alir v3.7.1: **MIT** (`lib/json/LICENSE`, `lib/json/NOTICE`).
 - `ui/vendor/three.module.min.js` (three.js r170): **MIT** (`ui/vendor/LICENSE-three.txt`), disertakan lokal tanpa CDN.
 - `third_party/marching_cubes/`: **domain publik** (Cory Bloyd; lihat berkas `LICENSE` di dalamnya).
+- `third_party/stb/stb_truetype.h`: **MIT / Public Domain** (Sean Barrett; `third_party/stb/LICENSE`).
+- `native/assets/fonts/`: **Inter** (Rasmus Andersson) & **JetBrains Mono** (JetBrains) — **SIL OFL-1.1** (`OFL-Inter.txt`, `OFL-JetBrainsMono.txt`).
 - Data material: fakta numerik dengan sumber & lisensi per baris (CC-BY-SA-4.0, atribusi Wikipedia).
 - Skill `skills/core/`: **CC0-1.0**.
 - Audit otomatis: `make audit-lisensi` (ADR 0004).
