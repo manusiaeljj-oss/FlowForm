@@ -1077,7 +1077,7 @@ static const char *akar_repo(void) {
             *s1 = '\0';
             char *s2 = strrchr(exe, '/');
             if (s2) *s2 = '\0';
-            char cek[PATH_MAX];
+            char cek[PATH_MAX + 32];
             snprintf(cek, sizeof(cek), "%s/bin/flowform", exe);
             if (access(cek, X_OK) == 0) { snprintf(g_repo, sizeof(g_repo), "%s", exe); return g_repo; }
         }
@@ -1457,7 +1457,11 @@ static int alat_daftar_skill(const char *root, const jval *args, sb_t *out, int 
         size_t uk = 0;
         char *isi = baca_penuh_path(path, 262144, &uk);
         if (!isi) continue;
-        snprintf(arr[n].nama, sizeof(arr[n].nama), "%s", e->d_name);
+        {
+            size_t nl = strlen(e->d_name);
+            if (nl >= sizeof(arr[n].nama)) { free(isi); continue; }
+            memcpy(arr[n].nama, e->d_name, nl + 1);
+        }
         frontmatter_skill(isi, arr[n].judul, sizeof(arr[n].judul), arr[n].desk, sizeof(arr[n].desk));
         free(isi);
         n++;
