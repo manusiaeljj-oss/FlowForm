@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-for d in skills/core/geometri-sdf skills/core/material skills/core/desain-cetak; do
+for d in skills/core/geometri-sdf skills/core/material skills/core/desain-cetak skills/core/agen-mcp; do
     f="$d/SKILL.md"
     [ -f "$f" ] || { echo "skills: hilang $f" >&2; exit 1; }
     head -n 1 "$f" | grep -q '^---$' || { echo "skills: $f tanpa frontmatter" >&2; exit 1; }
@@ -19,10 +19,11 @@ mkdir -p "$work/proj"
 sh skills/install.sh --proyek "$work/proj" --agen=opencode >/dev/null
 sh skills/install.sh --proyek "$work/proj" --agen=claude >/dev/null
 for a in .opencode/skills .claude/skills; do
-    for s in geometri-sdf material desain-cetak; do
+    for s in geometri-sdf material desain-cetak agen-mcp; do
         [ -f "$work/proj/$a/$s/SKILL.md" ] || { echo "skills: $a/$s tidak terpasang" >&2; exit 1; }
         [ -f "$work/proj/$a/$s/.flowform-skill-$s" ] || { echo "skills: penanda hilang di $a/$s" >&2; exit 1; }
     done
+    [ -f "$work/proj/$a/agen-mcp/references/tools.md" ] || { echo "skills: referensi agen-mcp tidak tersalin" >&2; exit 1; }
 done
 # idempoten
 sh skills/install.sh --proyek "$work/proj" --agen=opencode | grep -q 'identik'

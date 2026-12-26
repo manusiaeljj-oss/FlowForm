@@ -847,6 +847,10 @@ static void sha256_hex(const void *data, size_t n, char out[65]) {
     out[64] = '\0';
 }
 
+void flowform_sha256_hex(const void *data, size_t n, char out[65]) {
+    sha256_hex(data, n, out);
+}
+
 /* =====================================================================
  * batas jalur (ADR 0008 + docs/KEAMANAN.md)
  * ===================================================================== */
