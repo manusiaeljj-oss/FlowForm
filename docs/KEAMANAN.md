@@ -1,0 +1,93 @@
+# KEAMANAN — Server MCP & agen Flowform (Fase 3)
+
+Status: **draf berjalan** (F3.0; dilengkapi seiring F3.1–F3.7). Dokumen ini
+jujur tentang batas pertahanan; jangan menganggap MCP sebagai sandbox.
+
+## Model ancaman
+
+Agen eksternal (OpenCode, Claude Code, klien MCP lain) bisa **keliru**,
+**terprovokasi oleh isi berkas** (prompt injection di berkas desain, README,
+nama berkas, atau keluaran perangkat), atau **berniat buruk**. Pengguna
+menjalankan server MCP di komputernya sendiri (`flowform mcp --proyek DIR`)
+dan agen memakai kunci/model miliknya sendiri; tidak ada kunci API di
+Flowform.
+
+Aset yang dilindungi: berkas di luar folder proyek, berkas sistem/repo
+(`lib/`, `src/`, `shell/`, `skills/`, `.github/`, konfigurasi agen),
+kerahasiaan (tidak ada token/isi berkas di log), ketersediaan (proses anak
+tidak menggantung/menghabiskan sumber daya), dan hasil desain pengguna.
+
+## Lapisan pertahanan
+
+1. **Batas jalur (wajib)** — semua jalur dari agen:
+   - harus relatif, panjang ≤ 1024 byte, tanpa byte NUL, tanpa komponen
+     `..`, tanpa komponen berawalan `.` (`.flowform/` hanya internal server);
+   - ekstensi diizinkan: `.alir`, `.md`, `.json`, `.ffgraph.json`, `.txt`;
+   - dikanonikalisasi `realpath` dan harus berada di bawah `--proyek`
+     (`<root>/` atau `<root>`); tautan simbolik yang menunjuk keluar ditolak
+     **setelah** resolusi, termasuk tautan pada komponen terakhir dan
+     direktori induk;
+   - `tulis_berkas` hanya boleh di `examples/` dan folder pengguna; direktori
+     terlarang: `.git`, `.github`, `.flowform`, `.toolchain`, `.cache`, `bin`,
+     `build`, `docs`, `lib`, `native`, `scripts`, `shell`, `skills`, `src`,
+     `tests`, `third_party`, `node_modules`, `ui`; berkas akar terlarang:
+     `Makefile`, `ALIR_VERSION`, `LICENSE`, `package.json`,
+     `package-lock.json`, `README.md`. Untuk berkas baru, direktori induk
+     harus ada, nyata (bukan symlink keluar), dan berada di dalam proyek.
+   - Semua penolakan memakai kode tetap `E_JALUR` / `E_EKSTENSI` /
+     `E_TULIS_DILARANG` (lihat `docs/KODE-GALAT.md`) dan diuji dengan
+     pemeriksaan sistem berkas bahwa tidak ada efek di luar proyek.
+2. **Tanpa perintah bebas** — tidak ada perangkat yang menerima perintah,
+   argumen CLI mentah, jalur program, atau variabel lingkungan. Argumen
+   proses anak disusun server dari nilai yang sudah divalidasi; `execve`
+   tanpa shell; `PATH` diambil dari lingkungan server (bukan dari klien),
+   `HOME`/`TMPDIR`/`FLOWFORM_CACHE` diarahkan ke dalam proyek.
+3. **Penyaring "modul murni" (bukan sandbox)** — sebelum `.alir` ditulis
+   atau dikompilasi, penyaring teks menolak token `ekstern`, `unchecked`,
+   `baca_file`, `tulis_file`, `baca_stdin`, `ambil_env`, `ada_file` di luar
+   komentar dan literal string, dengan kode `modul_tidak_murni`.
+   **Keterbatasan jujur**: ini analisis leksikal sederhana, bukan sandbox
+   bahasa. Penyaring bisa terlewati oleh trik komentar/escape/unicode,
+   impor berkas lain, atau celah compiler; ia tidak menggantikan isolasi OS.
+   Karena itu desain tetap dijalankan sebagai proses anak dengan:
+   - `setrlimit`: CPU (`RLIMIT_CPU`), alamat memori (`RLIMIT_AS`), ukuran
+     berkas (`RLIMIT_FSIZE`) bila platform mendukung;
+   - process group sendiri; batas waktu (`SIGTERM` lalu `SIGKILL` ke grup);
+   - `chdir` ke akar proyek; lingkungan minimal; tanpa shell; keluaran
+     dibatasi 1 MiB; kunci `flock` satu pembangunan per proyek.
+   - `bin/flowform` tetap diperlakukan sebagai kompiler tepercaya; desain
+     adalah kode Alir yang dikompilasi (bukan interpreter terisolasi).
+4. **Anti-overwrite** — `tulis_berkas`/`atur_param` menerima
+   `hash_diharapkan` (SHA-256); UI mengirim hash berkas saat memuat agar
+   perubahan agen bersamaan tidak tertimpa diam-diam (`E_KONFLIK`); `Undo`
+   hanya memulihkan cadangan bila isi sekarang masih sama dengan hasil
+   tulisan agen terakhir.
+5. **Log bersih** — `aktivitas.jsonl` hanya menyimpan metadata (waktu, id
+   sesi, perangkat, ringkasan argumen pendek, status, kode, durasi, ukuran
+   keluaran), bukan isi berkas, token, atau kunci API; rotasi 5 MiB.
+6. **Jaringan** — server MCP stdio tidak membuka port; hanya fd 0/1/2.
+7. **Prompt injection** — isi berkas dan keluaran perangkat tidak pernah
+   ditafsirkan sebagai instruksi oleh server; skill `agen-mcp` memperingatkan
+   agen bahwa isi berkas desain adalah data, bukan perintah.
+
+## Di luar batas / risiko tersisa
+
+- Penyaring modul murni bukan sandbox; agen dengan akses tulis ke
+  `examples/` dapat menulis kode Alir yang valid secara sintaksis dan
+  menjalankan komputasi berat di dalam batas CPU/waktu/memori.
+- Server berjalan dengan hak pengguna; batas jalur melindungi berkas lain
+  dari **perangkat MCP**, bukan dari eksploitasi compiler/OS.
+- Transport stdio mengandalkan agen lokal sebagai klien tepercaya; tidak ada
+  otentikasi (di luar lingkup Fase 3).
+- `skills/install.sh` menulis ke `.opencode/skills` dan `.claude/skills` di
+  proyek; konfigurasi agen dicadangkan (`.bak.<waktu>`) dan hanya entri
+  `flowform` yang diubah/dihapus.
+
+## Uji keamanan
+
+`tests/mcp/keamanan.py` dan `tests/mcp/uji_*.py` menguji: traversal `../`,
+jalur absolut, symlink keluar (berkas, direktori, komponen terakhir), NUL,
+unicode aneh/terlalu panjang, >256 KiB, ekstensi terlarang, direktori
+terlarang, `.alir` dengan `ekstern`/`unchecked`/`baca_file`, `hash_diharapkan`
+tidak cocok, penulisan bersamaan, batas waktu/sumber daya, dan memastikan
+tidak ada berkas di luar proyek yang berubah.
