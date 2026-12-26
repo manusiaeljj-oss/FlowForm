@@ -22,6 +22,7 @@ const app = {
   autoRotate: false,
   wireframe: false,
   wireframeDiingat: false,
+  edges: false,
   awal: {},
 };
 
@@ -259,11 +260,225 @@ function showWarning(text) {
 }
 
 // ---------- three.js viewport ----------
-let renderer = null, scene = null, camera = null, meshObj = null, gridObj = null;
-let orbit = { target: new THREE.Vector3(0, 0, 0), radius: 140, theta: 0.78, phi: 1.13 };
+let renderer = null, scene = null, camera = null, meshObj = null, edgeObj = null;
+let gridObj = null, shadowPlane = null, rulerGroup = null, dimGroup = null, keyLight = null;
+let orbit = { target: new THREE.Vector3(0, 0, 0), radius: 140, radiusTarget: 140, theta: 0.78, phi: 1.13, velTheta: 0, velPhi: 0 };
 let drag = null;
+let pointers = new Map();
+let pinch = null;
+let tween = null;
 let meshInfo = null;
 const gizmoEls = {};
+
+const WARNA = {
+  gridMayor: 0x33485f,
+  gridMinor: 0x1a2634,
+  latar: 0x0b1118,
+  material: 0xb6c6da,
+};
+
+function langkahPenggaris(panjang) {
+  const kandidat = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+  const target = Math.max(0.5, panjang / 8);
+  for (const k of kandidat) if (k >= target) return k;
+  return kandidat[kandidat.length - 1];
+}
+
+function bulatkanPersegi(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function buatSpriteTeks(teks) {
+  const kanvas = document.createElement('canvas');
+  const W = 512, H = 148;
+  kanvas.width = W;
+  kanvas.height = H;
+  const ctx = kanvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = '600 56px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const lebar = Math.min(W - 24, ctx.measureText(teks).width + 56);
+  const x0 = (W - lebar) / 2;
+  bulatkanPersegi(ctx, x0, 22, lebar, 104, 22);
+  ctx.fillStyle = 'rgba(10, 15, 22, 0.82)';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(158, 181, 212, 0.30)';
+  ctx.stroke();
+  ctx.fillStyle = '#dce9fb';
+  ctx.fillText(teks, W / 2, H / 2 + 2);
+  const tex = new THREE.CanvasTexture(kanvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+  const sp = new THREE.Sprite(mat);
+  sp.renderOrder = 30;
+  sp.userData.aspect = W / H;
+  return sp;
+}
+
+function disposeObjek(obj) {
+  if (!obj) return;
+  if (obj.parent) obj.parent.remove(obj);
+  obj.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (m.map) m.map.dispose();
+        m.dispose();
+      }
+    }
+  });
+}
+
+function buatKanvasPenggaris(panjang, langkah) {
+  const W = 1024, H = 92;
+  const kanvas = document.createElement('canvas');
+  kanvas.width = W;
+  kanvas.height = H;
+  const ctx = kanvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  const x0 = 30, x1 = W - 30;
+  const yGaris = H - 34;
+  ctx.strokeStyle = 'rgba(160, 184, 214, 0.55)';
+  ctx.fillStyle = 'rgba(202, 219, 240, 0.90)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x0, yGaris);
+  ctx.lineTo(x1, yGaris);
+  ctx.stroke();
+  ctx.font = '600 22px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const jumlah = Math.floor(panjang / langkah + 1e-9);
+  const skalaX = (x1 - x0) / Math.max(panjang, 1e-9);
+  // tick minor
+  ctx.strokeStyle = 'rgba(142, 166, 198, 0.35)';
+  ctx.lineWidth = 1.5;
+  const sub = langkah / 5;
+  const jumlahSub = Math.floor(panjang / sub + 1e-9);
+  for (let i = 0; i <= jumlahSub; i++) {
+    const x = x0 + i * sub * skalaX;
+    const besar = i % 5 === 0;
+    ctx.beginPath();
+    ctx.moveTo(x, yGaris);
+    ctx.lineTo(x, yGaris - (besar ? 14 : 7));
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(178, 200, 228, 0.70)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i <= jumlah; i++) {
+    const x = x0 + i * langkah * skalaX;
+    ctx.beginPath();
+    ctx.moveTo(x, yGaris);
+    ctx.lineTo(x, yGaris - 24);
+    ctx.stroke();
+    const nilai = i * langkah;
+    const teks = Number.isInteger(nilai) ? String(nilai) : nilai.toFixed(1);
+    if (i === 0) ctx.textAlign = 'left';
+    else if (i === jumlah) ctx.textAlign = 'right';
+    else ctx.textAlign = 'center';
+    ctx.fillText(teks, x, 8);
+  }
+  ctx.textAlign = 'right';
+  ctx.font = '600 18px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+  ctx.fillStyle = 'rgba(160, 184, 214, 0.75)';
+  ctx.fillText('mm', x1, yGaris + 8);
+  const tex = new THREE.CanvasTexture(kanvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const geo = new THREE.PlaneGeometry(panjang, panjang * (H / W));
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.renderOrder = 2;
+  return mesh;
+}
+
+function buatPenggaris(bbox, maxDim, groundY) {
+  const ex = Math.max(bbox.max[0] - bbox.min[0], 1e-6);
+  const ez = Math.max(bbox.max[2] - bbox.min[2], 1e-6);
+  const group = new THREE.Group();
+  const rx = buatKanvasPenggaris(ex, langkahPenggaris(ex));
+  rx.position.set((bbox.min[0] + bbox.max[0]) / 2, groundY + maxDim * 0.014, bbox.max[2] + maxDim * 0.17);
+  group.add(rx);
+  const rz = buatKanvasPenggaris(ez, langkahPenggaris(ez));
+  const gz = new THREE.Group();
+  gz.rotation.y = Math.PI / 2;
+  gz.position.set(bbox.min[0] - maxDim * 0.17, groundY + maxDim * 0.014, (bbox.min[2] + bbox.max[2]) / 2);
+  gz.add(rz);
+  group.add(gz);
+  return group;
+}
+
+function buatDimensi(bbox, maxDim, groundY) {
+  const group = new THREE.Group();
+  const off = maxDim * 0.08;
+  const warnaGaris = 0x9db8da;
+  const dash = Math.max(maxDim * 0.018, 0.4);
+  const matGaris = new THREE.LineDashedMaterial({ color: warnaGaris, dashSize: dash, gapSize: dash * 0.7, transparent: true, opacity: 0.72, depthTest: false });
+  const tambahGaris = (a, b) => {
+    const geo = new THREE.BufferGeometry().setFromPoints([a, b]);
+    const line = new THREE.Line(geo, matGaris);
+    line.computeLineDistances();
+    line.renderOrder = 25;
+    group.add(line);
+  };
+  const P = bbox.max[0] - bbox.min[0];
+  const L = bbox.max[2] - bbox.min[2];
+  const T = bbox.max[1] - bbox.min[1];
+  const y0 = groundY + maxDim * 0.02;
+
+  // Panjang (sumbu X) di depan objek
+  const zP = bbox.max[2] + off;
+  tambahGaris(new THREE.Vector3(bbox.min[0], y0, zP), new THREE.Vector3(bbox.max[0], y0, zP));
+  const spP = buatSpriteTeks(`P ${angkaFormat(P, 1)} mm`);
+  const lebarP = maxDim * 0.36;
+  spP.scale.set(lebarP, lebarP / spP.userData.aspect, 1);
+  spP.position.set((bbox.min[0] + bbox.max[0]) / 2, y0 + maxDim * 0.045, zP);
+  group.add(spP);
+
+  // Lebar (sumbu Z) di sisi kanan objek
+  const xL = bbox.max[0] + off;
+  tambahGaris(new THREE.Vector3(xL, y0, bbox.min[2]), new THREE.Vector3(xL, y0, bbox.max[2]));
+  const spL = buatSpriteTeks(`L ${angkaFormat(L, 1)} mm`);
+  const lebarL = maxDim * 0.34;
+  spL.scale.set(lebarL, lebarL / spL.userData.aspect, 1);
+  spL.position.set(xL, y0 + maxDim * 0.045, (bbox.min[2] + bbox.max[2]) / 2);
+  group.add(spL);
+
+  // Tinggi (sumbu Y) di sisi kiri-depan objek
+  const xT = bbox.min[0] - off;
+  const zT = bbox.max[2] + off * 0.4;
+  tambahGaris(new THREE.Vector3(xT, bbox.min[1], zT), new THREE.Vector3(xT, bbox.max[1], zT));
+  const spT = buatSpriteTeks(`T ${angkaFormat(T, 1)} mm`);
+  const lebarT = maxDim * 0.34;
+  spT.scale.set(lebarT, lebarT / spT.userData.aspect, 1);
+  spT.position.set(xT - maxDim * 0.01, (bbox.min[1] + bbox.max[1]) / 2, zT);
+  group.add(spT);
+  return group;
+}
+
+function radiusFit() {
+  if (!meshInfo || !camera) return orbit.radius;
+  const w = $('viewport').clientWidth || 800;
+  const h = $('viewport').clientHeight || 600;
+  const aspek = w / Math.max(1, h);
+  const vf = Math.tan((camera.fov * Math.PI / 180) / 2);
+  const basis = Math.min(vf, vf * aspek);
+  return Math.min(20000, Math.max(2, (meshInfo.maxDim * 0.5) / basis * 1.24));
+}
 
 function initTiga() {
   const w = $('viewport').clientWidth || 800;
@@ -282,36 +497,85 @@ function initTiga() {
   renderer.setSize(w, h);
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   $('viewport').appendChild(renderer.domElement);
 
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(40, w / Math.max(1, h), 0.1, 100000);
 
-  // Pencahayaan studio tiga titik (directional: arah tetap, tidak tergantung jarak)
-  scene.add(new THREE.HemisphereLight(0xd7e6fb, 0x0b1118, 0.78));
-  const key = new THREE.DirectionalLight(0xf4f8ff, 1.75);
-  key.position.set(70, 110, 80);
-  scene.add(key);
-  const fill = new THREE.DirectionalLight(0x86b4ff, 0.62);
+  scene.add(new THREE.HemisphereLight(0xd7e6fb, 0x0a1017, 0.72));
+  keyLight = new THREE.DirectionalLight(0xfff6ea, 1.85);
+  keyLight.position.set(70, 110, 80);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.bias = -0.0008;
+  keyLight.shadow.normalBias = 0.03;
+  scene.add(keyLight);
+  scene.add(keyLight.target);
+  const fill = new THREE.DirectionalLight(0x86b4ff, 0.55);
   fill.position.set(-110, 25, 55);
   scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xa4d4ff, 1.25);
+  const rim = new THREE.DirectionalLight(0xa4d4ff, 1.15);
   rim.position.set(-25, 65, -120);
   scene.add(rim);
 
   const canvas = renderer.domElement;
   canvas.style.touchAction = 'none';
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  const posisiDuaPointer = () => {
+    const it = Array.from(pointers.values());
+    if (it.length < 2) return null;
+    const a = it[0], b = it[1];
+    return {
+      dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+      midX: (a.x + b.x) / 2,
+      midY: (a.y + b.y) / 2,
+    };
+  };
+
   canvas.addEventListener('pointerdown', (e) => {
-    canvas.setPointerCapture(e.pointerId);
-    drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey };
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* abaikan */ }
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    tween = null;
+    tandaiTombolTampilan('');
+    orbit.velTheta = 0;
+    orbit.velPhi = 0;
+    if (pointers.size === 1) {
+      drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey, t: performance.now() };
+      pinch = null;
+    } else if (pointers.size === 2) {
+      drag = null;
+      const p = posisiDuaPointer();
+      if (p) pinch = { dist: p.dist, midX: p.midX, midY: p.midY, radius: orbit.radiusTarget, target: orbit.target.clone() };
+    }
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size >= 2 && pinch) {
+      const p = posisiDuaPointer();
+      if (!p) return;
+      const skala = pinch.dist / p.dist;
+      orbit.radiusTarget = Math.min(20000, Math.max(1.5, pinch.radius * skala));
+      orbit.radius = orbit.radiusTarget;
+      const dx = p.midX - pinch.midX;
+      const dy = p.midY - pinch.midY;
+      const kanan = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+      const atas = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+      const gerak = orbit.radius * 0.0013;
+      orbit.target.copy(pinch.target).addScaledVector(kanan, -dx * gerak).addScaledVector(atas, dy * gerak);
+      return;
+    }
     if (!drag) return;
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
+    const now = performance.now();
+    const dt = Math.max(1, now - drag.t) / 1000;
     drag.x = e.clientX;
     drag.y = e.clientY;
+    drag.t = now;
     if (drag.pan) {
       const kanan = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
       const atas = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
@@ -319,22 +583,34 @@ function initTiga() {
       orbit.target.addScaledVector(kanan, -dx * skala);
       orbit.target.addScaledVector(atas, dy * skala);
     } else {
-      orbit.theta -= dx * 0.0072;
-      orbit.phi = Math.min(Math.PI - 0.08, Math.max(0.08, orbit.phi - dy * 0.0072));
+      const dTheta = -dx * 0.0072;
+      const dPhi = -dy * 0.0072;
+      orbit.theta += dTheta;
+      orbit.phi = Math.min(Math.PI - 0.08, Math.max(0.08, orbit.phi + dPhi));
+      orbit.velTheta = dTheta / dt;
+      orbit.velPhi = dPhi / dt;
     }
   });
   const lepas = (e) => {
-    if (drag && e && e.pointerId !== undefined) {
+    if (e && e.pointerId !== undefined) {
+      pointers.delete(e.pointerId);
       try { canvas.releasePointerCapture(e.pointerId); } catch (_) { /* abaikan */ }
     }
-    drag = null;
+    if (pointers.size < 2) pinch = null;
+    if (pointers.size === 1) {
+      const sisa = Array.from(pointers.values())[0];
+      drag = { x: sisa.x, y: sisa.y, pan: drag ? drag.pan : false, t: performance.now() };
+    } else if (pointers.size === 0) {
+      drag = null;
+    }
   };
   canvas.addEventListener('pointerup', lepas);
   canvas.addEventListener('pointercancel', lepas);
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
+    tween = null;
     const f = Math.exp(e.deltaY * 0.0011);
-    orbit.radius = Math.min(20000, Math.max(1.5, orbit.radius * f));
+    orbit.radiusTarget = Math.min(20000, Math.max(1.5, orbit.radiusTarget * f));
   }, { passive: false });
 
   window.addEventListener('resize', () => {
@@ -378,8 +654,37 @@ function initTiga() {
     if (!renderer) return;
     const dt = Math.min(0.1, Math.max(0, (now - frameTerakhir) / 1000));
     frameTerakhir = now;
-    if (app.autoRotate && !drag && !app.dragging) {
-      orbit.theta += dt * 0.32;
+    if (tween) {
+      tween.t = Math.min(1, tween.t + dt / tween.dur);
+      const e = tween.t < 0.5 ? 4 * tween.t ** 3 : 1 - Math.pow(-2 * tween.t + 2, 3) / 2;
+      orbit.theta = tween.dari.theta + (tween.ke.theta - tween.dari.theta) * e;
+      orbit.phi = tween.dari.phi + (tween.ke.phi - tween.dari.phi) * e;
+      orbit.radius = tween.dari.radius + (tween.ke.radius - tween.dari.radius) * e;
+      orbit.target.set(
+        tween.dari.rx + (tween.ke.rx - tween.dari.rx) * e,
+        tween.dari.ry + (tween.ke.ry - tween.dari.ry) * e,
+        tween.dari.rz + (tween.ke.rz - tween.dari.rz) * e,
+      );
+      if (tween.t >= 1) {
+        orbit.radiusTarget = orbit.radius;
+        tween = null;
+      }
+    } else {
+      if (app.autoRotate && !drag && !app.dragging) {
+        orbit.theta += dt * 0.32;
+      } else if (!drag && (Math.abs(orbit.velTheta) > 0.002 || Math.abs(orbit.velPhi) > 0.002)) {
+        orbit.theta += orbit.velTheta * dt;
+        orbit.phi = Math.min(Math.PI - 0.08, Math.max(0.08, orbit.phi + orbit.velPhi * dt));
+        const redam = Math.exp(-5.0 * dt);
+        orbit.velTheta *= redam;
+        orbit.velPhi *= redam;
+      }
+      const selisih = orbit.radiusTarget - orbit.radius;
+      if (Math.abs(selisih) > 1e-4) {
+        orbit.radius += selisih * (1 - Math.exp(-14 * dt));
+      } else {
+        orbit.radius = orbit.radiusTarget;
+      }
     }
     const r = orbit.radius;
     const sp = Math.sin(orbit.phi);
@@ -395,38 +700,126 @@ function initTiga() {
   requestAnimationFrame(loop);
 }
 
-function fitView() {
-  if (!meshInfo) return;
-  orbit.target.set(meshInfo.center[0], meshInfo.center[1], meshInfo.center[2]);
-  orbit.radius = meshInfo.maxDim * 1.55;
-  orbit.theta = 0.78;
-  orbit.phi = 1.13;
+function kameraKe(tujuan, durasiMs = 360) {
+  const redu = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const dur = redu ? 0.015 : Math.max(0.02, durasiMs / 1000);
+  tween = {
+    t: 0,
+    dur,
+    dari: { theta: orbit.theta, phi: orbit.phi, radius: orbit.radius, rx: orbit.target.x, ry: orbit.target.y, rz: orbit.target.z },
+    ke: {
+      theta: tujuan.theta !== undefined ? tujuan.theta : orbit.theta,
+      phi: tujuan.phi !== undefined ? tujuan.phi : orbit.phi,
+      radius: tujuan.radius !== undefined ? tujuan.radius : orbit.radiusTarget,
+      rx: tujuan.target ? tujuan.target[0] : orbit.target.x,
+      ry: tujuan.target ? tujuan.target[1] : orbit.target.y,
+      rz: tujuan.target ? tujuan.target[2] : orbit.target.z,
+    },
+  };
+  orbit.radiusTarget = tween.ke.radius;
+  orbit.velTheta = 0;
+  orbit.velPhi = 0;
 }
 
-function pasangGrid(bbox, maxDim) {
-  if (!scene) return;
-  if (gridObj) {
-    scene.remove(gridObj);
-    gridObj.geometry.dispose();
-    gridObj.material.dispose();
-    gridObj = null;
+function tandaiTombolTampilan(jenis) {
+  document.querySelectorAll('.view-btn').forEach((b) => {
+    const aktif = b.dataset.view === jenis;
+    b.classList.toggle('aktif', aktif);
+    b.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+  });
+}
+
+function aturKamera(jenis) {
+  if (!meshInfo) return;
+  const r = radiusFit();
+  const target = meshInfo.center;
+  const sudut = {
+    depan: { theta: 0, phi: Math.PI / 2 },
+    kanan: { theta: Math.PI / 2, phi: Math.PI / 2 },
+    atas: { theta: 0, phi: 0.10 },
+    isometrik: { theta: Math.PI / 4, phi: 0.9553 },
+    fit: { theta: orbit.theta, phi: orbit.phi },
+  }[jenis] || { theta: 0.78, phi: 1.13 };
+  kameraKe({ theta: sudut.theta, phi: sudut.phi, radius: r, target }, 380);
+  tandaiTombolTampilan(jenis);
+}
+
+function fitView(instan = false) {
+  if (!meshInfo) return;
+  const r = radiusFit();
+  const target = meshInfo.center;
+  if (instan) {
+    orbit.theta = 0.78;
+    orbit.phi = 1.13;
+    orbit.radius = r;
+    orbit.radiusTarget = r;
+    orbit.target.set(target[0], target[1], target[2]);
+    orbit.velTheta = 0;
+    orbit.velPhi = 0;
+    tween = null;
+    tandaiTombolTampilan('');
+  } else {
+    kameraKe({ theta: orbit.theta, phi: orbit.phi, radius: r, target }, 320);
+    tandaiTombolTampilan('fit');
   }
-  const ukuran = Math.max(20, Math.ceil((maxDim * 3.0) / 10) * 10);
-  const grid = new THREE.GridHelper(ukuran, 24, 0x34485f, 0x1a2634);
-  grid.position.set(
-    (bbox.min[0] + bbox.max[0]) / 2,
-    bbox.min[1] - Math.max(0.4, maxDim * 0.012),
-    (bbox.min[2] + bbox.max[2]) / 2,
+}
+
+function bangunGarisTepi() {
+  if (edgeObj) {
+    disposeObjek(edgeObj);
+    edgeObj = null;
+  }
+  if (!app.edges || !meshObj || !scene) return;
+  const eg = new THREE.EdgesGeometry(meshObj.geometry, 32);
+  const em = new THREE.LineBasicMaterial({ color: 0x18222e, transparent: true, opacity: 0.78 });
+  edgeObj = new THREE.LineSegments(eg, em);
+  edgeObj.renderOrder = 2;
+  scene.add(edgeObj);
+}
+
+function bersihkanLantai() {
+  if (gridObj) { disposeObjek(gridObj); gridObj = null; }
+  if (shadowPlane) { disposeObjek(shadowPlane); shadowPlane = null; }
+  if (rulerGroup) {
+    disposeObjek(rulerGroup);
+    rulerGroup = null;
+  }
+  if (dimGroup) { disposeObjek(dimGroup); dimGroup = null; }
+}
+
+function pasangLantai(bbox, maxDim) {
+  if (!scene) return;
+  bersihkanLantai();
+  const groundY = bbox.min[1] - Math.max(0.55, maxDim * 0.012);
+  const ukuran = Math.max(20, Math.ceil((maxDim * 3.1) / 10) * 10);
+  const cx = (bbox.min[0] + bbox.max[0]) / 2;
+  const cz = (bbox.min[2] + bbox.max[2]) / 2;
+
+  shadowPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(ukuran * 1.6, ukuran * 1.6),
+    new THREE.ShadowMaterial({ opacity: 0.26, transparent: true }),
   );
-  grid.material.transparent = true;
-  grid.material.opacity = 0.42;
-  grid.material.depthWrite = false;
-  scene.add(grid);
-  gridObj = grid;
+  shadowPlane.rotation.x = -Math.PI / 2;
+  shadowPlane.position.set(cx, groundY, cz);
+  shadowPlane.receiveShadow = true;
+  shadowPlane.renderOrder = 0;
+  scene.add(shadowPlane);
+
+  gridObj = new THREE.GridHelper(ukuran, 24, WARNA.gridMayor, WARNA.gridMinor);
+  gridObj.position.set(cx, groundY + maxDim * 0.002, cz);
+  gridObj.material.transparent = true;
+  gridObj.material.opacity = 0.42;
+  gridObj.material.depthWrite = false;
+  gridObj.renderOrder = 1;
+  scene.add(gridObj);
+
+  rulerGroup = buatPenggaris(bbox, maxDim, groundY);
+  scene.add(rulerGroup);
+  dimGroup = buatDimensi(bbox, maxDim, groundY);
+  scene.add(dimGroup);
 }
 
 // Uraikan STL biner (mm, Z-atas) → geometri three.js (Y-atas): (x, z, -y).
-// Verteks di-weld berdasarkan posisi agar normal bisa dihaluskan (tampilan clay/CAD).
 function parseSTL(buffer) {
   if (buffer.byteLength < 84) throw new Error('STL terlalu pendek');
   const dv = new DataView(buffer);
@@ -438,11 +831,11 @@ function parseSTL(buffer) {
   const bbox = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
   let o = 84;
   for (let t = 0; t < nt; t++) {
-    o += 12; // lewati normal facet; normal dihitung ulang setelah weld
+    o += 12;
     for (let k = 0; k < 3; k++) {
       const x = dv.getFloat32(o, true), y = dv.getFloat32(o + 4, true), z = dv.getFloat32(o + 8, true);
       o += 12;
-      const px = x, py = z, pz = -y; // mm, Y-atas
+      const px = x, py = z, pz = -y;
       const kunci = `${Math.round(px * 2000)}|${Math.round(py * 2000)}|${Math.round(pz * 2000)}`;
       let idx = peta.get(kunci);
       if (idx === undefined) {
@@ -455,7 +848,7 @@ function parseSTL(buffer) {
       }
       indeks[t * 3 + k] = idx;
     }
-    o += 2; // atribut
+    o += 2;
   }
   const posArr = new Float32Array(pos);
   let sig = 2166136261 >>> 0;
@@ -498,12 +891,8 @@ async function muatMesh(opsi) {
   meshInfo = { bbox: m.bbox, maxDim, center, titik: m.pos.length / 3, segitiga: m.nt };
 
   if (scene) {
-    if (meshObj) {
-      scene.remove(meshObj);
-      meshObj.geometry.dispose();
-      meshObj.material.dispose();
-      meshObj = null;
-    }
+    if (edgeObj) { disposeObjek(edgeObj); edgeObj = null; }
+    if (meshObj) { disposeObjek(meshObj); meshObj = null; }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
     geo.setIndex(new THREE.BufferAttribute(m.indeks, 1));
@@ -511,23 +900,45 @@ async function muatMesh(opsi) {
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
     const mat = new THREE.MeshStandardMaterial({
-      color: 0x9fb6d2,
-      roughness: 0.40,
-      metalness: 0.30,
+      color: WARNA.material,
+      roughness: 0.44,
+      metalness: 0.24,
       flatShading: false,
       side: THREE.FrontSide,
       wireframe: !!app.wireframe,
     });
     meshObj = new THREE.Mesh(geo, mat);
+    meshObj.castShadow = true;
+    meshObj.receiveShadow = true;
     scene.add(meshObj);
-    pasangGrid(m.bbox, maxDim);
+    bangunGarisTepi();
+    pasangLantai(m.bbox, maxDim);
+
+    if (keyLight) {
+      const arah = new THREE.Vector3(0.55, 1.0, 0.65).normalize();
+      keyLight.target.position.set(center[0], center[1], center[2]);
+      keyLight.position.set(
+        center[0] + arah.x * maxDim * 1.8,
+        center[1] + arah.y * maxDim * 1.8,
+        center[2] + arah.z * maxDim * 1.8,
+      );
+      const sc = keyLight.shadow.camera;
+      const b = maxDim * 0.85;
+      sc.left = -b; sc.right = b; sc.top = b; sc.bottom = -b;
+      sc.near = Math.max(0.1, maxDim * 0.05);
+      sc.far = maxDim * 5.0;
+      sc.updateProjectionMatrix();
+      keyLight.target.updateMatrixWorld();
+    }
+
     const perluFit = (opsi && opsi.fit) || app.fitDesain !== app.desain;
     if (perluFit) {
-      fitView();
+      fitView(true);
       app.fitDesain = app.desain;
     } else {
-      // pertahankan target orbit lama jika masih dekat; geser target mengikuti pusat mesh baru
       orbit.target.set(center[0], center[1], center[2]);
+      orbit.radius = Math.min(orbit.radius, radiusFit() * 2.2);
+      orbit.radiusTarget = orbit.radius;
     }
   }
   return m;
@@ -986,6 +1397,19 @@ function updateMetrik(j, ms, resolusi, cepat) {
     showWarning('');
   }
 
+  const dimsEl = $('hud-dimensi');
+  if (dimsEl && m.kotak_pembatas_mm) {
+    const bb = m.kotak_pembatas_mm;
+    const P = Number(bb.maks.x) - Number(bb.min.x);
+    const L = Number(bb.maks.y) - Number(bb.min.y);
+    const T = Number(bb.maks.z) - Number(bb.min.z);
+    dimsEl.textContent = `P ${angkaFormat(P, 2)} × L ${angkaFormat(L, 2)} × T ${angkaFormat(T, 2)} mm`;
+    dimsEl.dataset.panjang = String(P);
+    dimsEl.dataset.lebar = String(L);
+    dimsEl.dataset.tinggi = String(T);
+    dimsEl.title = `Kotak pembatas — panjang ${angkaFormat(P, 2)} mm × lebar ${angkaFormat(L, 2)} mm × tinggi ${angkaFormat(T, 2)} mm`;
+  }
+
   const tebalEl = $('hud-thickness');
   if (tebalEl) {
     const t = Number(m.tebal_dinding_min_mm);
@@ -1171,10 +1595,9 @@ function mulaiPantau() {
 
 // ---------- kontrol tampilan ----------
 function pasangKontrolTampilan() {
-  const btnReset = $('view-reset');
   const btnWire = $('view-wireframe');
+  const btnEdges = $('view-edges');
   const btnRotate = $('view-rotate');
-  if (btnReset) btnReset.addEventListener('click', fitView);
   if (btnWire) {
     btnWire.addEventListener('click', () => {
       app.wireframe = !app.wireframe;
@@ -1182,11 +1605,22 @@ function pasangKontrolTampilan() {
       if (meshObj) meshObj.material.wireframe = app.wireframe;
     });
   }
+  if (btnEdges) {
+    btnEdges.addEventListener('click', () => {
+      app.edges = !app.edges;
+      btnEdges.setAttribute('aria-pressed', app.edges ? 'true' : 'false');
+      bangunGarisTepi();
+    });
+  }
   if (btnRotate) {
     btnRotate.addEventListener('click', () => {
       app.autoRotate = !app.autoRotate;
       btnRotate.setAttribute('aria-pressed', app.autoRotate ? 'true' : 'false');
     });
+  }
+  for (const [id, jenis] of [['view-front', 'depan'], ['view-top', 'atas'], ['view-right', 'kanan'], ['view-iso', 'isometrik'], ['view-fit', 'fit']]) {
+    const b = $(id);
+    if (b) b.addEventListener('click', () => aturKamera(jenis));
   }
 }
 

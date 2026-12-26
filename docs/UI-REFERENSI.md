@@ -22,10 +22,16 @@ Dokumen ini mencatat acuan visual yang dipakai saat merombak UI Flowform
   `#8ab8ff` (seleksi/fokus/slider), kuning `#f0c36b` (peringatan), merah
   `#ff8585` (galat). 80–90% antarmuka netral.
 - **Tipografi**: tumpukan font sistem (`Inter`, `SF Pro Text`, `Segoe UI`,
-  Roboto) — Roboto tersedia bawaan Android/CI tanpa unduhan; angka/metrik
-  memakai monospace sistem dengan `font-variant-numeric: tabular-nums`.
-  Label tidak lagi serba huruf kapital; judul bagian sentence case 12px
-  semibold, nilai metrik 14,5px, label bantuan 10–11px.
+  Roboto) — Roboto tersedia bawaan Android/CI tanpa unduhan dan lisensi
+  Apache-2.0; tidak ada font eksternal yang diunduh. Teks UI memakai sans;
+  monospace hanya untuk angka/kode (`font-variant-numeric: tabular-nums`).
+  Skala: base 14px, judul bagian 13px semibold, deskripsi 12–13px, angka
+  HUD 16px; tidak ada teks UI di bawah 12px (label gizmo sumbu 10px adalah
+  grafis SVG).
+- **Kontras (WCAG AA)**: token teks `--text-primary #edf3fb` (~15,5:1),
+  `--text-secondary #b6c5d8` (~9,9:1), `--text-muted #94a6bc` (~7,0:1),
+  `--text-faint #8295ad` (~5,7:1) terhadap permukaan `#131b25`; diperiksa
+  otomatis oleh `scripts/cek-kontras.py` (dipanggil `tests/ui.sh`).
 - **Struktur**: satu bidang kerja kontinu dengan garis pemisah tipis, bukan
   tumpukan kartu bulat identik. Top bar berisi merek, tab berkas ala editor
   (`.alir`), segmented Real Physics/Artistic, pemilih resolusi, Generate

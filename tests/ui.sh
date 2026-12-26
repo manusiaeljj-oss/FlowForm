@@ -7,6 +7,7 @@ mkdir -p .flowform
 make -s shell
 make -s ui-data >/dev/null
 
+python3 scripts/cek-kontras.py
 python3 tests/ui_api.py
 
 if node -e "require.resolve('playwright')" >/dev/null 2>&1; then
