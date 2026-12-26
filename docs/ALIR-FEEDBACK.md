@@ -24,8 +24,13 @@ cetak(1);
   `-Werror` build gagal. Variabel global skalar tampaknya tidak terkena.
 - Dampak Flowform: dihindari dengan hanya mendeklarasikan array global yang
   benar-benar dipakai; tidak menghalangi Fase 1.
-- Status laporan: **belum dilaporkan** (akan dibuat issue ke repo Alir;
-  perbarui di sini setelah ada nomor issue).
+- Status laporan: **diperbaiki di repo Alir** — branch
+  `fix/a1-unused-global-array`, commit `dd94372`, PR
+  [#25](https://github.com/manusiaeljj-oss/alir/pull/25) **MERGED**
+  (`7f56613`); `v3/src/cgen.flow` menandai global array dengan `ALIR_UNUSED`;
+  tes regresi `v3/tests/programs/unused_global.alir`; CI Alir hijau.
+  Fix ada di `main` Alir (belum masuk tarball rilis v3.7.1 yang dikunci
+  Flowform; lihat catatan versi di bawah).
 
 ### A2 — panggilan fungsi lintas modul transitif gagal `E2006` (impor A→B→C)
 
@@ -58,7 +63,23 @@ cetak(B.f(3));
   inti + `lib/json` menjadi satu modul `lib/ff_alir.alir`; desain dan driver
   mengimpor satu berkas itu. Ini juga menghilangkan kebutuhan root driver
   mengimpor semua modul dengan alias yang sama.
-- Status laporan: **belum dilaporkan** (akan dibuat issue ke repo Alir).
+- Status laporan: **diperbaiki di repo Alir** — branch
+  `fix/a2-transitive-import-call`, commit `ab0eeba`, PR
+  [#26](https://github.com/manusiaeljj-oss/alir/pull/26) **MERGED**
+  (`3b86d74`). Akar masalah: `cli_mod_collect` memakai state global alias
+  impor setelah rekursi sehingga alias modul pemanggil tertimpa alias modul
+  anak. Perbaikan menyimpan `alias`/`imp_end` lokal sebelum rekursi; tes
+  `v3/tests/imports/transitif/` (alias dan tanpa alias) lulus; CI Alir hijau.
+  Fix ada di `main` Alir; Flowform tetap memakai satu berkas gabungan sampai
+  rilis Alir berikutnya dikunci.
+
+## Catatan versi
+
+`ALIR_VERSION=3.7.1` tetap dikunci ke rilis resmi (SHA-256 tarball
+terverifikasi di `Makefile`); A1/A2 sudah di-merge ke `main` Alir tetapi
+belum ada di aset rilis v3.7.1. Workaround Flowform (bukan memakai array
+global tak terpakai; inti satu berkas) tetap dipertahankan sampai ada
+keputusan menaikkan versi Alir (akan dicatat di ADR tersendiri).
 
 ### A3 — (slot) — belum ada
 

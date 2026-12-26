@@ -136,7 +136,7 @@ keluar(ff_cli_main());
 
 | Path | Isi |
 |---|---|
-| `lib/src/*.alir` | bagian inti (SDF, material, JSON, tabel MC, mesh, ekspor, facade, CLI) |
+| `lib/src/*.alir` | bagian inti (SDF, tabel MC, mesh, ekspor, facade, CLI; JSON dari `lib/json`) |
 | `lib/ff_alir.alir` | modul inti tunggal **dibangkitkan** oleh `scripts/gabung-inti.sh` (jangan edit manual) |
 | `lib/json/` | salinan pustaka JSON Alir v3.7.1 (MIT, `lib/json/LICENSE`) |
 | `lib/unsur/material.alir` | data material bersumber (diikutkan dalam gabungan inti) |
@@ -153,11 +153,15 @@ keluar(ff_cli_main());
 
 ### Catatan arsitektur: mengapa inti satu berkas?
 
-Alir 3.7.1 saat ini gagal dengan `E2006` untuk panggilan fungsi lintas modul
-transitif (A→B→C); lihat [`docs/ALIR-FEEDBACK.md`](docs/ALIR-FEEDBACK.md) A2.
-Karena itu `scripts/gabung-inti.sh` merakit `lib/src/*.alir` + `lib/json`
-menjadi satu modul `lib/ff_alir.alir` yang diimpor desain. CI memeriksa
-berkas gabungan mutakhir. Arsitektur dan alternatif cangkang ada di
+Alir rilis 3.7.1 yang dikunci Flowform memiliki bug `E2006` untuk panggilan
+fungsi lintas modul transitif (A→B→C) dan peringatan `unused-variable` untuk
+array global tak terpakai; lihat [`docs/ALIR-FEEDBACK.md`](docs/ALIR-FEEDBACK.md)
+A1/A2. Keduanya **sudah diperbaiki di `main` repo Alir** (PR #25 dan #26,
+CI hijau) tetapi belum masuk aset rilis v3.7.1. Karena itu, sampai versi Alir
+dikunci ulang dengan ADR, `scripts/gabung-inti.sh` tetap merakit
+`lib/src/*.alir` + `lib/unsur/material.alir` + `lib/json` menjadi satu modul
+`lib/ff_alir.alir` yang diimpor desain. CI memeriksa berkas gabungan
+mutakhir. Arsitektur dan alternatif cangkang ada di
 [ADR 0001](docs/adr/0001-arsitektur-dan-cangkang.md).
 
 ## Kebutuhan Alir untuk masa depan
