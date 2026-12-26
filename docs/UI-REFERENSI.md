@@ -1,0 +1,61 @@
+# Referensi dan keputusan desain UI (Fase 2, revisi)
+
+Dokumen ini mencatat acuan visual yang dipakai saat merombak UI Flowform
+(`ui/`) agar tidak terasa seperti templat dashboard generik.
+
+## Acuan utama
+
+| Acuan | Yang diambil | Yang tidak ditiru |
+|---|---|---|
+| `docs/ui-konsep.jpg` (gambar konsep awal) | tata letak tiga kolom: sidebar kiri (AI Skills, Community Plugins, Periodic Elements, `.alir Code Tree`), viewport tengah dengan overlay metrik, panel kanan (agen + Parametric Inspector), bar atas dengan mode Real Physics/Artistic, Generate Mesh, Export | teks acak hasil generator; fitur yang belum ada (chat agen, Verified Physics, simulasi) tetap ditandai "Rencana" dan nonaktif |
+| **Plasticity** (plasticity.xyz, ditinjau 2026-12-26) | semangat CAD untuk desainer: kanvas jadi pusat perhatian, kontrol tenang, tanpa dekorasi berlebih | tidak ada ikon/merek yang disalin |
+| **Spline** (spline.design, ditinjau 2026-12-26) | editor 3D modern: panel properti terstruktur, viewport orbit, pemisahan kontrol tampilan vs parameter | tidak memakai CDN atau runtime Spline |
+| **Linear** (linear.app, ditinjau 2026-12-26) | permukaan netral gelap, garis pemisah hairline, tipografi presisi, aksen warna hanya untuk status/aksi | bukan tata letak issue tracker |
+| **ui-ux-pro-max** (style `dark-mode-oled`, `data-dense-dashboard`, `spectrum-design-system`; tipografi teknis) | arah palet netral gelap + satu aksen sinyal, kepadatan seimbang untuk tool teknis, checklist aksesibilitas (kontras, fokus terlihat, `prefers-reduced-motion`) | tidak memakai Google Fonts/import CDN; tidak ada font eksternal yang diunduh |
+| **saas-product-ui-system** (prinsip product UI) | hierarki lewat ukuran/berat/spasi, permukaan netral-first, state nyata (loading/error/disabled/warning) | bukan gaya landing page SaaS |
+
+## Keputusan visual
+
+- **Palet** (token di `ui/style.css`): latar `#0b1017` / permukaan `#0f151d`,
+  garis `rgba(158,181,212,.10)`, teks utama `#e8eef7`, teks sekunder
+  `#a8b7ca`; aksen sinyal hijau `#4ede96` (status/aksi utama), biru
+  `#8ab8ff` (seleksi/fokus/slider), kuning `#f0c36b` (peringatan), merah
+  `#ff8585` (galat). 80–90% antarmuka netral.
+- **Tipografi**: tumpukan font sistem (`Inter`, `SF Pro Text`, `Segoe UI`,
+  Roboto) — Roboto tersedia bawaan Android/CI tanpa unduhan; angka/metrik
+  memakai monospace sistem dengan `font-variant-numeric: tabular-nums`.
+  Label tidak lagi serba huruf kapital; judul bagian sentence case 12px
+  semibold, nilai metrik 14,5px, label bantuan 10–11px.
+- **Struktur**: satu bidang kerja kontinu dengan garis pemisah tipis, bukan
+  tumpukan kartu bulat identik. Top bar berisi merek, tab berkas ala editor
+  (`.alir`), segmented Real Physics/Artistic, pemilih resolusi, Generate
+  Mesh, dan grup Ekspor (format + tombol).
+- **Viewport**: latar gradien gelap + vignette halus; grid lantai tipis;
+  pencahayaan studio tiga titik; material biru-baja halus (normal verteks
+  dihaluskan lewat weld di JS, bukan flat-shaded biru menyala); HUD metrik
+  kaca gelap tipis di kanan atas; toolbar ikon (paskan tampilan, wireframe,
+  putar otomatis) di kiri atas; gizmo sumbu X/Y/Z SVG yang berputar mengikuti
+  kamera di kiri bawah.
+- **Ikon**: sprite SVG garis buatan sendiri di `ui/index.html` (tanpa emoji,
+  tanpa pustaka ikon eksternal).
+- **Slider**: track 4px dengan isi progres, thumb bulat kontras, nilai dalam
+  pil monospace, batas min/maks di bawah; fokus keyboard terlihat.
+- **Status nyata**: loading (kartu sibuk dengan spinner + teks tahap),
+  peringatan dinding tipis (banner kuning), galat (banner merah dengan kode,
+  pesan, saran), tombol nonaktif berlabel "Rencana", `aria-pressed` untuk
+  tombol tampilan, `aria-live` untuk status sibuk.
+- **Aksesibilitas**: kontras teks utama/sekunder terhadap latar dijaga,
+  `:focus-visible` global, `prefers-reduced-motion` mematikan animasi,
+  tombol ikon punya `aria-label`/`title`, responsif hingga 860px (panel
+  bertumpuk, viewport di atas).
+- **Anti-pola yang dihindari**: kartu bersudut sama untuk semua hal, pil di
+  setiap judul, gradien neon ungu, emoji sebagai ikon, huruf kapital di
+  semua label, kaca buram berlebihan, dan klaim fitur yang belum ada.
+
+## Batasan
+
+- Tidak ada font eksternal/Google Fonts di Fase 2 (aplikasi harus berjalan
+  lokal tanpa CDN); jika nanti ingin font merek khusus, berkas font harus
+  berlisensi yang diizinkan ADR 0004 dan disertakan lokal.
+- Tangkapan layar hasil uji browser ada di artefak CI `ui-artefak`
+  (`ui-botol.png`, `ui-braket.png`), bukan dibandingkan piksel dengan konsep.
