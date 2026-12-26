@@ -1816,8 +1816,13 @@ static void simpan_riwayat(const char *root, const char *rel, const char *data, 
     }
     for (int i = 0; i < cnt - 20; i++) {
         char hapus[PATH_MAX * 2 + 64];
-        snprintf(hapus, sizeof(hapus), "%s/%s", dir, names[i]);
-        unlink(hapus);
+        size_t ld = strlen(dir), ln = strlen(names[i]);
+        if (ld + 1 + ln + 1 <= sizeof(hapus)) {
+            memcpy(hapus, dir, ld);
+            hapus[ld] = '/';
+            memcpy(hapus + ld + 1, names[i], ln + 1);
+            unlink(hapus);
+        }
     }
 }
 
