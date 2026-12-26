@@ -24,6 +24,9 @@ const app = {
   wireframeDiingat: false,
 };
 
+const LAYOUT_KEY = 'flowform.layout.v1';
+const layout = { leftW: 246, rightW: 304, leftCollapsed: false, rightCollapsed: false };
+
 // ---------- util ----------
 function pastikanOk(j) {
   if (j && j.ok === true) return j;
@@ -98,6 +101,129 @@ function buatIkon(nama) {
   use.setAttribute('href', `#${nama}`);
   svg.appendChild(use);
   return svg;
+}
+
+// ---------- penyimpanan lokal & tata letak panel ----------
+function bacaPenyimpanan(kunci) {
+  try {
+    const mentah = window.localStorage.getItem(kunci);
+    return mentah ? JSON.parse(mentah) : null;
+  } catch (_) {
+    return null;
+  }
+}
+function tulisPenyimpanan(kunci, nilai) {
+  try {
+    window.localStorage.setItem(kunci, JSON.stringify(nilai));
+  } catch (_) { /* localStorage tidak tersedia/diblokir */ }
+}
+function jepit(nilai, min, maks) {
+  return Math.min(maks, Math.max(min, Number(nilai)));
+}
+function terapkanTataLetak() {
+  const ws = document.querySelector('.workspace');
+  if (!ws) return;
+  ws.style.setProperty('--left-w', `${layout.leftW}px`);
+  ws.style.setProperty('--right-w', `${layout.rightW}px`);
+  ws.classList.toggle('left-collapsed', layout.leftCollapsed);
+  ws.classList.toggle('right-collapsed', layout.rightCollapsed);
+  const tl = $('toggle-left');
+  const tr = $('toggle-right');
+  if (tl) {
+    tl.setAttribute('aria-expanded', String(!layout.leftCollapsed));
+    tl.setAttribute('aria-label', layout.leftCollapsed ? 'Tampilkan panel kiri' : 'Lipat panel kiri');
+    tl.title = layout.leftCollapsed ? 'Tampilkan panel kiri ([)' : 'Lipat panel kiri ([)';
+  }
+  if (tr) {
+    tr.setAttribute('aria-expanded', String(!layout.rightCollapsed));
+    tr.setAttribute('aria-label', layout.rightCollapsed ? 'Tampilkan panel kanan' : 'Lipat panel kanan');
+    tr.title = layout.rightCollapsed ? 'Tampilkan panel kanan (])' : 'Lipat panel kanan (])';
+  }
+  const rl = $('resizer-left');
+  const rr = $('resizer-right');
+  if (rl) rl.setAttribute('aria-valuenow', String(layout.leftW));
+  if (rr) rr.setAttribute('aria-valuenow', String(layout.rightW));
+}
+function simpanTataLetak() {
+  tulisPenyimpanan(LAYOUT_KEY, layout);
+}
+function togglePanel(sisi) {
+  if (sisi === 'kiri') layout.leftCollapsed = !layout.leftCollapsed;
+  else layout.rightCollapsed = !layout.rightCollapsed;
+  terapkanTataLetak();
+  simpanTataLetak();
+}
+function pasangResizer(id, sisi, prop, min, maks) {
+  const el = $(id);
+  if (!el) return;
+  let mulaiX = 0;
+  let mulaiW = 0;
+  let aktif = false;
+  el.addEventListener('pointerdown', (e) => {
+    if (window.matchMedia('(max-width: 860px)').matches) return;
+    if (sisi === 'kiri' && layout.leftCollapsed) togglePanel('kiri');
+    if (sisi === 'kanan' && layout.rightCollapsed) togglePanel('kanan');
+    aktif = true;
+    mulaiX = e.clientX;
+    mulaiW = layout[prop];
+    el.classList.add('dragging');
+    document.body.classList.add('resizing');
+    try { el.setPointerCapture(e.pointerId); } catch (_) { /* abaikan */ }
+    e.preventDefault();
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!aktif) return;
+    const dx = e.clientX - mulaiX;
+    const baru = sisi === 'kiri' ? mulaiW + dx : mulaiW - dx;
+    layout[prop] = Math.round(jepit(baru, min, maks));
+    terapkanTataLetak();
+  });
+  const lepas = (e) => {
+    if (!aktif) return;
+    aktif = false;
+    el.classList.remove('dragging');
+    document.body.classList.remove('resizing');
+    try { el.releasePointerCapture(e.pointerId); } catch (_) { /* abaikan */ }
+    simpanTataLetak();
+  };
+  el.addEventListener('pointerup', lepas);
+  el.addEventListener('pointercancel', lepas);
+  el.addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const langkah = e.shiftKey ? 32 : 16;
+    let v = layout[prop];
+    if (e.key === 'ArrowLeft') v += sisi === 'kiri' ? -langkah : langkah;
+    else if (e.key === 'ArrowRight') v += sisi === 'kiri' ? langkah : -langkah;
+    else if (e.key === 'Home') v = min;
+    else v = maks;
+    if ((sisi === 'kiri' && layout.leftCollapsed) || (sisi === 'kanan' && layout.rightCollapsed)) togglePanel(sisi);
+    layout[prop] = Math.round(jepit(v, min, maks));
+    terapkanTataLetak();
+    simpanTataLetak();
+  });
+}
+function pasangTataLetak() {
+  const simpanan = bacaPenyimpanan(LAYOUT_KEY) || {};
+  if (Number.isFinite(simpanan.leftW)) layout.leftW = Math.round(jepit(simpanan.leftW, 200, 420));
+  if (Number.isFinite(simpanan.rightW)) layout.rightW = Math.round(jepit(simpanan.rightW, 260, 480));
+  layout.leftCollapsed = !!simpanan.leftCollapsed;
+  layout.rightCollapsed = !!simpanan.rightCollapsed;
+  terapkanTataLetak();
+  const tl = $('toggle-left');
+  const tr = $('toggle-right');
+  if (tl) tl.addEventListener('click', () => togglePanel('kiri'));
+  if (tr) tr.addEventListener('click', () => togglePanel('kanan'));
+  pasangResizer('resizer-left', 'kiri', 'leftW', 200, 420);
+  pasangResizer('resizer-right', 'kanan', 'rightW', 260, 480);
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    const tag = t && t.tagName ? t.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+    if (e.key === '[') { e.preventDefault(); togglePanel('kiri'); }
+    else if (e.key === ']') { e.preventDefault(); togglePanel('kanan'); }
+  });
 }
 
 // ---------- status / galat ----------
@@ -839,6 +965,7 @@ async function muatDataStatis() {
 }
 
 async function init() {
+  pasangTataLetak();
   initTiga();
   pasangKontrolTampilan();
   $('btn-generate').addEventListener('click', aksiGenerate);

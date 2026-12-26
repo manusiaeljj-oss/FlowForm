@@ -26,6 +26,9 @@
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".7" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-btn-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   </svg>
 
   <div id="app">
@@ -82,7 +85,7 @@
 
     <main class="workspace">
       <!-- KIRI -->
-      <aside class="panel panel-left" aria-label="Panel kiri">
+      <aside class="panel panel-left" id="panel-left" aria-label="Panel kiri">
         <section class="section">
           <header class="section-head">
             <h2>AI Skills</h2>
@@ -132,10 +135,19 @@
         </section>
       </aside>
 
+      <div class="resizer" id="resizer-left" role="separator" aria-orientation="vertical" aria-label="Ubah lebar panel kiri" aria-controls="panel-left" tabindex="0" title="Tarik untuk mengubah lebar panel kiri"></div>
+
       <!-- TENGAH -->
-      <section class="viewport-panel" aria-label="Viewport 3D">
+      <section class="viewport-panel" id="viewport-panel" aria-label="Viewport 3D">
         <div id="viewport"></div>
         <div class="viewport-vignette" aria-hidden="true"></div>
+
+        <button type="button" class="panel-toggle panel-toggle-left" id="toggle-left" aria-label="Lipat panel kiri" aria-controls="panel-left" aria-expanded="true" title="Lipat panel kiri ([)">
+          <svg class="icon"><use href="#i-chevron-left"/></svg>
+        </button>
+        <button type="button" class="panel-toggle panel-toggle-right" id="toggle-right" aria-label="Lipat panel kanan" aria-controls="panel-right" aria-expanded="true" title="Lipat panel kanan (])">
+          <svg class="icon"><use href="#i-chevron-right"/></svg>
+        </button>
 
         <div class="viewport-toolbar" role="toolbar" aria-label="Kontrol tampilan">
           <button type="button" class="icon-btn" id="view-reset" title="Paskan tampilan" aria-label="Paskan tampilan">
@@ -208,8 +220,10 @@
         </div>
       </section>
 
+      <div class="resizer" id="resizer-right" role="separator" aria-orientation="vertical" aria-label="Ubah lebar panel kanan" aria-controls="panel-right" tabindex="0" title="Tarik untuk mengubah lebar panel kanan"></div>
+
       <!-- KANAN -->
-      <aside class="panel panel-right" aria-label="Panel kanan">
+      <aside class="panel panel-right" id="panel-right" aria-label="Panel kanan">
         <section class="section section-quiet agent-stub">
           <header class="section-head">
             <h2>AI Agent</h2>
