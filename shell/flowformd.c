@@ -1263,7 +1263,7 @@ static void api_agen_aksi(int fd, const char *root_real, const char *body, const
 }
 
 static void api_agen_aktivitas(int fd, const char *root_real) {
-    char path[PATH_MAX];
+    char path[PATH_MAX + 64];
     snprintf(path, sizeof(path), "%s/.flowform/aktivitas.jsonl", root_real);
     sb_t out;
     sb_init(&out);
@@ -1347,7 +1347,7 @@ static void api_agen_urungkan(int fd, const char *root_real, const char *body) {
         kirim_json_galat(fd, 409, "Conflict", "E_KONFLIK", "berkas berubah sejak dimuat; Urungkan dibatalkan agar edit pengguna tidak tertimpa", "muat ulang berkas lalu periksa riwayat");
         return;
     }
-    char dir[PATH_MAX], datar[512];
+    char dir[PATH_MAX + 64], datar[512];
     snprintf(dir, sizeof(dir), "%s/.flowform/riwayat", root_real);
     datar_riwayat_ui(desain, datar, sizeof(datar));
     DIR *d = opendir(dir);
