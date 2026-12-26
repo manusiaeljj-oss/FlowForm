@@ -153,3 +153,38 @@ Perombakan tampilan menyeluruh (setelah rev3) mengikuti arahan desain:
 - **Responsif**: diuji ulang 1280×800, 2800×1840, 800×1280, 390×844 oleh
   `tests/ui_playwright.mjs`; temuan overflow/teks terpotong/gulat konsol
   harus nol.
+
+## Rev5 — Obsidian CAD Workstation (menggantikan rev4)
+
+Perombakan total setelah rev4 dinilai masih beraroma template: seluruh
+`box-shadow` glow, gradasi warna, glassmorphism/`backdrop-filter`, dan kartu
+berlapis dihapus. Yang berlaku sekarang:
+
+- **Palet Matte Graphite & Obsidian Dark**: kanvas 3D `#1E1E1E`, ribbon kiri
+  `#141517` (40px), sidebar & inspector `#18191B`, baris hover/aktif
+  `#25272B`, garis pemisah hairline `1px solid #2A2C30` tanpa celah antar
+  panel. Sudut panel/tab `0px`; input dan tombol kecil maksimal `2–3px`.
+  Aksen datar `#7F6DF2` (Obsidian muted purple) hanya untuk indikator tab
+  aktif, slider aktif, fokus, dan tombol utama Generate Mesh; status memakai
+  hijau/amber/merah semantik tanpa glow.
+- **Arsitektur Obsidian + CAD**: ribbon ikon vertikal (toggle sidebar di
+  atas; Explorer, Materials, AI Skills; Settings di bawah), sidebar kiri
+  collapsible 230px berisi baris rapat 28px/12px (tanpa paragraf
+  deskriptif), tab dokumen 36px (`botol.alir`, `braket.alir`) yang menyatu
+  dengan kanvas `#1E1E1E` saat aktif, breadcrumb bar 28px (`Workspace /
+  berkkas`) dengan kontrol mode, resolusi, dan Generate Mesh di kanan, serta
+  inspector properti CAD 260px.
+- **Parametric Inspector satu baris**: `label | slider mini | input angka |
+  satuan | reset` dalam baris 28px, font monospace `tabular-nums`, grup
+  `@param` tetap dipertahankan. Ekspor dipindah ke seksi bawah inspector.
+- **Viewport bersih**: HUD mengambang besar dihapus; seluruh indikator
+  teknis (Mesh aktif, status + ketebalan, dimensi, jumlah tris, volume,
+  massa, bahan, info build) pindah ke status bar Obsidian 24px di dasar
+  layar. Grid lantai kini datar tanpa fade, pencahayaan studio netral tiga
+  titik, environment map panel datar, dan material `MeshPhysicalMaterial`
+  satin tanpa rona neon.
+- **Responsif**: desktop 1280×800 & 2800×1840 memakai grid 4 kolom; tablet
+  800×1280 menumpuk viewport di atas dengan sidebar & inspector berdampingan;
+  ponsel 390×844 memakai tab bawah (Inspector / Berkas & bahan) dengan satu
+  panel aktif. Semua diuji `tests/ui_playwright.mjs` (nol overflow, nol teks
+  terpotong tanpa tooltip, nol galat konsol, kontras WCAG AA lolos).
