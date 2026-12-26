@@ -66,8 +66,14 @@ esac
 perintah=$1
 shift
 case "$perintah" in
+    mcp|agen)
+        if [ ! -x "$root/build/flowformd" ]; then
+            galat "E_TOOLCHAIN" "cangkang build/flowformd belum dibangun" "jalankan: make shell" 1
+        fi
+        exec "$root/build/flowformd" "$perintah" "$@"
+        ;;
     bangun|ukur|periksa|ekspor) ;;
-    *) galat "E_PERINTAH" "perintah tidak dikenal: $perintah" "pakai: bangun | ukur | periksa | ekspor" 2 ;;
+    *) galat "E_PERINTAH" "perintah tidak dikenal: $perintah" "pakai: bangun | ukur | periksa | ekspor | mcp | agen" 2 ;;
 esac
 
 desain=""

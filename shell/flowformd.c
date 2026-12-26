@@ -1304,7 +1304,12 @@ static void usage(void) {
             "Mencetak satu baris FLOWFORM_URL=http://127.0.0.1:<port>/ ke stdout.\n");
 }
 
+int flowform_subperintah(int argc, char **argv);
+
 int main(int argc, char **argv) {
+    if (argc >= 2 && (strcmp(argv[1], "mcp") == 0 || strcmp(argv[1], "agen") == 0)) {
+        return flowform_subperintah(argc - 1, argv + 1);
+    }
     const char *root_arg = NULL, *ui_arg = NULL;
     int port = 0;
     for (int i = 1; i < argc; i++) {

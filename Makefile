@@ -25,9 +25,9 @@ toolchain: $(ALIR_V3)
 
 shell: build/flowformd
 
-build/flowformd: shell/flowformd.c
+build/flowformd: shell/flowformd.c shell/flowform_mcp.c
 	@mkdir -p build
-	$(CC) -std=c11 -O2 -Wall -Wextra -Werror shell/flowformd.c -o $@
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror shell/flowformd.c shell/flowform_mcp.c -o $@
 
 ui-data:
 	@python3 scripts/gen-ui-data.py
