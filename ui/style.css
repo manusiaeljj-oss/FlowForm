@@ -1387,3 +1387,115 @@ select:hover { border-color: var(--line-strong); background-color: var(--bg-3); 
     transition-duration: 0.001ms !important;
   }
 }
+
+/* =====================================================================
+   Fase 3 — Panel Aktivitas Agen (tanpa chat, tema Obsidian tetap)
+   ===================================================================== */
+.agen-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.agen-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  background: #12171F;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.agen-status .agen-baris { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
+.agen-status .agen-baris span:first-child { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
+.agen-status .agen-baris span:last-child { color: var(--text-primary); font-family: var(--font-mono); font-size: 10.5px; flex: none; }
+.agen-status .ya { color: var(--ok-text, #9AD6B2); }
+.agen-status .tidak { color: var(--text-faint); }
+.agen-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+.agen-actions .btn-small { flex: 1 1 0; min-width: 0; height: 24px; padding: 0 6px; font-size: 10.5px; background: #12171F; }
+.agen-konfirmasi {
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  padding: 6px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.agen-ringkasan {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  max-height: 150px;
+  overflow-y: auto;
+}
+.agen-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 7px;
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.agen-undo span { min-width: 0; overflow-wrap: anywhere; }
+.agen-undo .btn-small { flex: none; height: 22px; padding: 0 7px; font-size: 10.5px; }
+.agen-aktivitas { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; }
+.agen-aktivitas li {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--text-muted);
+  min-width: 0;
+}
+.agen-aktivitas li .agen-atas { display: flex; gap: 5px; align-items: baseline; min-width: 0; }
+.agen-aktivitas li .agen-alat { font-family: var(--font-mono); font-size: 11px; color: var(--text-primary); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.agen-aktivitas li .agen-waktu { flex: none; margin-left: auto; font-family: var(--font-mono); font-size: 10px; color: var(--text-faint); }
+.agen-aktivitas li .agen-ringkas { color: var(--text-muted); overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 10px; }
+.agen-aktivitas li .agen-hasil { display: flex; gap: 6px; font-family: var(--font-mono); font-size: 10px; color: var(--text-faint); }
+.agen-aktivitas li.galat .agen-hasil .agen-status-teks { color: var(--danger-text); }
+.agen-aktivitas li.ok .agen-hasil .agen-status-teks { color: var(--ok-text, #9AD6B2); }
+.agen-aktivitas .agen-kosong { padding: 8px 0; color: var(--text-faint); font-size: 11px; border-bottom: 0; }
+
+.agen-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 8px 4px 10px;
+  border-bottom: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.agen-banner.konflik { border-bottom-color: var(--warn-line); background: var(--warn-soft); color: var(--warn-text); }
+.agen-banner span { min-width: 0; overflow-wrap: anywhere; }
+.agen-banner .btn-small { flex: none; height: 22px; padding: 0 7px; font-size: 10.5px; background: #12171F; }
+
+.param-row.diubah-agen { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.param-row.diubah-agen .param-head label::after {
+  content: " agen";
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.02em;
+  color: var(--accent-text);
+  text-transform: uppercase;
+}
+@media (max-width: 699px) {
+  .mobile-tab { font-size: 11px; padding: 0 4px; gap: 4px; }
+  .mobile-tab .icon { width: 12px; height: 12px; }
+  .agen-panel { padding: 8px 10px 10px; }
+}

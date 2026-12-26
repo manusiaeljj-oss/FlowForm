@@ -43,6 +43,9 @@
 #define PATH_MAX 4096
 #endif
 
+int flowform_subperintah(int argc, char **argv);
+void flowform_sha256_hex(const void *data, size_t n, char out[65]);
+
 #define MAX_HEADER      32768
 #define MAX_BODY        65536
 #define MAX_SUMBER      (1024 * 1024)
@@ -842,6 +845,12 @@ static void api_param_get(int fd, const char *root_real, const char *query) {
     sb_json_str(&out, desain);
     sb_printf(&out, ",\"ukuran\":%zu,\"mtime\":%lld,\"params\":", ukuran, mtime_ms);
     tulis_params_json(&out, &dp);
+    {
+        char hash[65];
+        flowform_sha256_hex(src, ukuran, hash);
+        sb_puts(&out, ",\"hash\":");
+        sb_json_str(&out, hash);
+    }
     sb_puts(&out, ",\"sumber\":");
     sb_json_str(&out, src);
     sb_puts(&out, "}");
@@ -877,6 +886,23 @@ static void api_param_post(int fd, const char *root_real, const char *body) {
     if (!src) {
         kirim_json_galat(fd, 413, "Payload Too Large", "E_BERKAS_BESAR", "berkas desain melebihi 1 MiB atau tidak dapat dibaca", "perkecil berkas desain");
         return;
+    }
+    {
+        char hash_harap[96];
+        int hq = json_ambil_teks(body, "hash_diharapkan", hash_harap, sizeof(hash_harap));
+        if (hq == 1) {
+            char hash_now[65];
+            flowform_sha256_hex(src, ukuran, hash_now);
+            if (strcmp(hash_now, hash_harap) != 0) {
+                free(src);
+                kirim_json_galat(fd, 409, "Conflict", "E_KONFLIK", "berkas berubah di luar UI sejak terakhir dimuat (hash tidak cocok)", "muat ulang berkas sebelum menyimpan perubahan");
+                return;
+            }
+        } else if (hq < 0) {
+            free(src);
+            kirim_json_galat(fd, 400, "Bad Request", "E_JSON", "hash_diharapkan bukan string yang valid", "sertakan hash dari GET /api/param");
+            return;
+        }
     }
     daftar_param_t dp;
     parse_param(src, &dp);
@@ -976,6 +1002,12 @@ static void api_param_post(int fd, const char *root_real, const char *body) {
     sb_puts(&out, lit);
     sb_printf(&out, ",\"ukuran\":%zu,\"mtime\":%lld,\"params\":", newlen, mtime_ms);
     tulis_params_json(&out, &dp2);
+    {
+        char hash[65];
+        flowform_sha256_hex(baru, newlen, hash);
+        sb_puts(&out, ",\"hash\":");
+        sb_json_str(&out, hash);
+    }
     sb_puts(&out, ",\"sumber\":");
     sb_json_str(&out, baru);
     sb_puts(&out, "}");
@@ -1157,6 +1189,219 @@ static void sajikan_berkas_hasil(int fd, const char *root_real, const char *rel,
 
 /* ---------- penanganan permintaan ---------- */
 
+/* ---------- API Agen (Fase 3.6): status, aktivitas, pasang/hapus, urungkan ---------- */
+static const char *bin_flowform_ui(const char *root_real) {
+    static char p[PATH_MAX + 48];
+    if (snprintf(p, sizeof(p), "%s/bin/flowform", root_real) < (int)sizeof(p) && access(p, X_OK) == 0) return p;
+    char exe[PATH_MAX];
+    ssize_t n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+    if (n > 0) {
+        exe[n] = '\0';
+        char *s1 = strrchr(exe, '/');
+        if (s1) {
+            *s1 = '\0';
+            char *s2 = strrchr(exe, '/');
+            if (s2) *s2 = '\0';
+            if (snprintf(p, sizeof(p), "%s/bin/flowform", exe) < (int)sizeof(p)) return p;
+        }
+    }
+    snprintf(p, sizeof(p), "%s/bin/flowform", root_real);
+    return p;
+}
+
+static void api_agen_status(int fd, const char *root_real) {
+    char *argv_child[8];
+    int ai = 0;
+    argv_child[ai++] = (char *)bin_flowform_ui(root_real);
+    argv_child[ai++] = (char *)"agen";
+    argv_child[ai++] = (char *)"status";
+    argv_child[ai++] = (char *)"--proyek";
+    argv_child[ai++] = (char *)root_real;
+    argv_child[ai] = NULL;
+    sb_t out;
+    sb_init(&out);
+    int kode = 0;
+    if (jalankan_cli(root_real, argv_child, &out, &kode) != 0 || out.len == 0) {
+        sb_free(&out);
+        kirim_json_galat(fd, 500, "Internal Server Error", "E_INTERNAL", "gagal menjalankan flowform agen status", "pastikan build/flowformd dan bin/flowform tersedia");
+        return;
+    }
+    kirim_respons(fd, 200, "OK", "application/json; charset=utf-8", NULL, out.buf, out.len);
+    sb_free(&out);
+}
+
+static void api_agen_aksi(int fd, const char *root_real, const char *body, const char *aksi) {
+    char agen[32];
+    if (json_ambil_teks(body, "agen", agen, sizeof(agen)) != 1 ||
+        (strcmp(agen, "opencode") != 0 && strcmp(agen, "claude") != 0)) {
+        kirim_json_galat(fd, 400, "Bad Request", "E_ARGUMEN", "agen harus opencode atau claude", "kirim {\"agen\":\"opencode\",\"dry_run\":true}");
+        return;
+    }
+    const char *dv = json_cari_nilai(body, "dry_run");
+    int dry = dv && *lewati_ws(dv) == 't';
+    char *argv_child[10];
+    int ai = 0;
+    argv_child[ai++] = (char *)bin_flowform_ui(root_real);
+    argv_child[ai++] = (char *)"agen";
+    argv_child[ai++] = (char *)aksi;
+    argv_child[ai++] = agen;
+    argv_child[ai++] = (char *)"--proyek";
+    argv_child[ai++] = (char *)root_real;
+    if (dry) argv_child[ai++] = (char *)"--dry-run";
+    else if (strcmp(aksi, "pasang") == 0) argv_child[ai++] = (char *)"--ya";
+    argv_child[ai] = NULL;
+    sb_t out;
+    sb_init(&out);
+    int kode = 0;
+    if (jalankan_cli(root_real, argv_child, &out, &kode) != 0 || out.len == 0) {
+        sb_free(&out);
+        kirim_json_galat(fd, 500, "Internal Server Error", "E_INTERNAL", "gagal menjalankan perintah agen", "periksa konfigurasi agen");
+        return;
+    }
+    kirim_respons(fd, kode == 0 ? 200 : 400, kode == 0 ? "OK" : "Bad Request", "application/json; charset=utf-8", NULL, out.buf, out.len);
+    sb_free(&out);
+}
+
+static void api_agen_aktivitas(int fd, const char *root_real) {
+    char path[PATH_MAX];
+    snprintf(path, sizeof(path), "%s/.flowform/aktivitas.jsonl", root_real);
+    sb_t out;
+    sb_init(&out);
+    sb_puts(&out, "{\"ok\":true,\"aktivitas\":[");
+    FILE *f = fopen(path, "r");
+    int total = 0;
+    if (f) {
+        char **baris = NULL;
+        int n = 0, cap = 0;
+        char *line = NULL;
+        size_t lcap = 0;
+        ssize_t r;
+        while ((r = getline(&line, &lcap, f)) > 0) {
+            while (r > 0 && (line[r - 1] == '\n' || line[r - 1] == '\r')) line[--r] = '\0';
+            if (r <= 0) continue;
+            total++;
+            if (n == cap) {
+                cap = cap ? cap * 2 : 32;
+                char **nb = (char **)realloc(baris, (size_t)cap * sizeof(char *));
+                if (!nb) break;
+                baris = nb;
+            }
+            baris[n++] = strdup(line);
+        }
+        free(line);
+        fclose(f);
+        int mulai = n > 100 ? n - 100 : 0;
+        for (int i = mulai; i < n; i++) {
+            const char *q = baris[i];
+            while (*q == ' ') q++;
+            if (*q == '{') {
+                if (out.buf[out.len - 1] != '[') sb_puts(&out, ",");
+                sb_puts(&out, baris[i]);
+            }
+            free(baris[i]);
+        }
+        free(baris);
+    }
+    sb_printf(&out, "],\"total\":%d}", total);
+    kirim_respons(fd, 200, "OK", "application/json; charset=utf-8", NULL, out.buf, out.len);
+    sb_free(&out);
+}
+
+static void datar_riwayat_ui(const char *rel, char *out, size_t cap) {
+    size_t j = 0;
+    for (size_t i = 0; rel[i] && j + 1 < cap; i++) {
+        char c = rel[i];
+        if (c == '/') { if (j + 2 < cap) { out[j++] = '_'; out[j++] = '_'; } }
+        else if (isalnum((unsigned char)c) || c == '.' || c == '-' || c == '_') out[j++] = c;
+        else out[j++] = '_';
+    }
+    out[j] = '\0';
+}
+
+static void api_agen_urungkan(int fd, const char *root_real, const char *body) {
+    char desain[512], hash_harap[96];
+    if (json_ambil_teks(body, "desain", desain, sizeof(desain)) != 1) {
+        kirim_json_galat(fd, 400, "Bad Request", "E_ARGUMEN", "field desain wajib diisi", "kirim {\"desain\":\"examples/botol.alir\",\"hash_diharapkan\":\"...\"}");
+        return;
+    }
+    if (json_ambil_teks(body, "hash_diharapkan", hash_harap, sizeof(hash_harap)) != 1) {
+        kirim_json_galat(fd, 400, "Bad Request", "E_ARGUMEN", "hash_diharapkan wajib untuk melindungi edit pengguna", "ambil hash dari GET /api/param");
+        return;
+    }
+    char path[PATH_MAX];
+    int r = jalur_proyek_berkas(root_real, desain, path, sizeof(path), 1);
+    if (r != 0) {
+        kirim_json_galat(fd, 403, "Forbidden", r == -2 ? "E_DESAIN_TIDAK_ADA" : "E_JALUR", "jalur desain tidak valid atau hilang", "pakai jalur .alir relatif di dalam proyek");
+        return;
+    }
+    size_t uk = 0;
+    char *src = baca_berkas_penuh(path, MAX_SUMBER, &uk);
+    if (!src) {
+        kirim_json_galat(fd, 413, "Payload Too Large", "E_BERKAS_BESAR", "berkas desain tidak dapat dibaca", "periksa izin berkas");
+        return;
+    }
+    char hash_now[65];
+    flowform_sha256_hex(src, uk, hash_now);
+    if (strcmp(hash_now, hash_harap) != 0) {
+        free(src);
+        kirim_json_galat(fd, 409, "Conflict", "E_KONFLIK", "berkas berubah sejak dimuat; Urungkan dibatalkan agar edit pengguna tidak tertimpa", "muat ulang berkas lalu periksa riwayat");
+        return;
+    }
+    char dir[PATH_MAX], datar[512];
+    snprintf(dir, sizeof(dir), "%s/.flowform/riwayat", root_real);
+    datar_riwayat_ui(desain, datar, sizeof(datar));
+    DIR *d = opendir(dir);
+    char best[768] = "";
+    if (d) {
+        size_t plen = strlen(datar);
+        struct dirent *e;
+        while ((e = readdir(d)) != NULL) {
+            if (strncmp(e->d_name, datar, plen) == 0 && e->d_name[plen] == '.') {
+                if (strcmp(e->d_name, best) > 0) salin_teks(best, sizeof(best), e->d_name);
+            }
+        }
+        closedir(d);
+    }
+    if (!best[0]) {
+        free(src);
+        kirim_json_galat(fd, 404, "Not Found", "E_TIDAK_DITEMUKAN", "tidak ada riwayat untuk berkas ini", "tidak ada yang dapat diurungkan");
+        return;
+    }
+    char bpath[PATH_MAX * 2 + 64];
+    snprintf(bpath, sizeof(bpath), "%s/%s", dir, best);
+    size_t buk = 0;
+    char *backup = baca_berkas_penuh(bpath, MAX_SUMBER, &buk);
+    if (!backup) {
+        free(src);
+        kirim_json_galat(fd, 404, "Not Found", "E_TIDAK_DITEMUKAN", "berkas riwayat tidak dapat dibaca", "periksa .flowform/riwayat");
+        return;
+    }
+    struct stat st;
+    int mode = (stat(path, &st) == 0) ? (int)(st.st_mode & 0777) : 0644;
+    if (tulis_berkas_atomik(path, backup, buk, mode) != 0) {
+        free(src); free(backup);
+        kirim_json_galat(fd, 500, "Internal Server Error", "E_TULIS", "gagal memulihkan berkas dari riwayat", "periksa izin menulis");
+        return;
+    }
+    char hash_rest[65];
+    flowform_sha256_hex(backup, buk, hash_rest);
+    sb_t out;
+    sb_init(&out);
+    sb_puts(&out, "{\"ok\":true,\"desain\":");
+    sb_json_str(&out, desain);
+    sb_puts(&out, ",\"hash_sebelum\":");
+    sb_json_str(&out, hash_now);
+    sb_puts(&out, ",\"hash_sesudah\":");
+    sb_json_str(&out, hash_rest);
+    sb_puts(&out, ",\"riwayat\":\".flowform/riwayat/");
+    sb_puts(&out, best);
+    sb_puts(&out, "\"}");
+    kirim_respons(fd, 200, "OK", "application/json; charset=utf-8", NULL, out.buf, out.len);
+    sb_free(&out);
+    free(backup);
+    free(src);
+}
+
 static void tangani_klien(int fd, const char *root_real, const char *ui_root_real) {
     char *req = (char *)malloc(MAX_HEADER + MAX_BODY + 2);
     if (!req) return;
@@ -1278,6 +1523,16 @@ static void tangani_klien(int fd, const char *root_real, const char *ui_root_rea
         else if (strcmp(fmt, "glb") == 0) { rel = ".flowform/ui/ekspor/mesh.glb"; disp = "mesh.glb"; }
         if (!rel) kirim_json_galat(fd, 400, "Bad Request", "E_FORMAT", "format unduhan tidak dikenal", "format: stl, stl-ascii, obj, glb");
         else sajikan_berkas_hasil(fd, root_real, rel, ct, disp);
+    } else if (strcmp(pathdec, "/api/agen/status") == 0 && is_get) {
+        api_agen_status(fd, root_real);
+    } else if (strcmp(pathdec, "/api/agen/aktivitas") == 0 && is_get) {
+        api_agen_aktivitas(fd, root_real);
+    } else if (strcmp(pathdec, "/api/agen/pasang") == 0 && is_post) {
+        api_agen_aksi(fd, root_real, body, "pasang");
+    } else if (strcmp(pathdec, "/api/agen/hapus") == 0 && is_post) {
+        api_agen_aksi(fd, root_real, body, "hapus");
+    } else if (strcmp(pathdec, "/api/agen/urungkan") == 0 && is_post) {
+        api_agen_urungkan(fd, root_real, body);
     } else if (strncmp(pathdec, "/api/", 5) == 0) {
         kirim_json_galat(fd, 404, "Not Found", "E_TIDAK_DITEMUKAN", "endpoint API tidak dikenal", "lihat README bagian API");
     } else if (is_get) {
@@ -1305,6 +1560,7 @@ static void usage(void) {
 }
 
 int flowform_subperintah(int argc, char **argv);
+void flowform_sha256_hex(const void *data, size_t n, char out[65]);
 
 int main(int argc, char **argv) {
     if (argc >= 2 && (strcmp(argv[1], "mcp") == 0 || strcmp(argv[1], "agen") == 0)) {

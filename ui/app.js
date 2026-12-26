@@ -11,6 +11,8 @@ const app = {
   sumber: '',
   mtime: 0,
   ukuran: 0,
+  hash: '',
+  agen: { pasangTarget: null, diubah: null, parameterBerubah: [], timerStatus: null, timerAktivitas: null },
   lastRebuildMs: 0,
   sibuk: false,
   antre: null,
@@ -1434,6 +1436,7 @@ function renderParams() {
   }
   if (hitung) hitung.textContent = `${app.params.length} parameter · ${urutan.length} grup`;
   perbaruiTombolReset();
+  terapkanTandaAgen();
 }
 
 function syncOutputParam() {
@@ -1469,11 +1472,12 @@ async function resetSemuaParams() {
   try {
     for (const p of perlu) {
       const awal = nilaiAwalParam(p.nama);
-      const saved = pastikanOk(await apiPost('/api/param', { desain: app.desain, nama: p.nama, nilai: awal }));
+      const saved = pastikanOk(await apiPost('/api/param', { desain: app.desain, nama: p.nama, nilai: awal, hash_diharapkan: app.hash }));
       app.params = saved.params || app.params;
       app.sumber = saved.sumber || app.sumber;
       app.mtime = saved.mtime;
       app.ukuran = saved.ukuran;
+      app.hash = saved.hash || app.hash;
     }
     syncOutputParam();
     await bangunUlang(resolusi, false, t0);
@@ -1484,8 +1488,10 @@ async function resetSemuaParams() {
     try {
       const data = pastikanOk(await apiGet(`/api/param?desain=${encodeURIComponent(app.desain)}`));
       app.params = data.params || [];
+      app.sumber = data.sumber || app.sumber;
       app.mtime = data.mtime;
       app.ukuran = data.ukuran;
+      app.hash = data.hash || '';
       renderParams();
     } catch (_) { /* biarkan galat pertama tampil */ }
   } finally {
@@ -1649,6 +1655,8 @@ async function muatDesain(path) {
     app.sumber = data.sumber || '';
     app.mtime = data.mtime;
     app.ukuran = data.ukuran;
+    app.hash = data.hash || '';
+    bersihkanTandaAgen();
     pastikanNilaiAwal(path, app.params);
     renderParams();
     const res = Number($('resolusi').value);
@@ -1679,11 +1687,12 @@ async function flushAntre(cepat) {
   showBusy(true, cepat ? 'Membangun… (resolusi 24³, mode cepat) — lepaskan slider untuk resolusi penuh.' : `Membangun… (resolusi ${resolusi}³) — menulis ${a.nama} = ${teksNilai(a.nilai)}`, cepat ? 'Mode cepat' : 'Membangun ulang');
   const t0 = performance.now();
   try {
-    const saved = pastikanOk(await apiPost('/api/param', { desain: app.desain, nama: a.nama, nilai: a.nilai }));
+    const saved = pastikanOk(await apiPost('/api/param', { desain: app.desain, nama: a.nama, nilai: a.nilai, hash_diharapkan: app.hash }));
     app.params = saved.params || app.params;
     app.sumber = saved.sumber || app.sumber;
     app.mtime = saved.mtime;
     app.ukuran = saved.ukuran;
+    app.hash = saved.hash || app.hash;
     syncOutputParam();
     await bangunUlang(resolusi, cepat, t0);
     app.lastRebuildMs = performance.now() - t0;
@@ -1693,8 +1702,10 @@ async function flushAntre(cepat) {
     try {
       const data = pastikanOk(await apiGet(`/api/param?desain=${encodeURIComponent(app.desain)}`));
       app.params = data.params || [];
+      app.sumber = data.sumber || app.sumber;
       app.mtime = data.mtime;
       app.ukuran = data.ukuran;
+      app.hash = data.hash || '';
       renderParams();
     } catch (_) { /* biarkan galat pertama tampil */ }
   } finally {
@@ -1762,6 +1773,42 @@ async function aksiEkspor() {
 }
 
 // ---------- pengawas berkas (polling) ----------
+function terapkanTandaAgen() {
+  const set = new Set((app.agen && app.agen.parameterBerubah) || []);
+  document.querySelectorAll('#params .param-row').forEach((row) => {
+    const ya = set.has(row.dataset.nama);
+    row.classList.toggle('diubah-agen', ya);
+    if (ya) row.dataset.diubahAgen = '1'; else delete row.dataset.diubahAgen;
+  });
+  const ada = set.size > 0 && app.agen && app.agen.diubah;
+  const banner = $('agen-banner'), teks = $('agen-banner-teks'), undoBox = $('agen-undo-box'), undoTeks = $('agen-undo-teks');
+  if (banner && !banner.classList.contains('konflik')) banner.classList.toggle('hidden', !ada);
+  if (teks && banner && !banner.classList.contains('konflik')) teks.textContent = ada ? `Diubah oleh agen: ${[...set].join(', ')}` : '';
+  if (undoBox) undoBox.classList.toggle('hidden', !ada);
+  if (undoTeks) undoTeks.textContent = ada ? `Diubah oleh agen: ${set.size} parameter` : '';
+}
+function bersihkanTandaAgen() {
+  if (!app.agen) return;
+  app.agen.diubah = null;
+  app.agen.parameterBerubah = [];
+  const b = $('agen-banner');
+  if (b) b.classList.remove('konflik');
+  terapkanTandaAgen();
+}
+function catatPerubahanAgen(paramsLama, paramsBaru, desain) {
+  const petaLama = new Map((paramsLama || []).map((p) => [p.nama, Number(p.nilai)]));
+  const berubah = [];
+  for (const p of paramsBaru || []) {
+    if (petaLama.has(p.nama) && Math.abs(Number(p.nilai) - petaLama.get(p.nama)) > 1e-9) berubah.push(p.nama);
+  }
+  app.agen.diubah = berubah.length ? { desain, parameterBerubah: berubah } : null;
+  app.agen.parameterBerubah = berubah;
+  const b = $('agen-banner');
+  if (b) b.classList.remove('konflik');
+  terapkanTandaAgen();
+  if (berubah.length) muatAktivitasAgen();
+  return berubah;
+}
 function mulaiPantau() {
   setInterval(async () => {
     if (!app.desain || app.sibuk || app.dragging || document.hidden) return;
@@ -1769,18 +1816,32 @@ function mulaiPantau() {
       const p = await apiGet(`/api/pantau?desain=${encodeURIComponent(app.desain)}`);
       if (!p.ok) return;
       if ((p.mtime && p.mtime !== app.mtime) || (p.ukuran && p.ukuran !== app.ukuran)) {
+        const fokus = document.activeElement && document.activeElement.closest && document.activeElement.closest('.param-number');
+        if (fokus) {
+          const b = $('agen-banner'), t = $('agen-banner-teks');
+          if (b && t) {
+            b.classList.remove('hidden');
+            b.classList.add('konflik');
+            t.textContent = 'Berkas diubah di luar UI saat Anda mengedit angka — muat ulang ditunda agar ketikan tidak tertimpa.';
+          }
+          return;
+        }
         app.sibuk = true;
         clearError();
-        showBusy(true, `Berkas berubah — memuat ulang, membangun… (resolusi ${Number($('resolusi').value)}³)`, 'Memuat ulang');
+        showBusy(true, 'Berkas diubah — memuat ulang & pratinjau…', 'Memuat ulang');
         try {
+          const paramsLama = app.params.slice();
           const data = pastikanOk(await apiGet(`/api/param?desain=${encodeURIComponent(app.desain)}`));
           app.params = data.params || [];
           app.sumber = data.sumber || '';
           app.mtime = data.mtime;
           app.ukuran = data.ukuran;
+          app.hash = data.hash || '';
           renderParams();
+          catatPerubahanAgen(paramsLama, app.params, app.desain);
           const t0 = performance.now();
-          await bangunUlang(Number($('resolusi').value), false, t0);
+          const prev = Number($('resolusi').value) || 64;
+          await bangunUlang(Math.min(24, prev), true, t0);
           app.lastRebuildMs = performance.now() - t0;
         } catch (e) {
           showError(e);
@@ -1790,7 +1851,148 @@ function mulaiPantau() {
         }
       }
     } catch (_) { /* server mungkin berhenti; abaikan polling berikutnya */ }
-  }, 2000);
+  }, 1000);
+  muatStatusAgen();
+  muatAktivitasAgen();
+}
+
+// ---------- panel Aktivitas Agen (tanpa chat) ----------
+function barisStatus(label, nilai, aktif) {
+  const d = document.createElement('div');
+  d.className = 'agen-baris';
+  const a = document.createElement('span');
+  a.textContent = label;
+  const b = document.createElement('span');
+  b.textContent = nilai;
+  if (aktif === true) b.classList.add('ya');
+  else if (aktif === false) b.classList.add('tidak');
+  d.append(a, b);
+  return d;
+}
+async function muatStatusAgen() {
+  const wadah = $('agen-status');
+  if (!wadah) return;
+  try {
+    const d = await apiGet('/api/agen/status');
+    if (!d || d.ok !== true) return;
+    const o = d.opencode || {}, c = d.claude || {};
+    wadah.textContent = '';
+    wadah.append(
+      barisStatus('OpenCode', o.ada ? `ya${o.versi ? ' · ' + o.versi : ''}` : 'tidak', !!o.ada),
+      barisStatus('Claude Code', c.ada ? `ya${c.versi ? ' · ' + c.versi : ''}` : 'tidak', !!c.ada),
+      barisStatus('Skill terpasang', d.skill && d.skill.terpasang ? 'ya' : 'tidak', !!(d.skill && d.skill.terpasang)),
+      barisStatus('MCP terdaftar', d.mcp && d.mcp.terdaftar ? 'ya' : 'tidak', !!(d.mcp && d.mcp.terdaftar)),
+    );
+    const ring = $('agen-ringkas');
+    if (ring) ring.textContent = d.mcp && d.mcp.terdaftar ? 'MCP aktif' : 'MCP belum';
+  } catch (_) { /* server lama tanpa API agen */ }
+}
+function muatAktivitasAgen() {
+  const ul = $('agen-aktivitas');
+  if (!ul) return;
+  apiGet('/api/agen/aktivitas').then((d) => {
+    if (!d || d.ok !== true) return;
+    const daftar = (d.aktivitas || []).slice(-30).reverse();
+    ul.textContent = '';
+    if (!daftar.length) {
+      const li = document.createElement('li');
+      li.className = 'agen-kosong';
+      li.textContent = 'Belum ada aktivitas agen.';
+      ul.appendChild(li);
+      return;
+    }
+    for (const a of daftar) {
+      const li = document.createElement('li');
+      li.className = a.status === 'galat' ? 'galat' : 'ok';
+      const atas = document.createElement('div');
+      atas.className = 'agen-atas';
+      const alat = document.createElement('span');
+      alat.className = 'agen-alat';
+      alat.textContent = a.perangkat || '—';
+      alat.title = a.perangkat || '';
+      const waktu = document.createElement('span');
+      waktu.className = 'agen-waktu';
+      waktu.textContent = (a.waktu || '').slice(11, 19);
+      atas.append(alat, waktu);
+      const ring = document.createElement('div');
+      ring.className = 'agen-ringkas';
+      ring.textContent = a.ringkasan || '';
+      const hasil = document.createElement('div');
+      hasil.className = 'agen-hasil';
+      const st = document.createElement('span');
+      st.className = 'agen-status-teks';
+      st.textContent = a.status === 'galat' ? `galat${a.kode ? ' ' + a.kode : ''}` : 'ok';
+      const dur = document.createElement('span');
+      dur.textContent = `${a.durasi_ms ?? 0} ms`;
+      const byte = document.createElement('span');
+      byte.textContent = `${a.keluaran_byte ?? 0} B`;
+      hasil.append(st, dur, byte);
+      li.append(atas, ring, hasil);
+      ul.appendChild(li);
+    }
+  }).catch(() => {});
+}
+async function mintaPasangAgen(agen) {
+  try {
+    const d = pastikanOk(await apiPost('/api/agen/pasang', { agen, dry_run: true }));
+    app.agen.pasangTarget = agen;
+    const pre = $('agen-ringkasan');
+    if (pre) {
+      pre.textContent = [(d.ringkasan || []).join('\n'), d.skill_output ? String(d.skill_output).trim() : '']
+        .filter(Boolean).join('\n');
+    }
+    const box = $('agen-konfirmasi');
+    if (box) box.classList.remove('hidden');
+  } catch (e) { showError(e); }
+}
+async function konfirmasiPasangAgen() {
+  const agen = app.agen.pasangTarget;
+  if (!agen) return;
+  try {
+    const d = pastikanOk(await apiPost('/api/agen/pasang', { agen }));
+    const box = $('agen-konfirmasi');
+    if (box) box.classList.add('hidden');
+    app.agen.pasangTarget = null;
+    muatStatusAgen();
+    muatAktivitasAgen();
+    if (d && d.perubahan === false) showToast({ kode: 'AGEN', pesan: 'Pemasangan sudah sesuai; tidak ada perubahan.', jenis: 'warn', durasi: 3500 });
+  } catch (e) { showError(e); }
+}
+async function urungkanAgen() {
+  const d = app.agen.diubah;
+  if (!d || !app.hash) return;
+  try {
+    const r = await apiPost('/api/agen/urungkan', { desain: d.desain, hash_diharapkan: app.hash });
+    pastikanOk(r);
+    bersihkanTandaAgen();
+    await muatDesain(app.desain);
+  } catch (e) {
+    if (e.kode === 'E_KONFLIK') {
+      const b = $('agen-banner'), t = $('agen-banner-teks');
+      if (b && t) {
+        b.classList.remove('hidden');
+        b.classList.add('konflik');
+        t.textContent = 'Urungkan dibatalkan: berkas berubah lagi. Muat ulang dulu.';
+      }
+    }
+    showError(e);
+  }
+}
+function pasangAgenUI() {
+  const bO = $('agen-pasang-opencode'), bC = $('agen-pasang-claude'), bY = $('agen-ya'), bB = $('agen-batal');
+  const bU1 = $('btn-urungkan'), bU2 = $('btn-urungkan-inspector');
+  if (bO) bO.addEventListener('click', () => mintaPasangAgen('opencode'));
+  if (bC) bC.addEventListener('click', () => mintaPasangAgen('claude'));
+  if (bY) bY.addEventListener('click', konfirmasiPasangAgen);
+  if (bB) bB.addEventListener('click', () => {
+    app.agen.pasangTarget = null;
+    const box = $('agen-konfirmasi');
+    if (box) box.classList.add('hidden');
+  });
+  if (bU1) bU1.addEventListener('click', urungkanAgen);
+  if (bU2) bU2.addEventListener('click', urungkanAgen);
+  app.agen.timerStatus = setInterval(() => { if (!document.hidden) muatStatusAgen(); }, 1000);
+  app.agen.timerAktivitas = setInterval(() => { if (!document.hidden) muatAktivitasAgen(); }, 1000);
 }
 
 // ---------- kontrol tampilan ----------
@@ -1872,7 +2074,10 @@ function pilihTabSeluler(target) {
 }
 function pasangTabSeluler() {
   document.querySelectorAll('.mobile-tab').forEach((b) => {
-    b.addEventListener('click', () => pilihTabSeluler(b.dataset.panel));
+    b.addEventListener('click', () => {
+      if (b.dataset.pane) pilihTabKiri(b.dataset.pane);
+      pilihTabSeluler(b.dataset.panel);
+    });
   });
   pilihTabSeluler('panel-right');
 }
@@ -1925,6 +2130,7 @@ async function init() {
   pasangTabKiri();
   pasangTabSeluler();
   pasangPengaturan();
+  pasangAgenUI();
   pasangKontrolTampilan();
   $('btn-generate').addEventListener('click', aksiGenerate);
   $('btn-export').addEventListener('click', aksiEkspor);

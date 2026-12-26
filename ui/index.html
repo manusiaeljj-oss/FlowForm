@@ -56,6 +56,9 @@
           <button type="button" class="ribbon-btn left-tab" id="tab-skills" role="tab" aria-selected="false" aria-controls="pane-skills" aria-label="AI Skills" title="AI Skills" tabindex="-1">
             <svg class="icon"><use href="#i-layers"/></svg>
           </button>
+          <button type="button" class="ribbon-btn left-tab" id="tab-agen" role="tab" aria-selected="false" aria-controls="pane-agen" aria-label="Aktivitas Agen" title="Aktivitas Agen (MCP)" tabindex="-1">
+            <svg class="icon"><use href="#i-plug"/></svg>
+          </button>
         </div>
         <div class="ribbon-spacer"></div>
         <button type="button" class="ribbon-btn" id="btn-settings" aria-label="Buka pengaturan dan peta jalan" aria-controls="settings-popover" aria-expanded="false" title="Pengaturan &amp; peta jalan">
@@ -89,6 +92,32 @@
               <span class="tag tag-ok"><i class="dot"></i>Tersedia</span>
             </header>
             <ul id="skill-list" class="skill-list"></ul>
+          </section>
+
+          <section class="left-pane" id="pane-agen" role="tabpanel" aria-labelledby="tab-agen" hidden>
+            <header class="pane-head">
+              <span class="pane-title">Aktivitas Agen</span>
+              <span id="agen-ringkas" class="count"></span>
+            </header>
+            <div class="agen-panel">
+              <div id="agen-status" class="agen-status" role="status" aria-live="polite">Memeriksa agen…</div>
+              <div class="agen-actions">
+                <button type="button" class="btn btn-small" id="agen-pasang-opencode" aria-label="Pasang agen OpenCode" title="Pasang skill dan daftarkan MCP untuk OpenCode">Pasang OpenCode</button>
+                <button type="button" class="btn btn-small" id="agen-pasang-claude" aria-label="Pasang agen Claude Code" title="Pasang skill dan daftarkan MCP untuk Claude Code">Pasang Claude</button>
+              </div>
+              <div id="agen-konfirmasi" class="agen-konfirmasi hidden" role="region" aria-label="Ringkasan perubahan pemasangan">
+                <pre id="agen-ringkasan" class="agen-ringkasan"></pre>
+                <div class="agen-actions">
+                  <button type="button" class="btn btn-small btn-primary" id="agen-ya" aria-label="Konfirmasi pemasangan agen" title="Terapkan perubahan">Konfirmasi</button>
+                  <button type="button" class="btn btn-small" id="agen-batal" aria-label="Batalkan pemasangan agen" title="Batalkan">Batal</button>
+                </div>
+              </div>
+              <div class="agen-undo hidden" id="agen-undo-box">
+                <span id="agen-undo-teks">Berkas diubah oleh agen.</span>
+                <button type="button" class="btn btn-small" id="btn-urungkan" aria-label="Urungkan perubahan agen" title="Pulihkan versi sebelum agen mengubah berkas">Urungkan</button>
+              </div>
+              <ul id="agen-aktivitas" class="agen-aktivitas" aria-live="polite"></ul>
+            </div>
           </section>
         </div>
       </aside>
@@ -207,6 +236,10 @@
               </button>
             </div>
           </header>
+          <div id="agen-banner" class="agen-banner hidden" role="status" aria-live="polite">
+            <span id="agen-banner-teks">Diubah oleh agen</span>
+            <button type="button" class="btn btn-small" id="btn-urungkan-inspector" aria-label="Urungkan perubahan agen" title="Pulihkan versi sebelum perubahan agen">Urungkan</button>
+          </div>
           <div id="params"><p class="muted small">Pilih desain…</p></div>
           <p id="param-info" class="param-foot"></p>
         </section>
@@ -239,6 +272,9 @@
         </button>
         <button type="button" class="mobile-tab" data-panel="panel-left" aria-label="Tab berkas, bahan, dan skills" aria-pressed="false">
           <svg class="icon"><use href="#i-layers"/></svg><span>Berkas &amp; bahan</span>
+        </button>
+        <button type="button" class="mobile-tab" data-panel="panel-left" data-pane="pane-agen" aria-label="Tab aktivitas agen" aria-pressed="false">
+          <svg class="icon"><use href="#i-plug"/></svg><span>Agen</span>
         </button>
       </nav>
 
