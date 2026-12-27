@@ -1968,6 +1968,8 @@ async function urungkanAgen() {
     const r = await apiPost('/api/agen/urungkan', { desain: d.desain, hash_diharapkan: app.hash });
     pastikanOk(r);
     bersihkanTandaAgen();
+    // tunggu muat-ulang pratinjau yang mungkin masih berjalan selesai dulu
+    for (let i = 0; i < 1200 && app.sibuk; i++) await new Promise((res) => setTimeout(res, 50));
     await muatDesain(app.desain);
   } catch (e) {
     if (e.kode === 'E_KONFLIK') {
