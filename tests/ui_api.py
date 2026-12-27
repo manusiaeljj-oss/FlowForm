@@ -98,7 +98,30 @@ def main():
         assert st == 200 and len(raw) > 500000, len(raw)
         d = req_json(base, "GET", "/data.json")
         assert len(d["material"]) >= 8 and len(d["skill"]) >= 3, d
-        print("ui-api: statis + data.json OK")
+        # Fase 5: dataset unsur periodik lengkap + metadata sumber/lisensi.
+        assert d["unsur_status"].startswith("Tersedia") and len(d["unsur"]) == 118, len(d["unsur"])
+        assert [u["nomor"] for u in d["unsur"]] == list(range(1, 119)), "nomor unsur harus 1..118 berurutan"
+        for u in d["unsur"]:
+            for k in ("nomor", "simbol", "nama", "kategori", "massa_atom"):
+                assert u.get(k) not in (None, ""), (k, u.get("nomor"))
+        um = d["unsur_meta"]
+        assert um["lisensi"] == "PublicDomain" and "pubchem.ncbi.nlm.nih.gov" in um["sumber"], um
+        # Fase 7: registry plugin komunitas + modul ES lokal dapat disajikan.
+        reg = d["registry"]
+        assert d["registry_status"].startswith("Tersedia") and reg and len(reg["plugin"]) >= 4, reg
+        ids = {p["id"] for p in reg["plugin"]}
+        assert {"busur-listrik", "referensi-mekanik", "simulasi-vortex", "referensi-wadah"} <= ids, ids
+        for p in reg["plugin"]:
+            for k in ("id", "nama", "versi", "penulis", "kategori", "deskripsi", "berkas"):
+                assert p.get(k), (p.get("id"), k)
+            berkas = p["berkas"]
+            assert berkas.startswith("./community/plugins/") and berkas.endswith(".js") and ".." not in berkas, berkas
+            st, hdr, js = req(base, "GET", "/" + berkas[2:])
+            assert st == 200 and b"export default" in js and b"aktifkan" in js, (berkas, st, js[:80])
+            assert "javascript" in hdr.get("Content-Type", "").lower(), (berkas, hdr.get("Content-Type"))
+        st, hdr, raw = req(base, "GET", "/community/index.json")
+        assert st == 200 and [p["id"] for p in json.loads(raw)["plugin"]] == [p["id"] for p in reg["plugin"]]
+        print("ui-api: statis + data.json + plugin komunitas OK")
 
         # 2) proyek
         p = req_json(base, "GET", "/api/proyek")

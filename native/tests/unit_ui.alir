@@ -124,13 +124,13 @@ fungsi utama() -> int {
     frame();
 
     # ---- slider presisi radius_badan ----
-    # inspector ix=1020; baris radius_badan y=56..84; slider sx=1128..1176
-    ffios_uji_set_mouse(1175, 70, 1, 1);
+    # inspector ix=1020; baris radius_badan y=56..78; scrub bar penuh (reset di 1260)
+    ffios_uji_set_mouse(1258, 70, 1, 1);
     frame();
     cek("klik ujung kanan slider -> 55000 (maks)", P_NILAI[0] == 55000);
     lepas();
     frame();
-    ffios_uji_set_mouse(1152, 70, 1, 1);
+    ffios_uji_set_mouse(1142, 70, 1, 1);
     frame();
     cek("drag tengah slider -> terkuantisasi 40500", P_NILAI[0] == 40500);
     cek("nilai kelipatan langkah 500", (P_NILAI[0] - P_MIN[0]) % 500 == 0);
@@ -161,19 +161,19 @@ fungsi utama() -> int {
     frame();
 
     # ---- toolbar viewport: wireframe & kamera ----
-    # toolbar wireframe di vx+8+2 .. +26, vy+8+2 .. +24  (vx=270, vy=64)
-    ffios_uji_set_mouse(270 + 8 + 2 + 13, 64 + 8 + 2 + 12, 1, 1);
+    # toolbar wireframe di vx+8+2 .. +26, vy+34+2 .. +24 (vx=270, vy=64)
+    ffios_uji_set_mouse(270 + 8 + 2 + 13, 64 + 34 + 2 + 12, 1, 1);
     frame();
     cek("tombol wireframe -> mode_wireframe=1", mode_wireframe == 1);
     lepas();
     frame();
     cek("wireframe tetap menghasilkan tris 3D", ffios_uji_stat(3) > 500);
-    ffios_uji_set_mouse(270 + 8 + 2 + 13, 64 + 8 + 2 + 12, 1, 1);
+    ffios_uji_set_mouse(270 + 8 + 2 + 13, 64 + 34 + 2 + 12, 1, 1);
     frame();
     lepas();
     frame();
-    # viewbar "Depan": bx = 270 + 750 - 8 - 224 = 788; tombol 0 di x=790..834, y=74..98
-    ffios_uji_set_mouse(812, 86, 1, 1);
+    # viewbar "Depan": bx = vx = 270; tombol 0 di x=272..316, y=66..90
+    ffios_uji_set_mouse(294, 78, 1, 1);
     frame();
     cek("tombol Depan -> kamera_theta=0, phi=0", kamera_theta == 0 && kamera_phi == 0);
     cek("tampilan_kamera=0", tampilan_kamera == 0);

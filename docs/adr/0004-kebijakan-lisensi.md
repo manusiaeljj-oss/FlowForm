@@ -30,8 +30,14 @@
    jelas lisensinya; lisensi data yang diizinkan adalah CC0-1.0, CC-BY-4.0,
    CC-BY-SA-4.0, atau domain publik (atribusi di berkas). Uji
    `tests/unit.sh` gagal bila ada sumber/lisensi kosong.
-5. **Dataset unsur periodik** (Fase 5) akan mengikuti aturan yang sama:
-   setiap angka punya kolom sumber dan lisensi, dengan tes konsistensi.
+5. **Dataset unsur periodik** (Fase 5) mengikuti aturan yang sama:
+   `data/unsur.json` berisi 118 unsur dari PubChem Periodic Table (NIH/NLM,
+   `PublicDomain`) dengan metadata `sumber`, `sumber_nama`, `lisensi`,
+   `lisensi_catatan`, dan `diambil`. `scripts/gen-ui-data.py` memeriksa nomor
+   1..118 berurutan; `scripts/audit-lisensi.sh` memeriksa keberadaan,
+   lisensi `PublicDomain`, sumber PubChem, dan jumlah 118 unsur. Data fakta
+   unsur superberat dapat berisi nilai prediksi (dicatat di
+   `lisensi_catatan`).
 6. **Tabel marching cubes**: diekstrak oleh `scripts/gen_mc_tables.py`
    (Apache-2.0) dari `third_party/marching_cubes/marchingsource.cpp` karya
    Cory Bloyd, yang di kepala berkasnya menyatakan **"This code is public

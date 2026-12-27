@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css">
 </head>
-<body data-sibuk="0">
+<body data-sibuk="0" data-hz-theme="dark" data-hz-density="compact">
 
   <!-- Ikon garis buatan sendiri (tanpa dependensi ikon eksternal) -->
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
@@ -36,6 +36,23 @@
     <symbol id="i-panel-right" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M15 4v16"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><path d="m4.9 4.9 2.1 2.1"/><path d="m17 17 2.1 2.1"/><path d="m19.1 4.9-2.1 2.1"/><path d="M7 17l-2.1 2.1"/></symbol>
     <symbol id="i-close-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M15 4v16"/><path d="m7 9 3 3-3 3"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v5"/><path d="M15 2v5"/><path d="M7 7h10v4a5 5 0 0 1-10 0Z"/><path d="M12 16v6"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m4 4 16 8-16 8 3-8Z"/><path d="M7 12h13"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></symbol>
+    <symbol id="i-graph" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.2"/><circle cx="19" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M7.2 6h9.6"/><path d="M6.2 8 10.8 16"/><path d="M17.8 8 13.2 16"/></symbol>
+    <symbol id="i-sim" viewBox="0 0 24 24"><circle cx="6" cy="15" r="1.6"/><circle cx="11" cy="7" r="1.6"/><circle cx="17" cy="12" r="1.6"/><circle cx="19" cy="19" r="1.1"/><circle cx="8" cy="20" r="1.1"/><path d="M6 15 11 7l6 5-2 7"/><path d="M8 20l-2-5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5 19 12 7 19.5Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14"/><path d="M16 5v14"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="m6 7 1 13h10l1-13"/><path d="M10 11v5"/><path d="M14 11v5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20.1l1.2-1.2"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m14 4-4 16"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18"/><path d="M3 14h18"/><path d="M9 4v16"/><path d="M15 4v16"/></symbol>
+    <symbol id="i-community" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5"/><path d="M12 12v9"/><path d="m8 5.3 8 4.5"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></symbol>
+    <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 5v14"/><path d="M17 5v14"/><path d="M3 9h4"/><path d="M3 15h4"/><path d="M17 9h4"/><path d="M17 15h4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
   </svg>
 
   <div id="app">
@@ -53,17 +70,26 @@
           <button type="button" class="ribbon-btn left-tab" id="tab-bahan" role="tab" aria-selected="false" aria-controls="pane-bahan" aria-label="Materials: bahan dan densitas" title="Materials — bahan &amp; densitas" tabindex="-1">
             <svg class="icon"><use href="#i-atom"/></svg>
           </button>
+          <button type="button" class="ribbon-btn left-tab" id="tab-unsur" role="tab" aria-selected="false" aria-controls="pane-unsur" aria-label="Unsur Periodik" title="Tabel Periodik Unsur (Fase 5)" tabindex="-1">
+            <svg class="icon"><use href="#i-table"/></svg>
+          </button>
           <button type="button" class="ribbon-btn left-tab" id="tab-skills" role="tab" aria-selected="false" aria-controls="pane-skills" aria-label="AI Skills" title="AI Skills" tabindex="-1">
             <svg class="icon"><use href="#i-layers"/></svg>
+          </button>
+          <button type="button" class="ribbon-btn left-tab" id="tab-graf" role="tab" aria-selected="false" aria-controls="pane-graf" aria-label="Graf Node" title="Graf Node (Houdini-style)" tabindex="-1">
+            <svg class="icon"><use href="#i-graph"/></svg>
+          </button>
+          <button type="button" class="ribbon-btn left-tab" id="tab-sim" role="tab" aria-selected="false" aria-controls="pane-sim" aria-label="Simulasi VFX" title="Simulasi VFX partikel" tabindex="-1">
+            <svg class="icon"><use href="#i-sim"/></svg>
+          </button>
+          <button type="button" class="ribbon-btn left-tab" id="tab-komunitas" role="tab" aria-selected="false" aria-controls="pane-komunitas" aria-label="Community Plugin" title="Community Plugin &amp; Referensi Barang" tabindex="-1">
+            <svg class="icon"><use href="#i-community"/></svg>
           </button>
           <button type="button" class="ribbon-btn left-tab" id="tab-agen" role="tab" aria-selected="false" aria-controls="pane-agen" aria-label="Aktivitas Agen" title="Aktivitas Agen (MCP)" tabindex="-1">
             <svg class="icon"><use href="#i-plug"/></svg>
           </button>
         </div>
         <div class="ribbon-spacer"></div>
-        <button type="button" class="ribbon-btn" id="btn-settings" aria-label="Buka pengaturan dan peta jalan" aria-controls="settings-popover" aria-expanded="false" title="Pengaturan &amp; peta jalan">
-          <svg class="icon"><use href="#i-settings"/></svg>
-        </button>
       </nav>
 
       <!-- LEFT SIDEBAR (230px) -->
@@ -71,7 +97,7 @@
         <div class="left-panes">
           <section class="left-pane aktif" id="pane-berkas" role="tabpanel" aria-labelledby="tab-berkas">
             <header class="pane-head">
-              <span class="pane-title">Explorer</span>
+              <span class="pane-title"><svg class="icon pane-icon"><use href="#i-file"/></svg>Explorer</span>
               <span id="tree-count" class="count"></span>
             </header>
             <ul id="code-tree" class="tree-list"></ul>
@@ -80,23 +106,106 @@
 
           <section class="left-pane" id="pane-bahan" role="tabpanel" aria-labelledby="tab-bahan" hidden>
             <header class="pane-head">
-              <span class="pane-title">Materials</span>
+              <span class="pane-title"><svg class="icon pane-icon"><use href="#i-atom"/></svg>Materials</span>
               <span class="count">g/cm³</span>
             </header>
             <ul id="material-list" class="material-list"></ul>
           </section>
 
+          <section class="left-pane" id="pane-unsur" role="tabpanel" aria-labelledby="tab-unsur" hidden>
+            <header class="pane-head">
+              <span class="pane-title"><svg class="icon pane-icon"><use href="#i-table"/></svg>Unsur Periodik</span>
+              <span id="unsur-count" class="count">118</span>
+            </header>
+            <div class="unsur-panel">
+              <p class="panel-copy">118 unsur kimia dari PubChem Periodic Table (NIH). Pilih unsur untuk melihat massa atom, kerapatan, titik leleh, dan konfigurasi elektron.</p>
+              <button type="button" class="btn btn-small btn-primary" id="btn-buka-unsur" aria-label="Buka tabel periodik unsur" title="Buka tabel periodik lengkap">Buka Tabel Periodik</button>
+              <div id="unsur-ringkas" class="unsur-ringkas"></div>
+            </div>
+          </section>
+
           <section class="left-pane" id="pane-skills" role="tabpanel" aria-labelledby="tab-skills" hidden>
             <header class="pane-head">
-              <span class="pane-title">AI Skills</span>
+              <span class="pane-title"><svg class="icon pane-icon"><use href="#i-layers"/></svg>AI Skills</span>
               <span class="tag tag-ok"><i class="dot"></i>Tersedia</span>
             </header>
             <ul id="skill-list" class="skill-list"></ul>
           </section>
 
+          <section class="left-pane" id="pane-graf" role="tabpanel" aria-labelledby="tab-graf" hidden>
+            <header class="pane-head">
+              <span class="pane-title"><svg class="icon pane-icon"><use href="#i-graph"/></svg>Graf Node</span>
+              <span id="graf-count" class="count"></span>
+            </header>
+            <div class="graf-panel">
+              <p class="panel-copy">Editor graf ala Houdini: node SDF, bypass, properti, impor/ekspor JSON, lalu generate kode <code>.alir</code>.</p>
+              <button type="button" class="btn btn-small btn-primary" id="btn-buka-graf" aria-label="Buka editor graf node" title="Buka editor graf node">Buka Editor Graf</button>
+              <div id="graf-summary" class="graf-summary"></div>
+            </div>
+          </section>
+
+          <section class="left-pane" id="pane-sim" role="tabpanel" aria-labelledby="tab-sim" hidden>
+            <header class="pane-head">
+              <span class="pane-title"><svg class="icon pane-icon"><use href="#i-sim"/></svg>Simulasi VFX</span>
+              <span id="sim-status" class="count">Mati</span>
+            </header>
+            <div class="sim-panel">
+              <label class="sim-select-row" for="sim-mode">
+                <span>Mode</span>
+                <select id="sim-mode" aria-label="Mode simulasi plugin"></select>
+              </label>
+              <p id="sim-desc" class="panel-copy">Partikel real-time: gravitasi, attractor, tumbukan permukaan mesh (segitiga), lantai, dan busur listrik.</p>
+              <label class="sim-row" for="sim-gravity">
+                <span>Gravitasi</span>
+                <input type="range" id="sim-gravity" min="-2.5" max="0.5" step="0.1" value="-1.1" aria-label="Gravitasi simulasi">
+                <output id="sim-gravity-val" for="sim-gravity">-1.1</output>
+              </label>
+              <label class="sim-row" for="sim-attractor">
+                <span>Attractor</span>
+                <input type="range" id="sim-attractor" min="0" max="4" step="0.1" value="1.8" aria-label="Kekuatan attractor simulasi">
+                <output id="sim-attractor-val" for="sim-attractor">1.8</output>
+              </label>
+              <label class="sim-row" for="sim-count">
+                <span>Partikel</span>
+                <input type="range" id="sim-count" min="100" max="1200" step="50" value="500" aria-label="Jumlah partikel simulasi">
+                <output id="sim-count-val" for="sim-count">500</output>
+              </label>
+              <div id="sim-plugin-params" class="sim-plugin-params"></div>
+              <div class="sim-actions">
+                <button type="button" class="btn btn-small btn-primary" id="btn-sim-toggle" aria-label="Putar atau jeda simulasi VFX" title="Putar atau jeda simulasi VFX">Putar</button>
+                <button type="button" class="btn btn-small" id="btn-sim-reset" aria-label="Reset simulasi VFX" title="Reset partikel simulasi">Reset</button>
+              </div>
+              <div class="sim-record">
+                <button type="button" class="btn btn-small" id="btn-sim-record" aria-label="Rekam video simulasi 4 detik" title="Rekam kanvas viewport 4 detik (WebM)">
+                  <svg class="icon"><use href="#i-record"/></svg><span>Rekam 4 dtk</span>
+                </button>
+                <a id="sim-video-link" class="btn btn-small hidden" href="#" download="flowform-simulasi.webm" aria-label="Unduh video simulasi" title="Unduh video simulasi">
+                  <svg class="icon"><use href="#i-film"/></svg><span>Unduh WebM</span>
+                </a>
+              </div>
+              <p id="sim-video-info" class="sim-video-info">Rekaman video WebM memakai MediaRecorder peramban.</p>
+            </div>
+          </section>
+
+          <section class="left-pane" id="pane-komunitas" role="tabpanel" aria-labelledby="tab-komunitas" hidden>
+            <header class="pane-head">
+              <span class="pane-title"><svg class="icon pane-icon"><use href="#i-community"/></svg>Community</span>
+              <span id="komunitas-count" class="count"></span>
+            </header>
+            <div class="komunitas-panel">
+              <p class="panel-copy">Library plugin ala Obsidian. Plugin bisa menambah simulasi, referensi barang, dan efek graf. Kode komunitas berjalan di peramban — aktifkan hanya yang Anda percaya.</p>
+              <ul id="plugin-list" class="plugin-list"></ul>
+              <div class="komunitas-subhead">
+                <span>Referensi Barang</span>
+                <span id="referensi-count" class="count"></span>
+              </div>
+              <div id="referensi-list" class="referensi-list"></div>
+            </div>
+          </section>
+
           <section class="left-pane" id="pane-agen" role="tabpanel" aria-labelledby="tab-agen" hidden>
             <header class="pane-head">
-              <span class="pane-title">Aktivitas Agen</span>
+              <span class="pane-title"><svg class="icon pane-icon"><use href="#i-plug"/></svg>Aktivitas Agen</span>
               <span id="agen-ringkas" class="count"></span>
             </header>
             <div class="agen-panel">
@@ -129,8 +238,9 @@
         <div class="doc-tabbar">
           <div class="brand" title="Flowform v0.2.0 — inti Alir 3.7.1">
             <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
-              <path d="M14 2.5 24.5 8.5v11L14 25.5 3.5 19.5v-11Z" fill="none" stroke="currentColor" stroke-width="1.5"/>
-              <path d="M14 8.2 19.6 11.4v6.4L14 21l-5.6-3.2v-6.4Z" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".65"/>
+              <path d="M4.5 9c4.2-3.3 8.6-3.3 12.8 0 2.3 1.8 4.6 1.8 6.2.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+              <path d="M4.5 14c4.2-3.3 8.6-3.3 12.8 0 2.3 1.8 4.6 1.8 6.2.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity=".72"/>
+              <path d="M4.5 19c4.2-3.3 8.6-3.3 12.8 0 2.3 1.8 4.6 1.8 6.2.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity=".44"/>
             </svg>
             <span class="brand-name">Flowform</span>
           </div>
@@ -149,11 +259,9 @@
             <span class="crumb crumb-file" id="crumb-file" title="examples/botol.alir">botol.alir</span>
           </nav>
           <div class="breadcrumb-controls">
-            <div class="mode-switch" role="group" aria-label="Mode fisika">
-              <button type="button" class="mode-btn active" id="mode-physics" aria-label="Mode Real Physics (aktif)" aria-pressed="true" title="Mode bawaan; fisika analitik penuh menyusul Fase 5">Real Physics</button>
-              <button type="button" class="mode-btn" id="mode-artistic" disabled aria-label="Mode Artistic (belum tersedia, Rencana Fase 5)" title="Mode Artistic belum tersedia — lihat Peta jalan (Fase 5)">
-                <svg class="icon"><use href="#i-lock"/></svg>Artistic
-              </button>
+            <div class="mode-switch" id="mode-switch" role="group" aria-label="Mode tampilan dan fisika">
+              <button type="button" class="mode-btn active" data-mode="fisika" aria-pressed="true" title="Mode Fisika: material PBR nyata, gravitasi penuh, tumbukan permukaan mesh">Fisika</button>
+              <button type="button" class="mode-btn" data-mode="artistik" aria-pressed="false" title="Mode Artistik: material iridesen, pusaran partikel, tanpa fisika realistis">Artistik</button>
             </div>
             <label class="res-picker" for="resolusi">
               <span>Resolusi</span>
@@ -206,16 +314,6 @@
               <text id="gizmo-lz" class="gl gz-t">Z</text>
             </svg>
             <span class="viewport-hint">Seret: orbit · roda: zoom · seret kanan: geser</span>
-          </div>
-
-          <div id="busy" class="busy hidden" role="status" aria-live="polite">
-            <div class="busy-card">
-              <div class="spinner" aria-hidden="true"></div>
-              <div class="busy-copy">
-                <strong id="busy-title">Membangun mesh</strong>
-                <span id="busy-text">Membangun mesh…</span>
-              </div>
-            </div>
           </div>
 
           <div id="toast-stack" class="toast-stack" aria-live="assertive" aria-atomic="false"></div>
@@ -278,33 +376,78 @@
         </button>
       </nav>
 
-      <!-- SETTINGS POPOVER -->
-      <div class="settings-popover hidden" id="settings-popover" role="dialog" aria-label="Pengaturan dan peta jalan">
-        <header class="settings-head">
-          <span>Settings</span>
-          <button type="button" class="icon-btn" id="btn-settings-close" aria-label="Tutup pengaturan" title="Tutup pengaturan">
-            <svg class="icon"><use href="#i-x"/></svg>
-          </button>
-        </header>
-        <div class="settings-body">
-          <p class="settings-meta">Flowform 0.2.0 · inti Alir 3.7.1</p>
-          <details class="roadmap" id="peta-jalan" open>
-            <summary>
-              <span class="roadmap-title">Peta jalan</span>
-              <span class="roadmap-count">6 tahap</span>
-            </summary>
-            <ul class="roadmap-list">
-              <li title="Agen MCP &amp; chat — Fase 3 (belum tersedia)"><span>Agen MCP &amp; chat</span><em>Fase 3</em></li>
-              <li title="Graf node &amp; bypass — Fase 4 (belum tersedia)"><span>Graf node &amp; bypass</span><em>Fase 4</em></li>
-              <li title="Mode Artistic &amp; fisika — Fase 5 (belum tersedia)"><span>Mode Artistic &amp; fisika</span><em>Fase 5</em></li>
-              <li title="Unsur periodik — Fase 5 (belum tersedia)"><span>Unsur periodik</span><em>Fase 5</em></li>
-              <li title="Simulasi dinamis — Fase 6 (belum tersedia)"><span>Simulasi dinamis</span><em>Fase 6</em></li>
-              <li title="Registry komunitas — Fase 7 (belum tersedia)"><span>Registry komunitas</span><em>Fase 7</em></li>
-            </ul>
-          </details>
-          <p class="roadmap-note">BYOK (kunci model) ditunda. Fitur di atas belum tersedia.</p>
+      <!-- EDITOR GRAF NODE (Houdini-style) -->
+      <div class="graph-editor hidden" id="graph-editor" role="dialog" aria-modal="true" aria-label="Editor Graf Node">
+        <div class="graph-shell">
+          <header class="graph-head">
+            <div>
+              <h2>Node Graph</h2>
+              <span class="graph-sub">Houdini-style · generator <code>.alir</code></span>
+            </div>
+            <button type="button" class="icon-btn" id="graph-close" aria-label="Tutup editor graf node" title="Tutup editor graf node">
+              <svg class="icon"><use href="#i-x"/></svg>
+            </button>
+          </header>
+          <div class="graph-toolbar" role="toolbar" aria-label="Alat node graph">
+            <button type="button" class="btn btn-small" data-add="box" aria-label="Tambah node kotak" title="Tambah node kotak">+ Kotak</button>
+            <button type="button" class="btn btn-small" data-add="cyl" aria-label="Tambah node silinder" title="Tambah node silinder">+ Silinder</button>
+            <button type="button" class="btn btn-small" data-add="sphere" aria-label="Tambah node bola" title="Tambah node bola">+ Bola</button>
+            <button type="button" class="btn btn-small" data-add="geser" aria-label="Tambah node geser" title="Tambah node geser">+ Geser</button>
+            <button type="button" class="btn btn-small" data-add="ulang" aria-label="Tambah node ulang" title="Tambah node ulang">+ Ulang</button>
+            <button type="button" class="btn btn-small" data-add="gabung" aria-label="Tambah node gabung" title="Tambah node gabung">+ Gabung</button>
+            <button type="button" class="btn btn-small" data-add="kurang" aria-label="Tambah node kurang" title="Tambah node kurang">+ Kurang</button>
+            <span class="graph-sep" aria-hidden="true"></span>
+            <button type="button" class="btn btn-small" id="graph-link" aria-pressed="false" aria-label="Mode hubungkan node" title="Mode hubungkan node">Hubungkan</button>
+            <button type="button" class="btn btn-small" id="graph-bypass" aria-pressed="false" disabled aria-label="Bypass node terpilih" title="Bypass node terpilih (lewati node, teruskan input)">Bypass</button>
+            <button type="button" class="btn btn-small" id="graph-delete" disabled aria-label="Hapus node terpilih" title="Hapus node terpilih">Hapus</button>
+            <span class="graph-sep" aria-hidden="true"></span>
+            <button type="button" class="btn btn-small" id="graph-json" aria-label="Unduh graf sebagai JSON" title="Ekspor graf ke JSON">JSON</button>
+            <button type="button" class="btn btn-small" id="graph-import" aria-label="Impor graf dari JSON" title="Impor graf dari JSON">Impor</button>
+            <input type="file" id="graph-file" class="hidden" accept=".json,application/json" aria-label="Berkas JSON graf">
+            <span class="graph-spacer"></span>
+            <button type="button" class="btn btn-small btn-primary" id="graph-generate" aria-label="Generate kode Alir dari graf" title="Generate kode .alir dari graf">Generate .alir</button>
+            <button type="button" class="btn btn-small" id="graph-download" disabled aria-label="Unduh berkas Alir hasil graf" title="Unduh berkas .alir">Unduh</button>
+          </div>
+          <div class="graph-body">
+            <div class="graph-canvas-wrap">
+              <svg id="graph-canvas" class="graph-canvas" viewBox="0 0 920 540" role="application" aria-label="Kanvas node graph"></svg>
+            </div>
+            <aside class="graph-side" aria-label="Properti node dan pratinjau kode Alir">
+              <div class="graph-side-head">Properti Node</div>
+              <div id="graph-props" class="graph-props"></div>
+              <div class="graph-side-head">Kode .alir</div>
+              <pre id="graph-code" class="graph-code">Klik Generate .alir untuk melihat kode.</pre>
+            </aside>
+          </div>
         </div>
       </div>
+
+      <!-- TABEL PERIODIK UNSUR (Fase 5) -->
+      <div class="unsur-modal hidden" id="unsur-modal" role="dialog" aria-modal="true" aria-label="Tabel Periodik Unsur">
+        <div class="unsur-shell">
+          <header class="unsur-head">
+            <div>
+              <h2>Tabel Periodik Unsur</h2>
+              <span class="unsur-sub">118 unsur · PubChem Periodic Table (NIH) · domain publik</span>
+            </div>
+            <label class="unsur-search" for="unsur-cari">
+              <svg class="icon"><use href="#i-search"/></svg>
+              <input type="search" id="unsur-cari" placeholder="Cari simbol, nama, atau nomor…" autocomplete="off" aria-label="Cari unsur">
+            </label>
+            <button type="button" class="icon-btn" id="unsur-close" aria-label="Tutup tabel periodik" title="Tutup tabel periodik">
+              <svg class="icon"><use href="#i-x"/></svg>
+            </button>
+          </header>
+          <div class="unsur-body">
+            <div class="ptable-wrap">
+              <div id="ptable" class="ptable" role="grid" aria-label="Tabel periodik 118 unsur"></div>
+              <p class="unsur-legend">Warna garis atas = golongan: logam alkali, alkali tanah, transisi, pasca-transisi, metaloid, nonlogam, halogen, gas mulia, lantanida, aktinida. Lajur bawah = lantanida &amp; aktinida.</p>
+            </div>
+            <aside class="unsur-detail" id="unsur-detail" aria-live="polite"></aside>
+          </div>
+        </div>
+      </div>
+
     </main>
 
     <!-- OBSIDIAN STATUS BAR (24px) -->
@@ -329,6 +472,7 @@
         <span class="status-item status-vol"><span class="status-key">Volume</span><strong id="volume" data-nilai="" title="Volume mesh">—</strong></span>
         <span class="status-item status-massa"><span class="status-key">Massa</span><strong id="massa" data-nilai="" title="Massa mesh">—</strong></span>
         <span class="status-item status-bahan"><span class="status-key">Bahan</span><span id="status-bahan" title="Bahan aktif">—</span></span>
+        <span class="status-item status-mode"><span class="status-key">Mode</span><strong id="status-mode" title="Mode Fisika/Artistik">Fisika</strong></span>
         <span class="status-item status-build"><span id="build-info" data-rebuild-ms="" title="Informasi pembangunan mesh">Memuat…</span></span>
       </div>
     </footer>

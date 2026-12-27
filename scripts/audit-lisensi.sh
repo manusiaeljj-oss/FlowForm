@@ -66,6 +66,27 @@ for f in lib/unsur/*.alir; do
     ' "$f" || gagal=1
 done
 
+# 2b) Dataset unsur periodik (Fase 5): wajib bersumber, berlisensi domain
+#     publik, dan berisi 118 unsur (nomor 1..118 diperiksa gen-ui-data.py).
+if [ ! -f data/unsur.json ]; then
+    echo "audit-lisensi: data/unsur.json tidak ada" >&2
+    gagal=1
+else
+    if ! grep -q '"lisensi": "PublicDomain"' data/unsur.json; then
+        echo "audit-lisensi: data/unsur.json tanpa lisensi PublicDomain" >&2
+        gagal=1
+    fi
+    if ! grep -q '"sumber": "https://pubchem.ncbi.nlm.nih.gov/' data/unsur.json; then
+        echo "audit-lisensi: data/unsur.json tanpa sumber PubChem/NIH" >&2
+        gagal=1
+    fi
+    n_unsur=$(grep -c '"nomor":' data/unsur.json || true)
+    if [ "$n_unsur" -ne 118 ]; then
+        echo "audit-lisensi: data/unsur.json berisi $n_unsur unsur (harus 118)" >&2
+        gagal=1
+    fi
+fi
+
 # 3) Berkas sumber aplikasi tidak boleh menyatakan lisensi lain di kepala berkas.
 if grep -RIl --exclude-dir=.git --exclude-dir=.toolchain --exclude-dir=.cache \
      -E 'SPDX-License-Identifier: (GPL|LGPL|AGPL)' . >/dev/null 2>&1; then

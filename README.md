@@ -3,7 +3,7 @@
 [![CI](https://github.com/manusiaeljj-oss/FlowForm/actions/workflows/ci.yml/badge.svg)](https://github.com/manusiaeljj-oss/FlowForm/actions/workflows/ci.yml)
 [![Lisensi: Apache-2.0](https://img.shields.io/badge/lisensi-Apache--2.0-blue.svg)](LICENSE)
 [![Bahasa: Alir 3.7.1](https://img.shields.io/badge/bahasa-Alir%203.7.1-orange.svg)](https://github.com/manusiaeljj-oss/alir/releases/tag/v3.7.1)
-[![Fase: v0.2 inti + UI](https://img.shields.io/badge/fase-v0.2%20inti%20%2B%20UI-yellow.svg)](docs/KELAYAKAN.md)
+[![Fase: inti v0.2 + UI web Fase 2–7](https://img.shields.io/badge/fase-v0.2%20inti%20%2B%20UI%20Fase%202--7-yellow.svg)](docs/KELAYAKAN.md)
 
 Aplikasi desain 3D parametrik ramah-AI dengan **desain = kode `.alir`**.
 Inti domain ditulis dalam [Alir 3.7.1](https://github.com/manusiaeljj-oss/alir)
@@ -11,12 +11,16 @@ dan berjalan sebagai CLI batch JSON. Fase 1 (v0.1) mengirim inti tanpa
 antarmuka; **Fase 2 (v0.2)** menambah cangkang HTTP lokal C tipis
 (`build/flowformd`) dan UI web three.js lokal: viewport 3D, pohon desain,
 Parametric Inspector (`@param`), peringatan dinding tipis, Generate Mesh,
-dan Export.
+dan Export. **Fase 4–7** menambahkan Graf Node, mode Fisika/Artistik,
+tabel periodik, simulasi partikel dengan tumbukan mesh, rekam video
+peramban, dan library plugin komunitas bergaya Obsidian di UI web.
 
-> Status jujur: **belum ada server MCP, chat agen, mode fisika/Artistic
-> sungguhan, simulasi dinamis, graf node, atau registry komunitas.**
-> Tombol yang belum ada tampil nonaktif berlabel "Rencana". Rencana per fase
-> ada di [`docs/KELAYAKAN.md`](docs/KELAYAKAN.md). Gambar
+> Status jujur: Fase 4–7 tersedia **di UI web**, dengan batas yang dicatat
+> di [`docs/KELAYAKAN.md`](docs/KELAYAKAN.md): graf node baru satu arah
+> (belum sinkron balik ke slider), mode Artistik bukan solver fisika baru,
+> plugin komunitas adalah **modul ES lokal yang dipercaya** (bukan registry
+> daring dan bukan sandbox), dan rekam video bergantung pada
+> `MediaRecorder` peramban. Chat agen/BYOK belum ada. Gambar
 > [`docs/ui-konsep.jpg`](docs/ui-konsep.jpg) adalah konsep hasil generator;
 > tata letaknya menjadi acuan UI, teks di dalamnya bukan spesifikasi.
 
@@ -43,10 +47,10 @@ dan Export.
 | Panel Aktivitas Agen di UI (status, pasang, umpan, Urungkan; tanpa chat) | **Tersedia** (Fase 3) | `tests/ui_agen_playwright.mjs` |
 | Deteksi & pemasangan agen (`flowform agen status / pasang / hapus`) | **Tersedia** (Fase 3) | `tests/mcp/uji_05_agen.py` |
 | Chat agen / BYOK (klien LLM di UI) | **Rencana** (ditunda; agen memakai kunci/model sendiri) | — |
-| Graf node ala Houdini + bypass | **Rencana** (Fase 4) | — |
-| Mode Real Physics vs Artistic, unsur periodik | **Rencana** (Fase 5) | — |
-| Simulasi partikel/tumbukan, ekspor video | **Rencana** (Fase 6, tergantung benchmark) | — |
-| Registry komunitas + gerbang "modul murni" | **Rencana** (Fase 7; ADR 0005) | — |
+| Graf node ala Houdini + bypass | **Tersedia, satu arah** (Fase 4, UI web) — editor node kotak/silinder/bola/geser/ulang/gabung/kurang, hubungkan, drag, properti, bypass, ekspor/impor JSON, generate & unduh `.alir`; sinkron balik ke slider dan evaluasi langsung di kanvas belum | `ui/app.js`, `ui/index.html`; 8 preset referensi lolos `bin/flowform ukur` |
+| Mode Real Physics vs Artistic, unsur periodik | **Tersedia sebagian** (Fase 5, UI web) — Fisika/Artistik mengubah material, pencahayaan, palet, dan gaya partikel (bukan solver fisika kontinu baru); tabel periodik 118 unsur + detail | `tests/ui_api.py` (data 118 unsur), `scripts/audit-lisensi.sh`, `ui/app.js` |
+| Simulasi partikel/tumbukan, ekspor video | **Tersedia** (Fase 6, UI web) — partikel real-time, tumbukan permukaan mesh via spatial hash segitiga (cadangan AABB), busur listrik 3D pada mode plugin; rekam kanvas 4 dtk via `MediaRecorder` + `captureStream` → WebM/MP4 sesuai dukungan peramban (tanpa encoder ffmpeg; fallback pesan bila tidak didukung) | `ui/app.js`, `ui/index.html`; uji DOM lokal (jsdom) dengan `MediaRecorder` tiruan |
+| Registry komunitas + referensi barang + efek listrik | **Tersedia sebagian** (Fase 7, UI web) — registry lokal `ui/community/index.json` + 4 plugin modul ES bawaan, toggle gaya Obsidian, status `localStorage`, 4+4 referensi barang → Graf Node, efek busur listrik; **bukan** registry daring, tanpa sandbox; gerbang "modul murni" Alir (ADR 0005) belum | `tests/ui_api.py`, ADR 0009, `ui/community/` |
 | BYOK (kunci API model) | **Ditunda** | — |
 
 ## Coba cepat
@@ -80,6 +84,13 @@ Untuk uji browser headless secara lokal: `npm install` lalu
 dibundel ke aplikasi), kemudian `node tests/ui_playwright.mjs`. CI
 menjalankannya di job `ui-browser` dan mengunggah tangkapan layar +
 `hasil-ui.json` sebagai artefak `ui-artefak`.
+
+Plugin komunitas ada di `ui/community/plugins/*.js` dan terdaftar di
+`ui/community/index.json` (disalin ke `ui/data.json` oleh `make ui-data`).
+Aktifkan/nonaktifkan lewat tab **Community** di UI; status disimpan di
+`localStorage` (`flowform.plugins.v1`). Plugin adalah kode JavaScript yang
+berjalan di peramban dengan hak yang sama seperti UI — hanya aktifkan plugin
+yang Anda percaya. Tidak ada unduhan registry dari jaringan.
 
 Keluaran perintah CLI adalah satu baris JSON di stdout, misalnya:
 
@@ -200,13 +211,14 @@ inti geometri/CLI tetap Alir 3.7.1. Detail analisis, tata letak 40/230/36/
 | `lib/unsur/material.alir` | data material bersumber (diikutkan dalam gabungan inti) |
 | `bin/flowform` | peluncur CLI POSIX sh tipis |
 | `shell/flowformd.c` | cangkang HTTP lokal C11 (Fase 2) — dibangun ke `build/flowformd` |
-| `ui/` | UI web `index.html`, `style.css`, `app.js`, `data.json` (dibangkitkan), `vendor/three.module.min.js` (three.js r170, MIT) |
+| `ui/` | UI web `index.html`, `style.css`, `app.js`, `data.json` (dibangkitkan), `vendor/three.module.min.js` (three.js r170, MIT), `community/` (registry + plugin ES lokal) |
+| `data/unsur.json` | dataset 118 unsur periodik (PubChem Periodic Table, NIH/NLM, PublicDomain) untuk Fase 5 |
 | `native/` | aplikasi native CAD: `ffi_os.alir`, `ui_obsidian.alir`, `app.alir`, bridge `ffi_os.c`, font Inter & JetBrains Mono (OFL-1.1), `build.sh`, `tests/` |
 | `examples/` | `botol.alir`, `braket.alir` |
 | `skills/core/` | skill `geometri-sdf`, `material`, `desain-cetak` (CC0-1.0) + `skills/install.sh` |
 | `tests/` | unit core, e2e, fuzz, skills, `ui_api.py`, `ui_playwright.mjs`, `fixtures/` |
 | `scripts/` | gabung inti, audit lisensi, hash determinisme, bench, pembaca validasi ekspor, generator tabel MC, `gen-ui-data.py`, `bench.py` |
-| `docs/` | ADR 0001–0008, `KELAYAKAN.md`, `BENCH.md`, `KODE-GALAT.md`, `TOLERANSI.md`, `KETEBALAN.md`, `KELUARAN.md`, `ALIR-FEEDBACK.md`, `UI-REFERENSI.md`, `KEAMANAN.md`, `EVAL-AGEN.md`, `ui-konsep.jpg` |
+| `docs/` | ADR 0001–0009, `KELAYAKAN.md`, `BENCH.md`, `KODE-GALAT.md`, `TOLERANSI.md`, `KETEBALAN.md`, `KELUARAN.md`, `ALIR-FEEDBACK.md`, `UI-REFERENSI.md`, `KEAMANAN.md`, `EVAL-AGEN.md`, `INSPIRASI-DESAIN.md`, `ui-konsep.jpg` |
 | `third_party/marching_cubes/` | sumber tabel MC (Cory Bloyd, domain publik) |
 | `third_party/stb/` | `stb_truetype.h` (Sean Barrett, MIT/Public Domain) |
 | `package.json` | dependensi pengembangan uji browser (Playwright), tidak dibundel |

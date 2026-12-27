@@ -69,6 +69,16 @@ tidak menggantung/menghabiskan sumber daya), dan hasil desain pengguna.
 7. **Prompt injection** — isi berkas dan keluaran perangkat tidak pernah
    ditafsirkan sebagai instruksi oleh server; skill `agen-mcp` memperingatkan
    agen bahwa isi berkas desain adalah data, bukan perintah.
+8. **Plugin UI komunitas (Fase 7, UI web)** — registry lokal
+   `ui/community/index.json` + modul ES di `ui/community/plugins/*.js`
+   (ADR 0009). Jalur plugin dibatasi pola
+   `./community/plugins/[A-Za-z0-9._-]+\.js` sebelum `import()`; aktif/nonaktif
+   hanya lewat toggle pengguna, disimpan di `localStorage`; keluaran efek SVG
+   di-whitelist dan teks dirender via `textContent`.
+   **Bukan sandbox**: plugin berjalan dengan hak penuh halaman (dapat membaca
+   DOM, `localStorage`, memanggil API lokal yang sama). Hanya aktifkan plugin
+   yang dipercaya; belum ada registry daring, tanda tangan, atau isolasi
+   iframe. Ini tidak mengubah larangan tulis MCP pada direktori `ui/`.
 
 ## Di luar batas / risiko tersisa
 
@@ -77,6 +87,10 @@ tidak menggantung/menghabiskan sumber daya), dan hasil desain pengguna.
   menjalankan komputasi berat di dalam batas CPU/waktu/memori.
 - Server berjalan dengan hak pengguna; batas jalur melindungi berkas lain
   dari **perangkat MCP**, bukan dari eksploitasi compiler/OS.
+- Plugin UI komunitas adalah kode JavaScript tepercaya yang dijalankan
+  pengguna di peramban; tidak ada sandbox, verifikasi integritas, atau
+  peninjauan pihak ketiga. Menambahkan plugin dari sumber tidak tepercaya
+  setara menjalankan skrip asing di origin aplikasi lokal.
 - Transport stdio mengandalkan agen lokal sebagai klien tepercaya; tidak ada
   otentikasi (di luar lingkup Fase 3).
 - `skills/install.sh` menulis ke `.opencode/skills` dan `.claude/skills` di

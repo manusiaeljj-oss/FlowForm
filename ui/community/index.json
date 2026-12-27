@@ -1,0 +1,54 @@
+{
+  "versi": "1.0.0",
+  "catatan": "Registry plugin komunitas bawaan (lokal, tanpa jaringan). Plugin adalah modul ES yang berjalan di peramban setelah diaktifkan; hanya aktifkan plugin yang Anda percaya. Mode bawaan: Obsidian-style toggle + referensi barang + efek listrik.",
+  "plugin": [
+    {
+      "id": "busur-listrik",
+      "nama": "Busur Listrik",
+      "versi": "1.0.0",
+      "penulis": "Flowform Labs",
+      "kategori": ["efek", "simulasi"],
+      "deskripsi": "Efek petir ala Obsidian di edge Graf Node + mode simulasi Medan Listrik dengan busur listrik 3D.",
+      "berkas": "./community/plugins/busur-listrik.js",
+      "bawaan": true,
+      "aktif_bawaan": true,
+      "izin": ["graf-efek", "simulasi"]
+    },
+    {
+      "id": "referensi-mekanik",
+      "nama": "Referensi Mekanik",
+      "versi": "1.0.0",
+      "penulis": "Flowform Labs",
+      "kategori": ["referensi"],
+      "deskripsi": "Referensi barang komponen mekanik (baut M3, mur M3, bantalan 608, pin Ø5) yang bisa ditambahkan ke Graf Node.",
+      "berkas": "./community/plugins/referensi-mekanik.js",
+      "bawaan": true,
+      "aktif_bawaan": true,
+      "izin": ["referensi"]
+    },
+    {
+      "id": "simulasi-vortex",
+      "nama": "Simulasi Vortex",
+      "versi": "1.0.0",
+      "penulis": "Flowform Labs",
+      "kategori": ["simulasi"],
+      "deskripsi": "Mode simulasi Pusaran Vortex: partikel berputar dengan kekuatan pusaran dan hisapan yang bisa diatur.",
+      "berkas": "./community/plugins/simulasi-vortex.js",
+      "bawaan": true,
+      "aktif_bawaan": false,
+      "izin": ["simulasi"]
+    },
+    {
+      "id": "referensi-wadah",
+      "nama": "Referensi Wadah",
+      "versi": "1.0.0",
+      "penulis": "Flowform Labs",
+      "kategori": ["referensi"],
+      "deskripsi": "Referensi barang kemasan & wadah (botol 250 mL, tutup 28 mm, cup 50 mL, gelas ukur 100 mL) sebagai preset graf SDF.",
+      "berkas": "./community/plugins/referensi-wadah.js",
+      "bawaan": true,
+      "aktif_bawaan": false,
+      "izin": ["referensi"]
+    }
+  ]
+}

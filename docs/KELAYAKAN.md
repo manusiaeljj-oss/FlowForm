@@ -14,12 +14,12 @@ sumber, **[I]** inferensi, **[B]** bukti perintah (lihat `docs/BENCH.md`,
 | Server MCP lokal | **Tersedia** di cangkang C (`flowform mcp --proyek DIR`, stdio JSON-RPC 2.0, MCP 2025-06-18, 10 perangkat, batas jalur/waktu/memori, log aktivitas) | 3 | [B] `tests/mcp/run.sh` (klien tiruan, keamanan, fuzz), CI job `mcp`; ADR 0008 |
 | Deteksi & pasang agen | **Tersedia**: `flowform agen status / pasang / hapus` (OpenCode `opencode.jsonc` mcp.servers, Claude `.mcp.json`, skill via `skills/install.sh`, cadangan, idempoten, dry-run) + panel Aktivitas Agen di UI | 1, 3 | [B] `tests/skills.sh`, `tests/mcp/uji_05_agen.py`, `tests/ui_agen_playwright.mjs`; ADR 0008 |
 | BYOK (API key model) | Butuh klien HTTPS; **tidak ada di Alir**; ditunda, MCP lebih dulu | tunda | — |
-| Graf node ala Houdini + bypass | Layak sebagai graf JSON → kode Alir yang dibangkitkan (satu arah dulu) | 4 | belum ada (Rencana) |
-| Mode Real Physics vs Artistic | Layak untuk fisika analitik (massa, titik berat, stabilitas, Torricelli); dinamika penuh tidak | 5 | Fase 1 hanya metrik massa/volume/titik berat (bukan mode) |
-| Simulasi fluida partikel dan tumbukan benda padat | **Berisiko**: performa float tanpa SIMD/thread belum diukur; diputuskan lewat benchmark dan ADR | 6 | belum ada |
-| Ekspor video MP4 | Alir tidak punya encoder; opsional lewat `ffmpeg` eksternal, bukan bawaan, atau deretan gambar/APNG | 6 | belum ada |
-| Dataset unsur periodik dan material | Layak, tapi **setiap angka wajib bersumber dan berlisensi jelas** | 1 (material), 5 (unsur) | [B] `tests/unit.sh` material + `audit-lisensi`; unsur periodik belum ada |
-| Registry komunitas + gerbang CI | Layak; **menjalankan modul komunitas = menjalankan kode asing** | 7 | belum ada; ADR 0005 |
+| Graf node ala Houdini + bypass | **Tersedia, satu arah (UI web)**: graf JSON → kode Alir; 7 tipe node, properti, bypass, ekspor/impor JSON; sinkron balik ke slider dan evaluasi langsung di kanvas belum | 4 | [B] 8 preset referensi Fase 7 lolos `bin/flowform ukur` (uji lokal 2026-12-27); [B] uji DOM lokal jsdom untuk bypass/ekspor/impor; ADR 0009 |
+| Mode Real Physics vs Artistic | **Tersedia sebagian (UI web)**: Fisika/Artistik mengubah material, pencahayaan, palet, dan gaya/redaman partikel; **bukan** solver fisika kontinu baru; metrik analitik tetap dari inti | 5 | [B] uji DOM lokal (jsdom): toggle tersimpan, material/partikel dibangun ulang; `ui/app.js` |
+| Simulasi fluida partikel dan tumbukan benda padat | **Tersedia (UI web, terbatas)**: partikel real-time dengan spatial hash segitiga mesh (cadangan AABB), lantai, attractor; belum ada benchmark performa tetap atau fluida kontinu | 6 | [B] uji DOM lokal: grid segitiga terbentuk, mode plugin & partikel hidup; `ui/app.js` |
+| Ekspor video MP4 | **Tersedia via peramban (UI web)**: `MediaRecorder` + `canvas.captureStream` 4 dtk → WebM, atau MP4 bila peramban mendukung; tanpa encoder ffmpeg bawaan; tombol nonaktif + pesan bila tidak didukung | 6 | [B] uji DOM lokal dengan `MediaRecorder` tiruan: tautan `.webm`, track stream dihentikan, tombol pulih; `ui/app.js` |
+| Dataset unsur periodik dan material | **Tersedia**: material bersumber; 118 unsur (nomor 1..118) dari PubChem Periodic Table (NIH/NLM), `PublicDomain`, dengan metadata sumber & tanggal ambil | 1 (material), 5 (unsur) | [B] `tests/ui_api.py` (118 unsur + metadata lisensi); [B] `scripts/audit-lisensi.sh`; `scripts/gen-ui-data.py` |
+| Registry komunitas + gerbang CI | **Tersedia sebagian (Fase 7, UI web)**: registry lokal `ui/community/index.json` + 4 plugin modul ES lokal, toggle, `localStorage`, referensi barang, efek listrik. **Bukan** registry daring, **tanpa sandbox**; gerbang "modul murni" Alir ADR 0005 belum diimplementasikan | 7 | [B] `tests/ui_api.py` (registry + modul plugin disajikan); [B] uji DOM lokal (plugin on/off, referensi → graf, efek busur); ADR 0009 |
 | "Tanpa ketergantungan GPL", biner kecil, RAM rendah | Wajib diaudit dan diukur; jangan dijanjikan sebelum ada angka | semua | [B] `make audit-lisensi` OK (tidak ada GPL); [B] `docs/BENCH.md`: biner app 296.880 byte, MaxRSS ~69 MB, botol 128³ 3,21 dtk, `/api/bangun` botol 64³ (hangat) 0,61 dtk, rebuild setelah ubah `@param` 17,82 dtk (termasuk kompilasi) di mesin pengembangan; README tidak mengklaim "ringan" |
 
 ## Catatan jujur
@@ -27,10 +27,17 @@ sumber, **[I]** inferensi, **[B]** bukti perintah (lihat `docs/BENCH.md`,
 - **Tidak ada** klaim "ringan" di README sebelum angka `docs/BENCH.md` ada.
 - Fase 2 (v0.2) menambah cangkang HTTP lokal + UI web. **Fase 3** menambah
   server MCP stdio lokal, `flowform agen`, panel Aktivitas Agen, dan skill
-  `agen-mcp`; tetap **tanpa** klien LLM/chat/BYOK di Flowform, mode
-  fisika/Artistic sungguhan, simulasi, graf node, atau registry komunitas —
-  semuanya ditandai Rencana/nonaktif. Demo OpenCode nyata tercatat di
-  `docs/EVAL-AGEN.md`.
+  `agen-mcp`. Demo OpenCode nyata tercatat di `docs/EVAL-AGEN.md`.
+- **Fase 4–7** kini ada di UI web: graf node + bypass, mode Fisika/Artistik
+  + tabel periodik, partikel + tumbukan segitiga mesh + busur listrik 3D,
+  rekam video peramban, dan library plugin komunitas lokal (termasuk
+  referensi barang dan efek listrik). Yang **belum** ada: klien LLM/chat/BYOK
+  di Flowform, graf dua arah ke slider/evaluasi langsung, solver fisika
+  kontinu, encoder video bawaan tanpa peramban, benchmark performa partikel,
+  registry daring, sandbox plugin, dan penyaring modul murni Alir ADR 0005.
+- Uji DOM jsdom dan `MediaRecorder` tiruan adalah verifikasi lokal di luar
+  repo (tidak menjadi dependensi runtime); rendering WebGL, impor dinamis
+  nyata di peramban, dan perekaman video nyata tetap perlu diuji di peramban.
 - Tabel marching cubes diekstrak oleh `scripts/gen_mc_tables.py` dari
   `third_party/marching_cubes/marchingsource.cpp` (Cory Bloyd, domain
   publik); lihat ADR 0004. Lubang sisi ambigu ditutup oleh

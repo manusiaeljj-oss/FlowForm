@@ -210,3 +210,199 @@ berlapis dihapus. Yang berlaku sekarang:
   layar sempit agar peringatan tetap terbaca.
 - Font rendering `antialiased` / `grayscale` / `optimizeLegibility` tetap
   aktif di `body`.
+
+## Rev7 — Slate Studio (eksperimen desain)
+
+- **Acuan visual**: `docs/ui-konsep.jpg` — topbar penuh dengan tab dokumen,
+  toolbar mode/resolusi/Generate Mesh, rail ikon kiri, sidebar kartu, viewport
+  dengan HUD mesh, dan panel kanan berisi kartu agen + Parametric Inspector.
+- **Palet**: kanvas `#0A0F16`, viewport `#0D131C`, panel `#111821`, kartu
+  `#161F2B`, garis `#233041`; teks utama `#E8EEF7`, sekunder `#C5D0DF`,
+  muted `#9DAEC4`, faint `#8597AE`; aksen sinyal biru `#4DA3FF` (bright
+  `#6BB6FF`), sukses hijau `#3DD68C`, warning amber `#F0B95C`, error `#FF7B7B`.
+- **Bentuk**: kartu dan kontrol bersudut 6–12px; rail kiri 46px dengan tombol
+  aktif berbentuk pil; topbar 38px + toolbar 42px membentang penuh di atas
+  tiga kolom; status bar 26px tetap di bawah.
+- **Komponen baru**: HUD mesh kaca di kanan atas viewport (Massa, Volume,
+  Status, badge manifold) yang disinkronkan dari `updateMetrik`; kartu
+  pratinjau “AI Agent & OpenCode MCP” berlabel **Rencana** di panel kanan;
+  kartu pratinjau Community Plugins & Periodic Elements berlabel **Rencana**
+  di sidebar; tombol “Run Simulation” nonaktif berlabel Rencana; simbol ikon
+  `i-plug`, `i-send`, `i-spark` ditambahkan ke sprite SVG.
+- **Viewport**: latar biru-slate `#0D131C`, grid lantai bernuansa biru,
+  pencahayaan key hangat + fill dingin + rim biru lembut, material satin
+  `#B9C4D2`.
+- **Inspector**: setiap parameter menjadi blok dua baris (label + nilai di
+  atas, slider penuh di bawah), input nilai monospace, dan kartu Ekspor
+  terpisah di bawahnya.
+- **Aksesibilitas**: kontras token lolos `scripts/cek-kontras.py`; semua
+  tombol baru memiliki `aria-label`; fokus keyboard tetap terlihat; teks HUD
+  yang berpotensi terpotong memiliki `title`; `prefers-reduced-motion` tetap
+  dihormati.
+
+## Rev8 — HorizonUI materials + transitions.dev motion
+
+- **HorizonUI (adaptasi portabel)**: proyek UI ini vanilla HTML/CSS/JS tanpa
+  React/Tailwind, jadi paket `@horizonloop/ui` tidak dipasang. Material dan
+  token-nya diadaptasi ke token CSS lokal: **key** (tombol/tab aktif dengan
+  gradient face, ring, drop shadow, dan efek tekan), **well** (input, select,
+  track slider, mode switch dengan inset shadow), **tray** (toolbar viewport,
+  HUD, view-bar, gizmo, busy card), **groove** (garis pemisah), dan **card**
+  (panel/side-card dengan shadow tipis). Density tetap compact untuk tool CAD.
+  Tone **AI** violet (`--hz-ai-tint`, `--hz-ai-line`, `--hz-ai-fg`) hanya
+  dipakai pada kartu AI Agent & OpenCode MCP, bukan dekorasi umum.
+- **transitions.dev / transitions-ds**: token gerak primitif dan semantik
+  ditambahkan ke `:root` (`--duration-*`, `--ease-*`, `--distance-*`,
+  `--scale-*`, `--blur-*`, `--motion-*`, `--press-*`, `--toast-*`).
+  Resep yang dipakai: **button press and hover** (#39), **toast open/close**
+  (#22), **shimmer text** (#15), **number subtle change** untuk nilai HUD,
+  **badge pop** untuk badge manifold, serta **overlay enter** untuk kartu
+  sibuk. Semua punya guard `prefers-reduced-motion`.
+- **Libraries**: tidak ada dependensi runtime baru; three.js lokal tetap
+  dipakai untuk viewport, sementara material/motion diimplementasikan sebagai
+  CSS murni agar UI tetap offline dan ringan.
+
+## Rev9 — Graphite Signal (referensi Behance/Dribbble)
+
+- **Riset web**: lihat [`docs/INSPIRASI-DESAIN.md`](INSPIRASI-DESAIN.md).
+  Acuan utama: Orbit (Dude Studios), Signal AI Ops (BEY Agency), AI Agent
+  Workflow Dashboard (Flowscale), dan kategori Dribbble Feeds. Halaman
+  pencarian Dribbble diblokir AWS WAF dari lingkungan ini.
+- **Palet**: kanvas `#07090D`, viewport `#0A0D12`, panel `#0E1117`, kartu
+  `#12161E`, garis `#1E2530`; teks utama `#F0F4FA`, sekunder `#C7D0DD`,
+  muted `#98A6BA`, faint `#7F8EA3`; aksen violet-indigo `#7C6CFF`
+  (bright `#9D90FF`), verifikasi lime `#B6F36A`, warning amber `#F5B94C`,
+  error `#FF7B7B`.
+- **Tipografi**: merek memakai `--font-display` (serif sistem), UI tetap
+  Inter, angka/label teknis memakai JetBrains Mono; HUD memakai label mono
+  huruf besar dan angka massa yang lebih besar.
+- **Viewport**: latar radial graphite-violet, grid lantai bernuansa ungu,
+  pencahayaan key hangat + fill dingin + rim violet, material satin terang.
+- **Komponen**: tombol utama bergradasi violet, slider dengan track well dan
+  thumb keycap, HUD kaca dengan aksen violet tipis, kartu agen memakai tone
+  amber HorizonUI agar terpisah dari aksen utama.
+
+## Rev10 — Overhaul bersih (Graphite Signal)
+
+- `ui/style.css` ditulis ulang dari nol (bukan tumpukan override) dengan
+  struktur: token → base → shell → rail → panel kiri → topbar → toolbar →
+  kontrol → viewport → HUD → panel kanan → inspector → settings → status bar →
+  motion → responsif → reduced-motion.
+- Merek memakai mark baru berupa tiga garis aliran (`Flowform`) dan wordmark
+  serif; aksen utama violet-indigo `#7C6CFF`, status verifikasi lime `#B6F36A`,
+  tone agen amber `#F5C77A`.
+- Seluruh komponen lama tetap dipertahankan ID/kelasnya agar `ui/app.js`,
+  `tests/ui_api.py`, dan `tests/ui_playwright.mjs` tetap kompatibel.
+- Material key/well/tray/card HorizonUI, motion token transitions.dev,
+  tipografi flex/grid ala SaaS UI system, dan prinsip neutral-first dari
+  `ui-ux-design-system` diterapkan dalam satu stylesheet bersih.
+
+## Rev11 — Blender / Obsidian Matte Flat
+
+- **Hapus fitur dummy**: kartu Community Plugins, Periodic Elements, panel
+  AI Agent & OpenCode MCP, HUD massa/volume/status mengambang, mode
+  Real Physics/Artistic, tombol Run Simulation, dan popover peta jalan
+  dihapus dari web UI. Native UI juga menghapus mode dummy dan peta jalan.
+- **Tema netral**: viewport `#1E1E1E`, panel `#181818`, hover/aktif `#252525`,
+  baris aktif `#2A2A2A`, garis `#2A2A2A`; tanpa biru-ungu neon/glow.
+- **Sidebar & inspector datar**: tidak ada kartu berlapis/rounded; hanya
+  pemisah `1px solid #2A2A2A`.
+- **Tombol utama**: Generate Mesh datar `#323232`, border `#454545`,
+  teks `#EAEAEA`, radius `3px`.
+- **Slider Blender**: `.param-head` 22px, latar `#262626`, fill `#3D3D3D`,
+  label kiri + angka monospace kanan dalam satu kotak; 9 parameter muat
+  tanpa scroll di 1280×800. Native `PARAM_H=22` dengan scrub bar serupa.
+- **Viewport**: kamera auto-fit target 65% tinggi objek; toolbar kamera
+  `Depan | Atas | Kanan | Iso | Fit` datar di pojok kiri atas menyatu
+  dengan tepi atas viewport; toolbar wireframe/edges/rotate di bawahnya.
+- **Native**: palet netral, `PARAM_H=22`, scrub bar penuh, viewbar kiri atas,
+  zoom awal 1200 (≈65%), inspector tanpa METRIK/TAMPILAN, settings ringkas.
+
+## Rev12 — Rich Obsidian Charcoal + CAD Studio Render
+
+- **Palet**: viewport `#16171A`, sidebar/inspector `#1D1F23`, header/tab
+  aktif/input `#25282E`, garis `#2E323B`; highlight atas
+  `rgba(255,255,255,0.06)` pada tombol/slider aktif; teks utama `#F4F5F7`.
+- **Ribbon aktif**: garis aksen vertikal 2px kiri (`#F4F5F7`) + teks terang.
+- **Scrub-slider**: kotak 22px latar `#262626`, border `#32363F`, fill
+  `#3A404C`, label `#D1D5DB` 12.5px Inter, angka `#FFFFFF` JetBrains Mono.
+- **Viewport 3D**: material fisik per bahan (PET `#DCE8F2`, roughness 0.22,
+  metalness 0.05, clearcoat 0.8), HemisphereLight `#E0E7FF/#1E2025` 0.9,
+  key light 2.2 dari kanan-atas-depan, rim light 1.5 dari belakang-kiri,
+  grid dua lapis 2mm `#24272E` + 10mm `#353942` dengan fade/fog, sumbu X
+  merah `#EF4444` dan Z biru `#3B82F6`, `computeVertexNormals()` tetap
+  dipanggil untuk smooth shading.
+- **Loading**: overlay tengah `Membangun mesh` dihapus; status loading pindah
+  ke `#build-info` di status bar bawah.
+- **Sinkronisasi parameter**: guard `path === app.desain` ditambahkan saat
+  memuat parameter agar panel kanan selalu menampilkan 9 parameter
+  `botol.alir` saat berkas itu aktif.
+
+## Rev13 — Graf Node Houdini-style + Simulasi VFX Partikel (UI web)
+
+- **Tab kiri baru `Graf Node`** (`#tab-graf`, `#pane-graf`): ringkasan jumlah
+  node/edge/sink dan tombol **Buka Editor Graf**.
+- **Editor graf overlay** (`#graph-editor`): kanvas SVG ber-grid, node
+  Kotak/Silinder/Bola/Geser/Ulang/Gabung/Kurang, drag node, mode
+  **Hubungkan** (pilih A lalu B; input divalidasi sesuai tipe node), panel
+  **Properti Node** untuk edit parameter numerik, dan hapus node terpilih.
+  Tombol **Generate .alir** menulis kode Alir dari graf (deteksi siklus,
+  input kurang, sink ganda) dan **Unduh** mengunduh `graf-node.alir`.
+  Kode hasil memakai `ff_sdf_kotak/bola/silinder/geser/ulang/gabung/kurang`,
+  `ff_bahan("PET")`, `ff_bentuk(...)`, `keluar(ff_cli_main())` — sudah
+  diuji `bin/flowform ukur` pada graf bawaan.
+- **Tab kiri baru `Simulasi VFX`** (`#tab-sim`, `#pane-sim`): slider
+  Gravitasi, Attractor, dan jumlah Partikel (100–1200) bergaya scrub-bar
+  yang sama, tombol Putar/Jeda dan Reset.
+- **Partikel real-time di viewport three.js** (`THREE.Points` aditif,
+  warna amber/biru-es/putih): gaya tarik ke pusat objek, gravitasi, redaman,
+  pantulan lantai, dan tumbukan kasar terhadap kotak pembatas mesh; partikel
+  keluar batas di-respawn. Bukan dummy — state tersimpan di `SIM` dan
+  diperbarui tiap frame di loop render.
+
+## Rev14 — Fase 4–7: Graf lengkap, Periodik, Fisika/Artistik, Rekam Video, Community Plugin
+
+- **Graf Node (`#graph-editor`)**: tombol **Bypass** pada node ber-input
+  (kode `.alir` meneruskan input slot 0 dan menulis komentar `# bypass`),
+  editor **Properti Node** numerik, **JSON** ekspor/impor dengan validasi
+  ketat (id, tipe, batas 120 node/300 edge, slot input unik, edge valid),
+  dan **Referensi Barang → Graf** yang memvalidasi graf sebelum mengganti isi
+  editor. Kode hasil memeriksa slot input 0/1 secara eksplisit; 8 preset
+  referensi sudah diuji dengan `bin/flowform ukur`.
+- **Efek busur listrik ala Obsidian**: layer SVG `#graph-fx-layer` di atas
+  kanvas graf menggambar busur bercabang, glow, dan percikan yang dianimasikan
+  (~30 fps) dari edge graf oleh plugin `busur-listrik`. Output plugin
+  di-whitelist (tag + atribut SVG) sebelum dimasukkan ke DOM.
+- **Mode Fisika vs Artistik**: switch di breadcrumb (`#mode-switch`),
+  disimpan di `flowform.mode.v1`. Fisika mempertahankan material PBR dan
+  pencahayaan studio; Artistik menggeser material/emisi, warna lampu,
+  intensitas lingkungan, palet partikel, pusaran, dan redaman. Ini adalah
+  mode tampilan/perilaku partikel, **bukan** solver fisika kontinu baru.
+- **Unsur Periodik**: tab `#pane-unsur` + modal `#unsur-modal` 18 kolom,
+  baris 8 sebagai pemisah, lantanida (La–Lu) di baris 9 dan aktinida
+  (Ac–Lr) di baris 10; pencarian simbol/nama/nomor/kategori, panah/Enter,
+  detail 10 baris, dan atribusi sumber. Data 118 unsur berasal dari PubChem
+  Periodic Table (NIH/NLM, `PublicDomain`) di `data/unsur.json`.
+- **Simulasi VFX → Fase 6**: pemilih mode (`#sim-mode`) diisi mode standar +
+  mode dari plugin; parameter plugin tampil sebagai scrub-slider tambahan.
+  Tumbukan partikel memakai spatial hash segitiga permukaan mesh (cadangan
+  kotak pembatas AABB bila grid tidak tersedia). Mode dengan `arcs: true`
+  menampilkan busur listrik 3D (`THREE.LineSegments`) di antara partikel.
+  Tombol **Rekam 4 dtk** memakai `MediaRecorder` + `canvas.captureStream(30)`
+  untuk menghasilkan tautan unduhan WebM/MP4 sesuai dukungan peramban; bila
+  API tidak ada, tombol dinonaktifkan dan alasannya ditampilkan.
+- **Community Plugin (`#pane-komunitas`)**: daftar plugin gaya Obsidian
+  dengan toggle, badge kategori, deskripsi, dan pesan galat per plugin;
+  status aktif disimpan di `flowform.plugins.v1`. Registry lokal
+  `ui/community/index.json` memuat 4 plugin modul ES di
+  `ui/community/plugins/`: Busur Listrik (efek + simulasi Medan Listrik),
+  Referensi Mekanik (4 item, aktif bawaan), Simulasi Vortex, dan Referensi
+  Wadah (4 item, nonaktif bawaan). Daftar **Referensi Barang** menampilkan
+  spesifikasi ringkas dan tombol **Tambah ke Graf**. Kode komunitas adalah
+  modul lokal tepercaya tanpa sandbox — peringatan kepercayaan tampil di
+  panel; tidak ada registry daring.
+- **Bukti**: `tests/ui.sh` (kontras, `ui_api.py` yang kini memeriksa 118
+  unsur + registry + berkas plugin), `scripts/audit-lisensi.sh` (metadata
+  lisensi unsur), 8 preset referensi lolos `bin/flowform ukur`, dan uji DOM
+  lokal jsdom + `MediaRecorder` tiruan untuk alur UI. Rendering WebGL dan
+  perekaman nyata tetap perlu dicek di peramban.

@@ -29,10 +29,13 @@ const app = {
   peringatanServer: '',
   peringatanVoxel: '',
   waktuBangunTerakhir: null,
+  mode: 'fisika',
 };
 
 const LAYOUT_KEY = 'flowform.layout.v1';
 const AWAL_KEY = 'flowform.awal.v1';
+const MODE_KEY = 'flowform.mode.v1';
+const PLUGIN_KEY = 'flowform.plugins.v1';
 const layout = { leftW: 246, rightW: 304, leftCollapsed: false, rightCollapsed: false };
 
 // ---------- util ----------
@@ -238,16 +241,41 @@ function pasangTataLetak() {
 
 // ---------- status / galat ----------
 function showBusy(on, text, judul) {
-  $('busy').classList.toggle('hidden', !on);
-  if (text) $('busy-text').textContent = text;
-  if (judul) $('busy-title').textContent = judul;
+  // Status loading dipindah ke status bar bawah (tanpa overlay tengah layar).
+  const info = $('build-info');
   document.body.dataset.sibuk = on ? '1' : '0';
+  if (!info) return;
+  if (on) {
+    if (!info.classList.contains('is-loading')) info.dataset.sebelumSibuk = info.textContent || '';
+    info.classList.add('is-loading');
+    info.textContent = text || (judul ? `${judul}…` : 'Membangun mesh…');
+    info.title = text || judul || 'Membangun mesh…';
+  } else {
+    info.classList.remove('is-loading');
+    if (!info.textContent || info.textContent.includes('Membangun') || info.textContent.includes('Memuat') || info.textContent.includes('Membaca')) {
+      info.textContent = info.dataset.sebelumSibuk || 'Siap';
+    }
+  }
+}
+function durasiMs(nama, cadangan) {
+  try {
+    const v = getComputedStyle(document.documentElement).getPropertyValue(nama).trim();
+    if (v.endsWith('ms')) return parseFloat(v);
+    if (v.endsWith('s')) return parseFloat(v) * 1000;
+  } catch (_) { /* abaikan */ }
+  return cadangan;
+}
+function tutupToast(toast) {
+  if (!toast || toast.classList.contains('is-closing')) return;
+  toast.classList.add('is-closing');
+  toast.classList.remove('is-open');
+  setTimeout(() => toast.remove(), durasiMs('--toast-close', 250));
 }
 function showToast({ kode, pesan, saran, jenis = 'error', durasi = 9000 }) {
   const stack = $('toast-stack');
   if (!stack) return;
   const toast = document.createElement('div');
-  toast.className = 'toast' + (jenis === 'warn' ? ' toast-warn' : '');
+  toast.className = 'toast t-toast' + (jenis === 'warn' ? ' toast-warn' : '');
   toast.setAttribute('role', 'alert');
   toast.appendChild(buatIkon(jenis === 'warn' ? 'i-warn' : 'i-warn'));
   const isi = document.createElement('div');
@@ -274,8 +302,12 @@ function showToast({ kode, pesan, saran, jenis = 'error', durasi = 9000 }) {
   toast.append(isi, tutupBtn);
   stack.appendChild(toast);
   while (stack.children.length > 4) stack.firstElementChild.remove();
-  let pewaktu = setTimeout(() => toast.remove(), durasi);
-  tutupBtn.addEventListener('click', () => { clearTimeout(pewaktu); toast.remove(); });
+  requestAnimationFrame(() => {
+    void toast.offsetWidth;
+    toast.classList.add('is-open');
+  });
+  let pewaktu = setTimeout(() => tutupToast(toast), durasi);
+  tutupBtn.addEventListener('click', () => { clearTimeout(pewaktu); tutupToast(toast); });
 }
 function showError(err) {
   showToast({
@@ -315,7 +347,7 @@ function showWarning(text) {
 
 // ---------- three.js viewport ----------
 let renderer = null, scene = null, camera = null, meshObj = null, edgeObj = null;
-let gridObj = null, shadowPlane = null, rulerGroup = null, dimGroup = null, keyLight = null;
+let gridObj = null, shadowPlane = null, rulerGroup = null, dimGroup = null, keyLight = null, rimLight = null, fillLight = null;
 let orbit = { target: new THREE.Vector3(0, 0, 0), radius: 140, radiusTarget: 140, theta: 0.78, phi: 1.13, velTheta: 0, velPhi: 0 };
 let drag = null;
 let pointers = new Map();
@@ -325,10 +357,152 @@ let meshInfo = null;
 const gizmoEls = {};
 
 const WARNA = {
-  gridMayor: 0x3A3D42,
-  gridMinor: 0x2A2C30,
-  latar: 0x1E1E1E,
-  material: 0xB4BAC3,
+  gridMayor: 0x353942,
+  gridMinor: 0x24272E,
+  latar: 0x16171A,
+  material: 0xDCE8F2,
+};
+
+// Material CAD per bahan (default PET: biru-es halus, licin, berdimensi)
+const MATERIAL_3D = {
+  PET: { color: 0xDCE8F2, roughness: 0.22, metalness: 0.05, clearcoat: 0.80, clearcoatRoughness: 0.12, envMapIntensity: 1.0 },
+  ABS: { color: 0xD8D6D0, roughness: 0.36, metalness: 0.04, clearcoat: 0.35, clearcoatRoughness: 0.28, envMapIntensity: 0.8 },
+  PLA: { color: 0xA8C7A8, roughness: 0.34, metalness: 0.03, clearcoat: 0.40, clearcoatRoughness: 0.25, envMapIntensity: 0.8 },
+  PETG: { color: 0xA8C8CC, roughness: 0.28, metalness: 0.04, clearcoat: 0.55, clearcoatRoughness: 0.18, envMapIntensity: 0.9 },
+  aluminium: { color: 0xD6D9DE, roughness: 0.24, metalness: 0.85, clearcoat: 0.25, clearcoatRoughness: 0.2, envMapIntensity: 1.0 },
+  baja: { color: 0x9AA0A8, roughness: 0.30, metalness: 0.90, clearcoat: 0.20, clearcoatRoughness: 0.22, envMapIntensity: 1.0 },
+  titanium: { color: 0xB8BCC4, roughness: 0.27, metalness: 0.85, clearcoat: 0.25, clearcoatRoughness: 0.2, envMapIntensity: 1.0 },
+  air: { color: 0x8FB4D8, roughness: 0.10, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 1.0 },
+  kaca: { color: 0xC9DDE8, roughness: 0.08, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 1.0 },
+};
+
+// Mode Fisika = PBR jujur sesuai bahan; Artistik = material iridesen + gaya pusaran.
+function terapkanSpecMaterial(mat, namaBahan) {
+  if (!mat) return;
+  const spec = MATERIAL_3D[namaBahan] || MATERIAL_3D.PET;
+  if (app.mode === 'artistik') {
+    const c = new THREE.Color(spec.color);
+    const hsl = {};
+    c.getHSL(hsl);
+    c.setHSL((hsl.h + 0.72) % 1, Math.min(1, hsl.s + 0.42), 0.64);
+    mat.color.copy(c);
+    mat.roughness = 0.14;
+    mat.metalness = 0.30;
+    mat.clearcoat = 1.0;
+    mat.clearcoatRoughness = 0.06;
+    mat.envMapIntensity = 1.35;
+    if ('iridescence' in mat) {
+      mat.iridescence = 1.0;
+      mat.iridescenceIOR = 1.55;
+      mat.iridescenceThicknessRange = [140, 540];
+    }
+    if ('sheen' in mat) {
+      mat.sheen = 1.0;
+      mat.sheenRoughness = 0.35;
+      if (mat.sheenColor && mat.sheenColor.setHex) mat.sheenColor.setHex(0x9B7CFF);
+    }
+    if (mat.emissive && mat.emissive.setHex) {
+      mat.emissive.setHex(0x1A1245);
+      mat.emissiveIntensity = 0.65;
+    }
+  } else {
+    mat.color.setHex(spec.color);
+    mat.roughness = spec.roughness;
+    mat.metalness = spec.metalness;
+    mat.clearcoat = spec.clearcoat;
+    mat.clearcoatRoughness = spec.clearcoatRoughness;
+    mat.envMapIntensity = spec.envMapIntensity;
+    if ('iridescence' in mat) mat.iridescence = 0;
+    if ('sheen' in mat) mat.sheen = 0;
+    if (mat.emissive && mat.emissive.setHex) {
+      mat.emissive.setHex(0x000000);
+      mat.emissiveIntensity = 1;
+    }
+  }
+  mat.needsUpdate = true;
+}
+function terapkanPencahayaanMode() {
+  const art = app.mode === 'artistik';
+  if (keyLight) {
+    keyLight.color.setHex(art ? 0xB9D4FF : 0xFFFFFF);
+    keyLight.intensity = art ? 2.6 : 2.2;
+  }
+  if (fillLight) {
+    fillLight.color.setHex(art ? 0xFF9FE8 : 0xCFD8E8);
+    fillLight.intensity = art ? 0.85 : 0.55;
+  }
+  if (rimLight) {
+    rimLight.color.setHex(art ? 0xC59CFF : 0xFFFFFF);
+    rimLight.intensity = art ? 2.3 : 1.5;
+  }
+  if (scene && 'environmentIntensity' in scene) scene.environmentIntensity = art ? 1.15 : 0.9;
+}
+
+// Simulasi partikel VFX (real-time, tumbukan permukaan mesh via spatial hash).
+const SIM_STANDAR = {
+  id: 'standar',
+  nama: 'Partikel Standar',
+  deskripsi: 'Partikel real-time: gravitasi, attractor, tumbukan permukaan mesh (segitiga), lantai, dan busur listrik.',
+  defaults: { gravity: -1.1, attractor: 1.8, count: 500 },
+  params: [],
+  arcs: false,
+  warna: [[1.0, 0.68, 0.32], [0.49, 0.77, 1.0], [0.96, 0.96, 0.98]],
+};
+const SIM = {
+  aktif: false,
+  tampil: false,
+  points: null,
+  arcsLine: null,
+  positions: null,
+  velocities: null,
+  colors: null,
+  count: 500,
+  gravity: -1.1,
+  attractor: 1.8,
+  bbox: null,
+  center: [0, 0, 0],
+  floorY: 0,
+  maxDim: 1,
+  mesh: null,
+  grid: null,
+  radius: 1,
+  stamp: null,
+  stampVal: 1,
+  modeId: 'standar',
+  params: {},
+  waktu: 0,
+  gayaTotal: 0,
+  rekaman: null,
+  lastBlobUrl: null,
+  arcFrame: -1,
+};
+
+// Registry plugin komunitas (dimuat dari ./data.json → registry, modul ES lokal).
+const PLUGIN = {
+  registry: null,
+  aktif: {},
+  modul: {},
+  efek: [],
+  simulasi: [],
+  referensi: [],
+  galat: {},
+  memuat: {},
+};
+
+// Data unsur periodik (118 unsur, PubChem / NIH, domain publik).
+const UNSUR = { data: [], meta: null, peta: new Map(), terpilih: null, siap: false };
+
+const KELAS_UNSUR = {
+  'alkali metal': 'alkali',
+  'alkaline earth metal': 'alkaline',
+  'transition metal': 'transition',
+  'post-transition metal': 'post',
+  'metalloid': 'metalloid',
+  'nonmetal': 'nonmetal',
+  'halogen': 'halogen',
+  'noble gas': 'noble',
+  'lanthanide': 'lanthanide',
+  'actinide': 'actinide',
 };
 
 function langkahPenggaris(panjang) {
@@ -531,7 +705,9 @@ function radiusFit() {
   const aspek = w / Math.max(1, h);
   const vf = Math.tan((camera.fov * Math.PI / 180) / 2);
   const basis = Math.min(vf, vf * aspek);
-  return Math.min(20000, Math.max(2, (meshInfo.maxDim * 0.5) / basis * 1.24));
+  // Objek mengisi sekitar 65% tinggi viewport secara proporsional.
+  const targetFill = 0.65;
+  return Math.min(20000, Math.max(2, (meshInfo.maxDim * 0.5) / (basis * targetFill)));
 }
 
 function buatEnvironment() {
@@ -541,26 +717,26 @@ function buatEnvironment() {
     kanvas.width = 1024;
     kanvas.height = 512;
     const ctx = kanvas.getContext('2d');
-    // ruang studio netral (equirectangular) dengan panel datar tanpa gradasi
-    ctx.fillStyle = '#1B1D20';
+    // ruang studio netral (equirectangular) untuk pantulan clearcoat CAD
+    ctx.fillStyle = '#14161A';
     ctx.fillRect(0, 0, 1024, 512);
-    ctx.fillStyle = '#E9ECF1';
-    ctx.fillRect(120, 42, 250, 170);
-    ctx.fillStyle = '#9AA3B2';
-    ctx.fillRect(610, 70, 260, 150);
-    ctx.fillStyle = '#C8CDD6';
-    ctx.fillRect(390, 24, 190, 80);
-    ctx.fillStyle = '#2A2E35';
-    ctx.fillRect(0, 300, 1024, 90);
-    ctx.fillStyle = '#DDE1E8';
-    ctx.fillRect(500, 8, 36, 60);
+    ctx.fillStyle = '#F3F6FB';
+    ctx.fillRect(110, 38, 280, 180);
+    ctx.fillStyle = '#AEB8C8';
+    ctx.fillRect(600, 64, 280, 160);
+    ctx.fillStyle = '#D8DFEA';
+    ctx.fillRect(390, 20, 190, 86);
+    ctx.fillStyle = '#22262E';
+    ctx.fillRect(0, 310, 1024, 90);
+    ctx.fillStyle = '#EEF2F8';
+    ctx.fillRect(500, 8, 42, 64);
     const tex = new THREE.CanvasTexture(kanvas);
     tex.mapping = THREE.EquirectangularReflectionMapping;
     tex.colorSpace = THREE.SRGBColorSpace;
     const pmrem = new THREE.PMREMGenerator(renderer);
     const rt = pmrem.fromEquirectangular(tex);
     scene.environment = rt.texture;
-    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.75;
+    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.9;
     tex.dispose();
     pmrem.dispose();
   } catch (_) {
@@ -594,22 +770,23 @@ function initTiga() {
   camera = new THREE.PerspectiveCamera(40, w / Math.max(1, h), 0.1, 100000);
   buatEnvironment();
 
-  // pencahayaan studio netral tiga titik (key, fill, rim) tanpa warna neon
-  scene.add(new THREE.HemisphereLight(0xDFE3EA, 0x1A1B1D, 0.55));
-  keyLight = new THREE.DirectionalLight(0xFFFFFF, 1.9);
-  keyLight.position.set(70, 110, 80);
+  // pencahayaan studio 3-titik + hemisphere (CAD studio render)
+  scene.add(new THREE.HemisphereLight(0xE0E7FF, 0x1E2025, 0.9));
+  keyLight = new THREE.DirectionalLight(0xFFFFFF, 2.2);
+  keyLight.position.set(90, 120, 90);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
   keyLight.shadow.bias = -0.0008;
   keyLight.shadow.normalBias = 0.03;
   scene.add(keyLight);
   scene.add(keyLight.target);
-  const fill = new THREE.DirectionalLight(0xCFD8E3, 0.65);
-  fill.position.set(-110, 25, 55);
-  scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xFFFFFF, 0.75);
-  rim.position.set(-25, 65, -120);
-  scene.add(rim);
+  fillLight = new THREE.DirectionalLight(0xCFD8E8, 0.55);
+  fillLight.position.set(-100, 30, 70);
+  scene.add(fillLight);
+  rimLight = new THREE.DirectionalLight(0xFFFFFF, 1.5);
+  rimLight.position.set(-90, 70, -120);
+  scene.add(rimLight);
+  scene.add(rimLight.target);
 
   const canvas = renderer.domElement;
   canvas.style.touchAction = 'none';
@@ -777,6 +954,7 @@ function initTiga() {
         orbit.radius = orbit.radiusTarget;
       }
     }
+    perbaruiSimulasi(dt);
     const r = orbit.radius;
     const sp = Math.sin(orbit.phi);
     camera.position.set(
@@ -862,7 +1040,7 @@ function bangunGarisTepi() {
   }
   if (!app.edges || !meshObj || !scene) return;
   const eg = new THREE.EdgesGeometry(meshObj.geometry, 32);
-  const em = new THREE.LineBasicMaterial({ color: 0x3A3D42, transparent: true, opacity: 0.8 });
+  const em = new THREE.LineBasicMaterial({ color: 0x4A4A4A, transparent: true, opacity: 0.8 });
   edgeObj = new THREE.LineSegments(eg, em);
   edgeObj.renderOrder = 2;
   scene.add(edgeObj);
@@ -878,40 +1056,77 @@ function bersihkanLantai() {
   if (dimGroup) { disposeObjek(dimGroup); dimGroup = null; }
 }
 
-function buatGridDatar(maxDim) {
-  const S = 1024;
+function buatGridLapis(ukuran, langkah, warna, alpha, tebal) {
+  const S = 2048;
   const kanvas = document.createElement('canvas');
   kanvas.width = S;
   kanvas.height = S;
   const ctx = kanvas.getContext('2d');
   ctx.clearRect(0, 0, S, S);
-  const div = 24;
-  const sel = S / div;
-  for (let i = 0; i <= div; i++) {
-    const p = i * sel;
-    const mayor = i % 6 === 0;
-    ctx.lineWidth = 1;
-    if (i === div / 2) ctx.strokeStyle = 'rgba(163, 168, 176, 0.34)';
-    else if (mayor) ctx.strokeStyle = 'rgba(163, 168, 176, 0.20)';
-    else ctx.strokeStyle = 'rgba(163, 168, 176, 0.09)';
+  const pxPerMm = S / ukuran;
+  const n = Math.max(1, Math.floor(ukuran / langkah));
+  const setengah = (n * langkah) / 2;
+  ctx.strokeStyle = warna;
+  ctx.lineWidth = tebal;
+  for (let i = 0; i <= n; i++) {
+    const mm = -setengah + i * langkah;
+    const p = S / 2 + mm * pxPerMm;
     ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, S); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(S, p); ctx.stroke();
   }
+  // Fog halus di kejauhan: alpha memudar radial ke tepi.
+  ctx.globalCompositeOperation = 'destination-in';
+  const grad = ctx.createRadialGradient(S / 2, S / 2, S * 0.06, S / 2, S / 2, S * 0.50);
+  grad.addColorStop(0, 'rgba(0,0,0,1)');
+  grad.addColorStop(0.62, 'rgba(0,0,0,0.85)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, S, S);
+  ctx.globalCompositeOperation = 'source-over';
   const tex = new THREE.CanvasTexture(kanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.minFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false });
-  const geo = new THREE.PlaneGeometry(maxDim * 3.6, maxDim * 3.6);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: alpha, depthWrite: false, toneMapped: false });
+  const geo = new THREE.PlaneGeometry(ukuran, ukuran);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.rotation.x = -Math.PI / 2;
   mesh.renderOrder = 1;
   return mesh;
 }
 
+function buatGridDatar(maxDim) {
+  const ukuran = Math.max(240, Math.ceil((maxDim * 3.2) / 10) * 10);
+  const group = new THREE.Group();
+
+  // Dua lapis grid presisi: minor 2mm (#24272E) dan mayor 10mm (#353942).
+  const minor = buatGridLapis(ukuran, 2, '#24272E', 0.90, 1);
+  const major = buatGridLapis(ukuran, 10, '#353942', 1.0, 1.4);
+  minor.position.y = 0;
+  major.position.y = 0.04;
+  group.add(minor, major);
+
+  // Sumbu X (merah #EF4444) dan Z (biru #3B82F6), tipis dan tajam.
+  const len = ukuran / 2;
+  const yAxis = 0.10;
+  const xLine = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-len, yAxis, 0), new THREE.Vector3(len, yAxis, 0)]),
+    new THREE.LineBasicMaterial({ color: 0xEF4444, transparent: true, opacity: 0.95 }),
+  );
+  const zLine = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, yAxis, -len), new THREE.Vector3(0, yAxis, len)]),
+    new THREE.LineBasicMaterial({ color: 0x3B82F6, transparent: true, opacity: 0.95 }),
+  );
+  xLine.renderOrder = 2;
+  zLine.renderOrder = 2;
+  group.add(xLine, zLine);
+  return group;
+}
+
 function pasangLantai(bbox, maxDim) {
   if (!scene) return;
   bersihkanLantai();
+  scene.fog = new THREE.Fog(WARNA.latar, maxDim * 1.9, maxDim * 4.6);
   const groundY = bbox.min[1] - Math.max(0.55, maxDim * 0.012);
   const ukuran = Math.max(20, Math.ceil((maxDim * 3.1) / 10) * 10);
   const cx = (bbox.min[0] + bbox.max[0]) / 2;
@@ -935,6 +1150,398 @@ function pasangLantai(bbox, maxDim) {
   scene.add(rulerGroup);
   dimGroup = buatDimensi(bbox, maxDim, groundY);
   scene.add(dimGroup);
+}
+
+// ---------- Simulasi partikel VFX ----------
+function daftarModeSim() {
+  return [SIM_STANDAR].concat(PLUGIN.simulasi);
+}
+function modeSimAktif() {
+  const semua = daftarModeSim();
+  return semua.find((m) => m.id === SIM.modeId) || SIM_STANDAR;
+}
+function acakPartikel(i) {
+  const { center, maxDim } = SIM;
+  const a = Math.random() * Math.PI * 2;
+  const r = maxDim * (0.55 + Math.random() * 0.85);
+  const y = center[1] + (Math.random() - 0.35) * maxDim * 1.5;
+  const k = i * 3;
+  SIM.positions[k] = center[0] + Math.cos(a) * r;
+  SIM.positions[k + 1] = y;
+  SIM.positions[k + 2] = center[2] + Math.sin(a) * r;
+  SIM.velocities[k] = (Math.random() - 0.5) * maxDim * 0.6;
+  SIM.velocities[k + 1] = (Math.random() - 0.2) * maxDim * 0.5;
+  SIM.velocities[k + 2] = (Math.random() - 0.5) * maxDim * 0.6;
+}
+
+function acak3(n) {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+  return x - Math.floor(x);
+}
+
+// Warna partikel mode Artistik: rotasi hue dari palet mode agar terasa surealis.
+function warnaArtistik(rgb, i) {
+  const c = new THREE.Color(rgb[0], rgb[1], rgb[2]);
+  const hsl = {};
+  c.getHSL(hsl);
+  c.setHSL((hsl.h + 0.18 + i * 0.09) % 1, Math.min(1, hsl.s + 0.25), Math.min(0.82, hsl.l + 0.06));
+  return [c.r, c.g, c.b];
+}
+
+// ---- Spatial hash segitiga untuk tumbukan partikel ↔ permukaan mesh ----
+const _titik = [0, 0, 0];
+const _tumbuk = [0, 0, 0];
+
+function titikTerdekatSegitiga(px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz, out) {
+  const abx = bx - ax, aby = by - ay, abz = bz - az;
+  const acx = cx - ax, acy = cy - ay, acz = cz - az;
+  const apx = px - ax, apy = py - ay, apz = pz - az;
+  const d1 = abx * apx + aby * apy + abz * apz;
+  const d2 = acx * apx + acy * apy + acz * apz;
+  if (d1 <= 0 && d2 <= 0) { out[0] = ax; out[1] = ay; out[2] = az; return; }
+  const bpx = px - bx, bpy = py - by, bpz = pz - bz;
+  const d3 = abx * bpx + aby * bpy + abz * bpz;
+  const d4 = acx * bpx + acy * bpy + acz * bpz;
+  if (d3 >= 0 && d4 <= d3) { out[0] = bx; out[1] = by; out[2] = bz; return; }
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+    const v = d1 / (d1 - d3);
+    out[0] = ax + abx * v; out[1] = ay + aby * v; out[2] = az + abz * v;
+    return;
+  }
+  const cpx = px - cx, cpy = py - cy, cpz = pz - cz;
+  const d5 = abx * cpx + aby * cpy + abz * cpz;
+  const d6 = acx * cpx + acy * cpy + acz * cpz;
+  if (d6 >= 0 && d5 <= d6) { out[0] = cx; out[1] = cy; out[2] = cz; return; }
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+    const w = d2 / (d2 - d6);
+    out[0] = ax + acx * w; out[1] = ay + acy * w; out[2] = az + acz * w;
+    return;
+  }
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) {
+    const w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+    out[0] = bx + (cx - bx) * w; out[1] = by + (cy - by) * w; out[2] = bz + (cz - bz) * w;
+    return;
+  }
+  const denom = 1 / (va + vb + vc);
+  const v = vb * denom;
+  const w = vc * denom;
+  out[0] = ax + abx * v + acx * w;
+  out[1] = ay + aby * v + acy * w;
+  out[2] = az + abz * v + acz * w;
+}
+
+function bangunGridTumbukan(pos, indeks, bbox, radius, maxDim) {
+  const nt = Math.floor(indeks.length / 3);
+  if (!nt) return null;
+  const sel = Math.max(maxDim / 32, radius * 2.5, 1e-4);
+  const ox = bbox.min[0] - radius, oy = bbox.min[1] - radius, oz = bbox.min[2] - radius;
+  const nx = Math.max(1, Math.ceil((bbox.max[0] + radius - ox) / sel) + 1);
+  const ny = Math.max(1, Math.ceil((bbox.max[1] + radius - oy) / sel) + 1);
+  const nz = Math.max(1, Math.ceil((bbox.max[2] + radius - oz) / sel) + 1);
+  const cells = new Array(nx * ny * nz);
+  const clamp = (v, lo, hi) => (v < lo ? lo : (v > hi ? hi : v));
+  for (let t = 0; t < nt; t++) {
+    const i0 = indeks[t * 3] * 3, i1 = indeks[t * 3 + 1] * 3, i2 = indeks[t * 3 + 2] * 3;
+    const ax = pos[i0], ay = pos[i0 + 1], az = pos[i0 + 2];
+    const bx = pos[i1], by = pos[i1 + 1], bz = pos[i1 + 2];
+    const cx = pos[i2], cy = pos[i2 + 1], cz = pos[i2 + 2];
+    const ix0 = clamp(Math.floor((Math.min(ax, bx, cx) - ox) / sel), 0, nx - 1);
+    const ix1 = clamp(Math.floor((Math.max(ax, bx, cx) - ox) / sel), 0, nx - 1);
+    const iy0 = clamp(Math.floor((Math.min(ay, by, cy) - oy) / sel), 0, ny - 1);
+    const iy1 = clamp(Math.floor((Math.max(ay, by, cy) - oy) / sel), 0, ny - 1);
+    const iz0 = clamp(Math.floor((Math.min(az, bz, cz) - oz) / sel), 0, nz - 1);
+    const iz1 = clamp(Math.floor((Math.max(az, bz, cz) - oz) / sel), 0, nz - 1);
+    for (let ix = ix0; ix <= ix1; ix++) {
+      for (let iy = iy0; iy <= iy1; iy++) {
+        const dasar = (ix * ny + iy) * nz;
+        for (let iz = iz0; iz <= iz1; iz++) {
+          const ci = dasar + iz;
+          (cells[ci] || (cells[ci] = [])).push(t);
+        }
+      }
+    }
+  }
+  return { sel, ox, oy, oz, nx, ny, nz, cells, indeks, pos, segitiga: nt };
+}
+
+// Dorong partikel keluar dari segitiga terdekat lalu pantulkan kecepatan.
+// x,y,z adalah posisi setelah integrasi; hasil baru ditulis ke _tumbuk.
+function tumbukanMesh(x, y, z, vel, k, grid, radius) {
+  const { sel, ox, oy, oz, nx, ny, nz, cells, indeks, pos } = grid;
+  const clamp = (v, lo, hi) => (v < lo ? lo : (v > hi ? hi : v));
+  const ix0 = clamp(Math.floor((x - radius - ox) / sel), 0, nx - 1);
+  const ix1 = clamp(Math.floor((x + radius - ox) / sel), 0, nx - 1);
+  const iy0 = clamp(Math.floor((y - radius - oy) / sel), 0, ny - 1);
+  const iy1 = clamp(Math.floor((y + radius - oy) / sel), 0, ny - 1);
+  const iz0 = clamp(Math.floor((z - radius - oz) / sel), 0, nz - 1);
+  const iz1 = clamp(Math.floor((z + radius - oz) / sel), 0, nz - 1);
+  SIM.stampVal += 1;
+  if (SIM.stampVal > 2000000000) { SIM.stamp.fill(0); SIM.stampVal = 1; }
+  const sv = SIM.stampVal;
+  const r2 = radius * radius;
+  for (let ix = ix0; ix <= ix1; ix++) {
+    for (let iy = iy0; iy <= iy1; iy++) {
+      const dasar = (ix * ny + iy) * nz;
+      for (let iz = iz0; iz <= iz1; iz++) {
+        const daftar = cells[dasar + iz];
+        if (!daftar) continue;
+        for (let q = 0; q < daftar.length; q++) {
+          const t = daftar[q];
+          if (SIM.stamp[t] === sv) continue;
+          SIM.stamp[t] = sv;
+          const i0 = indeks[t * 3] * 3, i1 = indeks[t * 3 + 1] * 3, i2 = indeks[t * 3 + 2] * 3;
+          const ax = pos[i0], ay = pos[i0 + 1], az = pos[i0 + 2];
+          const bx = pos[i1], by = pos[i1 + 1], bz = pos[i1 + 2];
+          const cx = pos[i2], cy = pos[i2 + 1], cz = pos[i2 + 2];
+          titikTerdekatSegitiga(x, y, z, ax, ay, az, bx, by, bz, cx, cy, cz, _titik);
+          const dx = x - _titik[0], dy = y - _titik[1], dz = z - _titik[2];
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 >= r2) continue;
+          let nxv, nyv, nzv;
+          const d = Math.sqrt(d2);
+          if (d > 1e-9) {
+            nxv = dx / d; nyv = dy / d; nzv = dz / d;
+          } else {
+            const abx = bx - ax, aby = by - ay, abz = bz - az;
+            const acx = cx - ax, acy = cy - ay, acz = cz - az;
+            nxv = aby * acz - abz * acy;
+            nyv = abz * acx - abx * acz;
+            nzv = abx * acy - aby * acx;
+            const nl = Math.hypot(nxv, nyv, nzv) || 1;
+            nxv /= nl; nyv /= nl; nzv /= nl;
+          }
+          x = _titik[0] + nxv * radius;
+          y = _titik[1] + nyv * radius;
+          z = _titik[2] + nzv * radius;
+          const vn = vel[k] * nxv + vel[k + 1] * nyv + vel[k + 2] * nzv;
+          if (vn < 0) {
+            const j = -(1 + 0.42) * vn;
+            vel[k] += j * nxv; vel[k + 1] += j * nyv; vel[k + 2] += j * nzv;
+            const vn2 = vel[k] * nxv + vel[k + 1] * nyv + vel[k + 2] * nzv;
+            const gesek = 0.965;
+            vel[k] = nxv * vn2 + (vel[k] - nxv * vn2) * gesek;
+            vel[k + 1] = nyv * vn2 + (vel[k + 1] - nyv * vn2) * gesek;
+            vel[k + 2] = nzv * vn2 + (vel[k + 2] - nzv * vn2) * gesek;
+          }
+          _tumbuk[0] = x; _tumbuk[1] = y; _tumbuk[2] = z;
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function buatGarisBusur3D() {
+  const J = 12, S = 7;
+  const arr = new Float32Array(J * S * 2 * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  const mat = new THREE.LineBasicMaterial({
+    color: 0xCFE2FF,
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const line = new THREE.LineSegments(geo, mat);
+  line.frustumCulled = false;
+  line.visible = false;
+  line.renderOrder = 5;
+  return line;
+}
+
+function resetPartikel() {
+  if (!SIM.positions || !SIM.velocities) return;
+  for (let i = 0; i < SIM.count; i++) acakPartikel(i);
+  if (SIM.points) SIM.points.geometry.attributes.position.needsUpdate = true;
+  SIM.waktu = 0;
+  SIM.arcFrame = -1;
+  if (SIM.arcsLine) SIM.arcsLine.visible = false;
+}
+
+function buatSimulasi() {
+  if (!scene || !meshInfo) return;
+  if (SIM.points) { disposeObjek(SIM.points); SIM.points = null; }
+  if (SIM.arcsLine) { disposeObjek(SIM.arcsLine); SIM.arcsLine = null; }
+  const mode = modeSimAktif();
+  SIM.modeId = mode.id;
+  SIM.gayaGagal = '';
+  SIM.count = Math.max(100, Math.min(1200, Number(SIM.count) || 500));
+  SIM.bbox = meshInfo.bbox;
+  SIM.center = meshInfo.center;
+  SIM.maxDim = meshInfo.maxDim;
+  SIM.radius = Math.max(SIM.maxDim * 0.0075, 0.05);
+  SIM.floorY = meshInfo.bbox.min[1] - Math.max(0.55, meshInfo.maxDim * 0.012);
+  SIM.positions = new Float32Array(SIM.count * 3);
+  SIM.velocities = new Float32Array(SIM.count * 3);
+  SIM.colors = new Float32Array(SIM.count * 3);
+  SIM.waktu = 0;
+  SIM.arcFrame = -1;
+  SIM.grid = SIM.mesh
+    ? bangunGridTumbukan(SIM.mesh.pos, SIM.mesh.indeks, SIM.bbox, SIM.radius, SIM.maxDim)
+    : null;
+  SIM.stamp = SIM.grid ? new Int32Array(SIM.grid.segitiga) : null;
+  SIM.stampVal = 1;
+  const dasar = Array.isArray(mode.warna) && mode.warna.length ? mode.warna : SIM_STANDAR.warna;
+  const palet = app.mode === 'artistik' ? dasar.map((c, i) => warnaArtistik(c, i)) : dasar;
+  for (let i = 0; i < SIM.count; i++) {
+    acakPartikel(i);
+    const c = palet[i % palet.length];
+    const k = i * 3;
+    SIM.colors[k] = c[0]; SIM.colors[k + 1] = c[1]; SIM.colors[k + 2] = c[2];
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(SIM.positions, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(SIM.colors, 3));
+  const mat = new THREE.PointsMaterial({
+    size: Math.max(0.9, meshInfo.maxDim * (app.mode === 'artistik' ? 0.016 : 0.012)),
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.95,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true,
+    toneMapped: false,
+  });
+  SIM.points = new THREE.Points(geo, mat);
+  SIM.points.frustumCulled = false;
+  SIM.points.visible = SIM.tampil;
+  scene.add(SIM.points);
+  if (mode.arcs) {
+    SIM.arcsLine = buatGarisBusur3D();
+    SIM.arcsLine.visible = SIM.tampil;
+    scene.add(SIM.arcsLine);
+  }
+}
+
+function perbaruiBusur3D() {
+  const line = SIM.arcsLine;
+  if (!line) return;
+  const mode = modeSimAktif();
+  if (!mode.arcs || !SIM.tampil || SIM.count < 24) {
+    line.visible = false;
+    return;
+  }
+  line.visible = true;
+  const pos = SIM.positions;
+  const n = SIM.count;
+  const J = 12, S = 7;
+  const arr = line.geometry.attributes.position.array;
+  const bucket = Math.floor(SIM.waktu * 18);
+  const amp = Math.max(SIM.maxDim * 0.04, 0.35);
+  let o = 0;
+  for (let a = 0; a < J; a++) {
+    const i = Math.floor((a + 0.5) * n / J) % n;
+    const j = (i + Math.floor(n * 0.31) + a * 13) % n;
+    const i3 = i * 3, j3 = j * 3;
+    const ax = pos[i3], ay = pos[i3 + 1], az = pos[i3 + 2];
+    const bx = pos[j3], by = pos[j3 + 1], bz = pos[j3 + 2];
+    let px = ax, py = ay, pz = az;
+    for (let s = 1; s <= S; s++) {
+      const t = s / S;
+      let qx = ax + (bx - ax) * t;
+      let qy = ay + (by - ay) * t;
+      let qz = az + (bz - az) * t;
+      if (s < S) {
+        const env = Math.sin(Math.PI * t);
+        const h1 = acak3(bucket * 7.3 + a * 31.1 + s * 3.7 + 1.3) - 0.5;
+        const h2 = acak3(bucket * 11.9 + a * 17.3 + s * 5.1 + 4.1) - 0.5;
+        const h3 = acak3(bucket * 5.7 + a * 43.9 + s * 7.3 + 9.7) - 0.5;
+        qx += h1 * amp * 2.0 * env;
+        qy += h2 * amp * 2.0 * env;
+        qz += h3 * amp * 2.0 * env;
+      }
+      arr[o++] = px; arr[o++] = py; arr[o++] = pz;
+      arr[o++] = qx; arr[o++] = qy; arr[o++] = qz;
+      px = qx; py = qy; pz = qz;
+    }
+  }
+  line.geometry.attributes.position.needsUpdate = true;
+}
+
+function perbaruiSimulasi(dt) {
+  if (!SIM.aktif || !SIM.points || !SIM.positions) {
+    if (SIM.arcsLine && (!SIM.aktif || !SIM.tampil)) SIM.arcsLine.visible = false;
+    return;
+  }
+  const { positions: pos, velocities: vel, count: n, bbox, center, maxDim, radius } = SIM;
+  const step = Math.min(Math.max(dt, 0), 0.033);
+  if (step <= 0) return;
+  const mode = modeSimAktif();
+  const artistik = app.mode === 'artistik';
+  SIM.waktu += step;
+  const g = SIM.gravity * maxDim * (artistik ? 0.5 : 1);
+  const attr = SIM.attractor * maxDim;
+  const damp = Math.exp(-(artistik ? 0.10 : 0.18) * step);
+  const lantai = SIM.floorY + radius;
+  const batas = maxDim * 2.2;
+  const pusar = artistik ? 1.05 : 0.22;
+  const ctx = {
+    k: 0, i: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, d: 1,
+    maxDim, dt: step, vel, params: SIM.params, waktu: SIM.waktu, artistik,
+  };
+  const pakaiGaya = typeof mode.gaya === 'function' && SIM.gayaGagal !== mode.id;
+  for (let i = 0; i < n; i++) {
+    const k = i * 3;
+    let x = pos[k], y = pos[k + 1], z = pos[k + 2];
+    const dx = center[0] - x, dy = center[1] - y, dz = center[2] - z;
+    const d2 = dx * dx + dy * dy + dz * dz + 1e-3;
+    const d = Math.sqrt(d2);
+    const tarik = attr / Math.max(maxDim * 0.35, d);
+    vel[k] += (dx / d * tarik + (-dz / d) * tarik * pusar) * step;
+    vel[k + 1] += (dy / d * tarik + g) * step;
+    vel[k + 2] += (dz / d * tarik + (dx / d) * tarik * pusar) * step;
+    if (artistik) {
+      vel[k + 1] += Math.sin(SIM.waktu * 1.7 + i * 0.37) * maxDim * 0.4 * step;
+    }
+    if (pakaiGaya) {
+      ctx.k = k; ctx.i = i; ctx.x = x; ctx.y = y; ctx.z = z;
+      ctx.dx = dx; ctx.dy = dy; ctx.dz = dz; ctx.d = d;
+      try {
+        mode.gaya(ctx);
+      } catch (e) {
+        SIM.gayaGagal = mode.id;
+        showToast({ kode: 'E_PLUGIN', pesan: 'Mode simulasi "' + mode.nama + '" gagal dijalankan: ' + (e && e.message ? e.message : e), saran: 'Nonaktifkan plugin di panel Community atau pilih mode lain.' });
+      }
+    }
+    vel[k] *= damp; vel[k + 1] *= damp; vel[k + 2] *= damp;
+    x += vel[k] * step; y += vel[k + 1] * step; z += vel[k + 2] * step;
+
+    if (y < lantai) {
+      y = lantai;
+      vel[k + 1] = Math.abs(vel[k + 1]) * 0.42;
+      vel[k] *= 0.86; vel[k + 2] *= 0.86;
+    }
+    if (SIM.grid && SIM.stamp) {
+      if (tumbukanMesh(x, y, z, vel, k, SIM.grid, radius)) {
+        x = _tumbuk[0]; y = _tumbuk[1]; z = _tumbuk[2];
+      }
+    } else if (x > bbox.min[0] && x < bbox.max[0] && y > bbox.min[1] && y < bbox.max[1] && z > bbox.min[2] && z < bbox.max[2]) {
+      // Cadangan tanpa mesh: pantulan kotak pembatas.
+      const dMinX = x - bbox.min[0], dMaxX = bbox.max[0] - x;
+      const dMinY = y - bbox.min[1], dMaxY = bbox.max[1] - y;
+      const dMinZ = z - bbox.min[2], dMaxZ = bbox.max[2] - z;
+      const m = Math.min(dMinX, dMaxX, dMinY, dMaxY, dMinZ, dMaxZ);
+      if (m === dMinX) { x = bbox.min[0]; vel[k] = -Math.abs(vel[k]) * 0.55; }
+      else if (m === dMaxX) { x = bbox.max[0]; vel[k] = Math.abs(vel[k]) * 0.55; }
+      else if (m === dMinY) { y = bbox.min[1]; vel[k + 1] = -Math.abs(vel[k + 1]) * 0.55; }
+      else if (m === dMaxY) { y = bbox.max[1]; vel[k + 1] = Math.abs(vel[k + 1]) * 0.55; }
+      else if (m === dMinZ) { z = bbox.min[2]; vel[k + 2] = -Math.abs(vel[k + 2]) * 0.55; }
+      else { z = bbox.max[2]; vel[k + 2] = Math.abs(vel[k + 2]) * 0.55; }
+    }
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z) || d > batas || y < SIM.floorY - maxDim * 0.25) {
+      acakPartikel(i);
+      continue;
+    }
+    pos[k] = x; pos[k + 1] = y; pos[k + 2] = z;
+  }
+  SIM.points.geometry.attributes.position.needsUpdate = true;
+  perbaruiBusur3D();
 }
 
 // Uraikan STL biner (mm, Z-atas) → geometri three.js (Y-atas): (x, z, -y).
@@ -1007,6 +1614,7 @@ async function muatMesh(opsi) {
     (m.bbox.min[2] + m.bbox.max[2]) / 2,
   ];
   meshInfo = { bbox: m.bbox, maxDim, center, titik: m.pos.length / 3, segitiga: m.nt };
+  SIM.mesh = { pos: m.pos, indeks: m.indeks };
 
   if (scene) {
     if (edgeObj) { disposeObjek(edgeObj); edgeObj = null; }
@@ -1017,26 +1625,31 @@ async function muatMesh(opsi) {
     geo.computeVertexNormals();
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
+    const namaBahan = (app.lastJson && app.lastJson.bahan) || 'PET';
+    const spec = MATERIAL_3D[namaBahan] || MATERIAL_3D.PET;
     const mat = new THREE.MeshPhysicalMaterial({
-      color: 0xB4BAC3,
-      roughness: 0.46,
-      metalness: 0.28,
-      clearcoat: 0.08,
-      clearcoatRoughness: 0.50,
-      envMapIntensity: 0.65,
+      color: spec.color,
+      roughness: spec.roughness,
+      metalness: spec.metalness,
+      clearcoat: spec.clearcoat,
+      clearcoatRoughness: spec.clearcoatRoughness,
+      envMapIntensity: spec.envMapIntensity,
       flatShading: false,
       side: THREE.FrontSide,
       wireframe: !!app.wireframe,
     });
+    terapkanSpecMaterial(mat, namaBahan);
     meshObj = new THREE.Mesh(geo, mat);
     meshObj.castShadow = true;
     meshObj.receiveShadow = true;
     scene.add(meshObj);
     bangunGarisTepi();
     pasangLantai(m.bbox, maxDim);
+    buatSimulasi();
 
     if (keyLight) {
-      const arah = new THREE.Vector3(0.55, 1.0, 0.65).normalize();
+      // Key light dari kanan-atas-depan.
+      const arah = new THREE.Vector3(0.85, 1.0, 0.70).normalize();
       keyLight.target.position.set(center[0], center[1], center[2]);
       keyLight.position.set(
         center[0] + arah.x * maxDim * 1.8,
@@ -1050,6 +1663,16 @@ async function muatMesh(opsi) {
       sc.far = maxDim * 5.0;
       sc.updateProjectionMatrix();
       keyLight.target.updateMatrixWorld();
+    }
+    if (rimLight) {
+      // Rim light tajam dari belakang-kiri agar kontur botol terbaca.
+      rimLight.target.position.set(center[0], center[1], center[2]);
+      rimLight.position.set(
+        center[0] - maxDim * 1.25,
+        center[1] + maxDim * 0.95,
+        center[2] - maxDim * 1.45,
+      );
+      rimLight.target.updateMatrixWorld();
     }
 
     const perluFit = (opsi && opsi.fit) || app.fitDesain !== app.desain;
@@ -1651,6 +2274,7 @@ async function muatDesain(path) {
   renderTree();
   try {
     const data = pastikanOk(await apiGet(`/api/param?desain=${encodeURIComponent(path)}`));
+    if (path !== app.desain) return;
     app.params = data.params || [];
     app.sumber = data.sumber || '';
     app.mtime = data.mtime;
@@ -2119,23 +2743,1529 @@ function pasangKontrolTampilan() {
   }
 }
 
+// ---------- Graf Node ala Houdini ----------
+const GRAF_TIPE = {
+  box: { label: 'Kotak', inputs: 0, params: [['w', 'Lebar', 60], ['d', 'Kedalaman', 40], ['h', 'Tinggi', 30]] },
+  cyl: { label: 'Silinder', inputs: 0, params: [['r', 'Radius', 20], ['h', 'Tinggi', 50]] },
+  sphere: { label: 'Bola', inputs: 0, params: [['r', 'Radius', 18]] },
+  geser: { label: 'Geser', inputs: 1, params: [['dx', 'dX', 0], ['dy', 'dY', 0], ['dz', 'dZ', 20]] },
+  ulang: { label: 'Ulang', inputs: 1, params: [['nx', 'N X', 3], ['ny', 'N Y', 1], ['nz', 'N Z', 1], ['sx', 'Spasi X', 20], ['sy', 'Spasi Y', 20], ['sz', 'Spasi Z', 20]] },
+  gabung: { label: 'Gabung', inputs: 2, params: [] },
+  kurang: { label: 'Kurang', inputs: 2, params: [] },
+};
+const GRAF = {
+  nodes: [
+    { id: 'n1', type: 'box', x: 70, y: 70, params: { w: 60, d: 40, h: 30 }, bypass: false },
+    { id: 'n2', type: 'sphere', x: 70, y: 220, params: { r: 18 }, bypass: false },
+    { id: 'n3', type: 'gabung', x: 370, y: 145, params: {}, bypass: false },
+  ],
+  edges: [
+    { from: 'n1', to: 'n3', input: 0 },
+    { from: 'n2', to: 'n3', input: 1 },
+  ],
+  selected: null,
+  connectMode: false,
+  connectFrom: null,
+  drag: null,
+  seq: 4,
+  kode: '',
+  fxTerakhir: 0,
+};
+
+function nodeGraf(id) { return GRAF.nodes.find((n) => n.id === id) || null; }
+function svgBuat(tag, attrs) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, String(v));
+  return el;
+}
+function ringkasParamGraf(n) {
+  const p = n.params || {};
+  if (n.type === 'box') return `${p.w}×${p.d}×${p.h} mm`;
+  if (n.type === 'cyl') return `r ${p.r} · h ${p.h}`;
+  if (n.type === 'sphere') return `r ${p.r}`;
+  if (n.type === 'geser') return `${p.dx}, ${p.dy}, ${p.dz}`;
+  if (n.type === 'ulang') return `${p.nx}×${p.ny}×${p.nz} · ${p.sx}/${p.sy}/${p.sz}`;
+  if (n.type === 'gabung') return 'A + B';
+  if (n.type === 'kurang') return 'A − B';
+  return '';
+}
+
+function renderGrafProperti() {
+  const box = $('graph-props');
+  if (!box) return;
+  box.innerHTML = '';
+  const n = GRAF.selected ? nodeGraf(GRAF.selected) : null;
+  if (!n) return;
+  const tipe = GRAF_TIPE[n.type];
+  const judul = document.createElement('div');
+  judul.className = 'graph-prop';
+  const label = document.createElement('span');
+  label.textContent = 'Node';
+  const nilai = document.createElement('strong');
+  nilai.textContent = `${tipe.label} · ${n.id}`;
+  judul.append(label, nilai);
+  box.appendChild(judul);
+  if (tipe.inputs > 0) {
+    const toggle = document.createElement('label');
+    toggle.className = 'graph-prop-toggle';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !!n.bypass;
+    cb.setAttribute('aria-label', `Bypass node ${tipe.label} ${n.id}`);
+    cb.addEventListener('change', () => {
+      n.bypass = cb.checked;
+      renderGraf();
+      generateAlirGraf();
+    });
+    const teks = document.createElement('span');
+    teks.textContent = 'Bypass (teruskan input pertama)';
+    toggle.append(cb, teks);
+    box.appendChild(toggle);
+  }
+  for (const [key, teks, , langkah] of tipe.params) {
+    const row = document.createElement('label');
+    row.className = 'graph-prop';
+    const span = document.createElement('span');
+    span.textContent = teks;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.step = String(langkah || (key.startsWith('n') ? 1 : 0.5));
+    input.value = n.params[key];
+    input.setAttribute('aria-label', `${teks} untuk node ${tipe.label}`);
+    input.addEventListener('change', () => {
+      const v = Number(input.value);
+      if (Number.isFinite(v)) n.params[key] = v;
+      renderGraf();
+      generateAlirGraf();
+    });
+    row.append(span, input);
+    box.appendChild(row);
+  }
+}
+
+function renderGrafFx(waktu) {
+  const layer = $('graph-fx-layer');
+  if (!layer) return;
+  layer.innerHTML = '';
+  if (!PLUGIN.efek.length) return;
+  const items = [];
+  const konteks = { edges: GRAF.edges, getNode: nodeGraf, waktu: Number.isFinite(waktu) ? waktu : 0, selected: GRAF.selected };
+  for (const ef of PLUGIN.efek) {
+    if (!ef || typeof ef.render !== 'function') continue;
+    let hasil;
+    try { hasil = ef.render(konteks); } catch (_) { continue; }
+    if (!Array.isArray(hasil)) continue;
+    for (const it of hasil) {
+      if (it) items.push(it);
+      if (items.length >= 360) break;
+    }
+    if (items.length >= 360) break;
+  }
+  if (!items.length) return;
+  const tags = new Set(['path', 'circle', 'line', 'polyline', 'polygon', 'rect', 'ellipse']);
+  const izinAtribut = new Set(['d', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'points', 'opacity', 'fill', 'stroke', 'stroke-width', 'transform']);
+  const frag = document.createDocumentFragment();
+  for (const it of items) {
+    const tag = String(it.tag || 'path').toLowerCase();
+    if (!tags.has(tag)) continue;
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [kunci, nilai] of Object.entries(it)) {
+      if (kunci === 'tag') continue;
+      if (kunci === 'kelas' || kunci === 'class') {
+        const kls = String(nilai || '').trim();
+        if (/^[A-Za-z0-9 _-]+$/.test(kls)) el.setAttribute('class', kls);
+        continue;
+      }
+      if (!izinAtribut.has(kunci)) continue;
+      if (kunci === 'opacity' || kunci === 'stroke-width') {
+        const num = Number(nilai);
+        if (Number.isFinite(num)) el.setAttribute(kunci, String(Math.max(0, Math.min(1, num))));
+        continue;
+      }
+      if (kunci === 'fill' || kunci === 'stroke') {
+        const warna = String(nilai || '');
+        if (/^[#A-Za-z0-9(),.% -]+$/.test(warna)) el.setAttribute(kunci, warna);
+        continue;
+      }
+      el.setAttribute(kunci, String(nilai));
+    }
+    frag.appendChild(el);
+  }
+  layer.appendChild(frag);
+}
+
+function renderGraf() {
+  const svg = $('graph-canvas');
+  if (!svg) return;
+  svg.innerHTML = '';
+  const defs = svgBuat('defs');
+  const pat = svgBuat('pattern', { id: 'graph-grid-pat', width: 20, height: 20, patternUnits: 'userSpaceOnUse' });
+  pat.appendChild(svgBuat('path', { d: 'M 20 0 L 0 0 0 20', class: 'graph-grid', fill: 'none' }));
+  defs.appendChild(pat);
+  svg.appendChild(defs);
+  svg.appendChild(svgBuat('rect', { width: 920, height: 540, fill: 'url(#graph-grid-pat)' }));
+
+  for (const e of GRAF.edges) {
+    const a = nodeGraf(e.from), b = nodeGraf(e.to);
+    if (!a || !b) continue;
+    const x1 = a.x + 150, y1 = a.y + 34;
+    const x2 = b.x, y2 = b.y + 24 + (e.input || 0) * 18;
+    const dx = Math.max(40, Math.abs(x2 - x1) * 0.5);
+    const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+    svg.appendChild(svgBuat('path', { d, class: 'gedge' }));
+  }
+  svg.appendChild(svgBuat('g', { id: 'graph-fx-layer', class: 'graph-fx' }));
+  for (const n of GRAF.nodes) {
+    const t = GRAF_TIPE[n.type];
+    const g = svgBuat('g', {
+      class: 'gnode' + (GRAF.selected === n.id ? ' selected' : '') + (n.bypass ? ' bypass' : ''),
+      'data-node-id': n.id,
+      transform: `translate(${n.x},${n.y})`,
+    });
+    g.appendChild(svgBuat('rect', { class: 'node-box', width: 150, height: 68, rx: 2 }));
+    const title = svgBuat('text', { class: 'node-title', x: 10, y: 18 });
+    title.textContent = t.label;
+    g.appendChild(title);
+    const meta = svgBuat('text', { class: 'node-meta', x: 10, y: 34 });
+    meta.textContent = ringkasParamGraf(n);
+    g.appendChild(meta);
+    if (n.bypass && t.inputs > 0) {
+      const bp = svgBuat('text', { class: 'node-bypass-tag', x: 140, y: 18, 'text-anchor': 'end' });
+      bp.textContent = 'BYPASS';
+      g.appendChild(bp);
+    }
+    for (let i = 0; i < t.inputs; i++) {
+      g.appendChild(svgBuat('circle', { class: 'port port-in', cx: 0, cy: 24 + i * 18, r: 4 }));
+    }
+    g.appendChild(svgBuat('circle', { class: 'port port-out', cx: 150, cy: 34, r: 4 }));
+    svg.appendChild(g);
+  }
+  renderGrafFx(performance.now());
+  const count = $('graf-count');
+  if (count) count.textContent = `${GRAF.nodes.length} node`;
+  const sum = $('graf-summary');
+  if (sum) sum.textContent = `Node: ${GRAF.nodes.length}\nEdge: ${GRAF.edges.length}\nBypass: ${GRAF.nodes.filter((n) => n.bypass).length}\nSink: ${GRAF.nodes.filter((n) => !GRAF.edges.some((e) => e.from === n.id)).map((n) => n.id).join(', ') || '—'}`;
+  const sel = GRAF.selected ? nodeGraf(GRAF.selected) : null;
+  const by = $('graph-bypass');
+  if (by) {
+    const bs = !!(sel && GRAF_TIPE[sel.type].inputs > 0);
+    by.disabled = !bs;
+    by.setAttribute('aria-pressed', sel && sel.bypass ? 'true' : 'false');
+    by.textContent = sel && sel.bypass ? 'Bypass: aktif' : 'Bypass';
+  }
+  const del = $('graph-delete');
+  if (del) del.disabled = !sel;
+  renderGrafProperti();
+}
+
+function tambahNodeGraf(type) {
+  const t = GRAF_TIPE[type];
+  if (!t) return;
+  const id = `n${GRAF.seq++}`;
+  const params = {};
+  for (const [key, , awal] of t.params) params[key] = awal;
+  const x = 60 + ((GRAF.nodes.length * 37) % 520);
+  const y = 50 + ((GRAF.nodes.length * 53) % 360);
+  GRAF.nodes.push({ id, type, x, y, params, bypass: false });
+  GRAF.selected = id;
+  renderGraf();
+  generateAlirGraf();
+}
+function hubungkanGraf(from, to) {
+  if (!from || !to || from === to) return;
+  const target = nodeGraf(to);
+  const t = GRAF_TIPE[target.type];
+  if (!t.inputs) return;
+  const sudah = GRAF.edges.filter((e) => e.to === to);
+  if (sudah.some((e) => e.from === from)) return;
+  if (sudah.length >= t.inputs) return;
+  const terpakai = new Set(sudah.map((e) => e.input));
+  let input = 0;
+  while (terpakai.has(input)) input++;
+  GRAF.edges.push({ from, to, input });
+  renderGraf();
+  generateAlirGraf();
+}
+function hapusNodeGraf() {
+  if (!GRAF.selected) return;
+  const id = GRAF.selected;
+  GRAF.nodes = GRAF.nodes.filter((n) => n.id !== id);
+  GRAF.edges = GRAF.edges.filter((e) => e.from !== id && e.to !== id);
+  GRAF.selected = null;
+  GRAF.connectFrom = null;
+  renderGraf();
+  generateAlirGraf();
+}
+function aturBypassGraf() {
+  const n = GRAF.selected ? nodeGraf(GRAF.selected) : null;
+  if (!n || !GRAF_TIPE[n.type].inputs) return;
+  n.bypass = !n.bypass;
+  renderGraf();
+  generateAlirGraf();
+}
+
+function buatKodeAlirGraf() {
+  const nodes = GRAF.nodes;
+  if (!nodes.length) return '# Graf kosong. Tambahkan node lalu hubungkan.';
+  const inc = new Map(nodes.map((n) => [n.id, []]));
+  for (const e of GRAF.edges) if (inc.has(e.to)) inc.get(e.to).push(e);
+  for (const arr of inc.values()) arr.sort((a, b) => (a.input || 0) - (b.input || 0));
+  const varName = (id) => `n_${String(id).replace(/[^a-zA-Z0-9_]/g, '_')}`;
+  const lines = ['# Dihasilkan oleh Node Graph Flowform', 'impor "../lib/ff_alir.alir";', '', 'ff_bahan("PET");', ''];
+  const visited = new Set();
+  const stack = new Set();
+  const f = (v) => Number(v || 0).toFixed(2);
+  function emit(id) {
+    if (visited.has(id)) return varName(id);
+    if (stack.has(id)) { lines.push(`# ERROR: siklus terdeteksi pada ${id}.`); return null; }
+    const n = nodeGraf(id);
+    if (!n) return null;
+    stack.add(id);
+    const masuk = new Map();
+    for (const e of inc.get(id) || []) masuk.set(Number(e.input || 0), emit(e.from));
+    const ins0 = masuk.get(0) || null;
+    const ins1 = masuk.get(1) || null;
+    if (n.bypass) {
+      if (!GRAF_TIPE[n.type].inputs) {
+        lines.push(`# ERROR: node ${id} (${n.type}) tidak punya input untuk di-bypass.`);
+        stack.delete(id);
+        return null;
+      }
+      if (!ins0) {
+        lines.push(`# ERROR: node ${id} (${n.type}) di-bypass tetapi input pertama (slot 0) kosong.`);
+        stack.delete(id);
+        return null;
+      }
+      stack.delete(id);
+      visited.add(id);
+      const dari = (inc.get(id) || []).find((e) => Number(e.input || 0) === 0);
+      lines.push(`# bypass ${id} (${n.type}) → meneruskan ${varName(dari.from)}`);
+      return ins0;
+    }
+    const p = n.params || {};
+    let expr = '';
+    if (n.type === 'box') {
+      expr = `ff_sdf_kotak(0.0, 0.0, ${f(p.h)} * 0.5, ${f(p.w)} * 0.5, ${f(p.d)} * 0.5, ${f(p.h)} * 0.5)`;
+    } else if (n.type === 'cyl') {
+      expr = `ff_sdf_silinder(0.0, 0.0, ${f(p.h)} * 0.5, ${f(p.r)}, ${f(p.h)}, 2)`;
+    } else if (n.type === 'sphere') {
+      expr = `ff_sdf_bola(0.0, 0.0, ${f(p.r)}, ${f(p.r)})`;
+    } else if (n.type === 'geser') {
+      if (!ins0) { lines.push(`# ERROR: node ${id} (geser) belum punya input.`); stack.delete(id); return null; }
+      expr = `ff_sdf_geser(${ins0}, ${f(p.dx)}, ${f(p.dy)}, ${f(p.dz)})`;
+    } else if (n.type === 'ulang') {
+      if (!ins0) { lines.push(`# ERROR: node ${id} (ulang) belum punya input.`); stack.delete(id); return null; }
+      const nx = Math.max(1, Math.round(Number(p.nx) || 1));
+      const ny = Math.max(1, Math.round(Number(p.ny) || 1));
+      const nz = Math.max(1, Math.round(Number(p.nz) || 1));
+      expr = `ff_sdf_ulang(${ins0}, 0.0, 0.0, 0.0, ${f(p.sx)}, ${f(p.sy)}, ${f(p.sz)}, ${nx}, ${ny}, ${nz})`;
+    } else if (n.type === 'gabung') {
+      if (!ins0 || !ins1) { lines.push(`# ERROR: node ${id} (gabung) butuh 2 input (slot 0 dan 1).`); stack.delete(id); return null; }
+      expr = `ff_sdf_gabung(${ins0}, ${ins1})`;
+    } else if (n.type === 'kurang') {
+      if (!ins0 || !ins1) { lines.push(`# ERROR: node ${id} (kurang) butuh 2 input (slot 0 dan 1).`); stack.delete(id); return null; }
+      expr = `ff_sdf_kurang(${ins0}, ${ins1})`;
+    }
+    if (!expr) { stack.delete(id); return null; }
+    lines.push(`state ${varName(id)}: int = ${expr};`);
+    stack.delete(id);
+    visited.add(id);
+    return varName(id);
+  }
+  const hasOut = new Set(GRAF.edges.map((e) => e.from));
+  const sinks = nodes.filter((n) => !hasOut.has(n.id));
+  const rootId = (sinks.length ? sinks[sinks.length - 1] : nodes[nodes.length - 1]).id;
+  if (sinks.length > 1) lines.unshift(`# Catatan: ${sinks.length - 1} sink lain tidak dipakai; hubungkan ke node output.`);
+  const rootVar = emit(rootId);
+  if (rootVar) lines.push('', `ff_bentuk(${rootVar});`, 'keluar(ff_cli_main());');
+  else lines.push('', '# ERROR: graf belum valid.');
+  return lines.join('\n');
+}
+function grafValidError(kode) {
+  return !kode || kode.startsWith('# Graf kosong') || kode.includes('# ERROR');
+}
+function generateAlirGraf() {
+  GRAF.kode = buatKodeAlirGraf();
+  const pre = $('graph-code');
+  if (pre) {
+    pre.textContent = GRAF.kode;
+    pre.classList.toggle('error', grafValidError(GRAF.kode));
+  }
+  const btn = $('graph-download');
+  if (btn) btn.disabled = grafValidError(GRAF.kode);
+}
+function unduhAlirGraf() {
+  if (!GRAF.kode) generateAlirGraf();
+  if (grafValidError(GRAF.kode)) return;
+  const blob = new Blob([GRAF.kode + '\n'], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'graf-node.alir';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ---- Graf JSON: ekspor/impor + validasi ketat ----
+function eksporGrafJson() {
+  return {
+    format: 'flowform-graf',
+    versi: 1,
+    nodes: GRAF.nodes.map((n) => ({
+      id: n.id, type: n.type, x: n.x, y: n.y,
+      params: Object.assign({}, n.params || {}),
+      bypass: !!n.bypass,
+    })),
+    edges: GRAF.edges.map((e) => ({ from: e.from, to: e.to, input: e.input || 0 })),
+  };
+}
+function validasiGrafJson(doc) {
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new Error('dokumen graf harus objek JSON');
+  const nodesIn = doc.nodes, edgesIn = doc.edges;
+  if (!Array.isArray(nodesIn) || !nodesIn.length) throw new Error('nodes harus array tidak kosong');
+  if (nodesIn.length > 120) throw new Error('terlalu banyak node (maks 120)');
+  if (!Array.isArray(edgesIn)) throw new Error('edges harus array');
+  if (edgesIn.length > 300) throw new Error('terlalu banyak edge (maks 300)');
+  const nodes = [];
+  const peta = new Map();
+  const clamp = (v, lo, hi) => (v < lo ? lo : (v > hi ? hi : v));
+  for (const n of nodesIn) {
+    if (!n || typeof n !== 'object') throw new Error('node tidak valid');
+    const id = String(n.id || '');
+    if (!/^[A-Za-z0-9_]{1,40}$/.test(id)) throw new Error(`id node tidak valid: "${id}"`);
+    if (peta.has(id)) throw new Error(`id node ganda: ${id}`);
+    const tipe = GRAF_TIPE[n.type];
+    if (!tipe) throw new Error(`tipe node tidak dikenal: ${String(n.type)}`);
+    const x = Number(n.x), y = Number(n.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error(`posisi node ${id} tidak valid`);
+    const paramsIn = (n.params && typeof n.params === 'object' && !Array.isArray(n.params)) ? n.params : {};
+    const params = {};
+    for (const [key, , awal] of tipe.params) {
+      const v = Number(paramsIn[key]);
+      params[key] = Number.isFinite(v) ? v : awal;
+      if (key.startsWith('n')) params[key] = Math.max(1, Math.min(64, Math.round(params[key])));
+    }
+    const node = { id, type: n.type, x: clamp(x, 0, 770), y: clamp(y, 0, 472), params, bypass: !!n.bypass };
+    nodes.push(node);
+    peta.set(id, node);
+  }
+  const edges = [];
+  const slot = new Set();
+  const pasangan = new Set();
+  for (const e of edgesIn) {
+    if (!e || typeof e !== 'object') throw new Error('edge tidak valid');
+    const from = String(e.from || ''), to = String(e.to || '');
+    const a = peta.get(from), b = peta.get(to);
+    if (!a || !b) throw new Error(`edge menunjuk node tak dikenal (${from} → ${to})`);
+    if (from === to) throw new Error(`edge melingkar langsung pada ${from}`);
+    const t = GRAF_TIPE[b.type];
+    if (!t.inputs) throw new Error(`node ${to} (${b.type}) tidak punya input`);
+    const input = Number.isInteger(e.input) ? e.input : 0;
+    if (input < 0 || input >= t.inputs) throw new Error(`slot input ${input} di luar rentang untuk node ${to}`);
+    const kunciSlot = `${to}:${input}`;
+    if (slot.has(kunciSlot)) throw new Error(`slot input ${input} pada node ${to} terisi ganda`);
+    const kunciPasangan = `${from}→${to}`;
+    if (pasangan.has(kunciPasangan)) throw new Error(`edge ganda ${from} → ${to}`);
+    slot.add(kunciSlot);
+    pasangan.add(kunciPasangan);
+    edges.push({ from, to, input });
+  }
+  return { format: 'flowform-graf', versi: 1, nodes, edges };
+}
+function pasangGrafTervalidasi(doc) {
+  const bersih = validasiGrafJson(doc);
+  GRAF.nodes = bersih.nodes;
+  GRAF.edges = bersih.edges;
+  GRAF.selected = null;
+  GRAF.connectFrom = null;
+  GRAF.drag = null;
+  GRAF.connectMode = false;
+  const link = $('graph-link');
+  if (link) { link.setAttribute('aria-pressed', 'false'); link.textContent = 'Hubungkan'; }
+  let seq = GRAF.nodes.length + 1;
+  for (const n of GRAF.nodes) {
+    const m = /^n(\d+)$/.exec(n.id);
+    if (m) seq = Math.max(seq, Number(m[1]) + 1);
+  }
+  GRAF.seq = seq;
+  renderGraf();
+  generateAlirGraf();
+  return bersih;
+}
+function imporTeksGraf(teks) {
+  let doc;
+  try { doc = JSON.parse(String(teks || '')); } catch (_) { throw new Error('JSON tidak dapat diurai'); }
+  return pasangGrafTervalidasi(doc);
+}
+function unduhJsonGraf() {
+  const blob = new Blob([JSON.stringify(eksporGrafJson(), null, 2) + '\n'], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'graf-node.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function grafDariReferensi(ref) {
+  const g = ref && ref.graf;
+  if (!g || !Array.isArray(g.nodes) || !g.nodes.length) throw new Error('referensi tidak punya graf');
+  const peta = new Map();
+  const nodes = [];
+  let seq = 1;
+  for (const n of g.nodes) {
+    if (!n || typeof n !== 'object') throw new Error('node referensi tidak valid');
+    const key = String(n.key || n.id || '');
+    if (!key || peta.has(key)) throw new Error(`kunci node referensi tidak valid/ganda: "${key}"`);
+    if (!GRAF_TIPE[n.type]) throw new Error(`tipe node referensi tidak dikenal: ${String(n.type)}`);
+    const id = `n${seq++}`;
+    peta.set(key, id);
+    nodes.push({ id, type: n.type, x: Number(n.x) || 0, y: Number(n.y) || 0, params: n.params || {}, bypass: false });
+  }
+  const edges = [];
+  for (const e of g.edges || []) {
+    if (!e || !peta.has(String(e.from)) || !peta.has(String(e.to))) {
+      throw new Error('edge referensi menunjuk node yang tidak ada');
+    }
+    edges.push({ from: peta.get(String(e.from)), to: peta.get(String(e.to)), input: Number.isInteger(e.input) ? e.input : 0 });
+  }
+  return { format: 'flowform-graf', versi: 1, nodes, edges };
+}
+function muatReferensiKeGraf(ref) {
+  try {
+    pasangGrafTervalidasi(grafDariReferensi(ref));
+    bukaGraf();
+  } catch (e) {
+    showToast({ kode: 'E_REFERENSI', pesan: `Referensi "${ref && ref.nama ? ref.nama : '?'}" gagal dimuat: ${e.message}`, saran: 'Periksa plugin referensi atau nonaktifkan lalu aktifkan ulang.' });
+  }
+}
+
+function bukaGraf() {
+  const ed = $('graph-editor');
+  if (!ed) return;
+  ed.classList.remove('hidden');
+  renderGraf();
+  generateAlirGraf();
+}
+function tutupGraf() {
+  const ed = $('graph-editor');
+  if (ed) ed.classList.add('hidden');
+}
+function pasangGrafNode() {
+  const buka = $('btn-buka-graf');
+  if (buka) buka.addEventListener('click', bukaGraf);
+  const tutup = $('graph-close');
+  if (tutup) tutup.addEventListener('click', tutupGraf);
+  document.querySelectorAll('[data-add]').forEach((b) => {
+    b.addEventListener('click', () => tambahNodeGraf(b.dataset.add));
+  });
+  const link = $('graph-link');
+  if (link) link.addEventListener('click', () => {
+    GRAF.connectMode = !GRAF.connectMode;
+    GRAF.connectFrom = null;
+    link.setAttribute('aria-pressed', GRAF.connectMode ? 'true' : 'false');
+    link.textContent = GRAF.connectMode ? 'Hubungkan: pilih A lalu B' : 'Hubungkan';
+    renderGraf();
+  });
+  const by = $('graph-bypass');
+  if (by) by.addEventListener('click', aturBypassGraf);
+  const del = $('graph-delete');
+  if (del) del.addEventListener('click', hapusNodeGraf);
+  const gen = $('graph-generate');
+  if (gen) gen.addEventListener('click', generateAlirGraf);
+  const unduh = $('graph-download');
+  if (unduh) unduh.addEventListener('click', unduhAlirGraf);
+  const json = $('graph-json');
+  if (json) json.addEventListener('click', unduhJsonGraf);
+  const impor = $('graph-import');
+  const file = $('graph-file');
+  if (impor && file) {
+    impor.addEventListener('click', () => { file.value = ''; file.click(); });
+    file.addEventListener('change', async () => {
+      const f = file.files && file.files[0];
+      if (!f) return;
+      try {
+        imporTeksGraf(await f.text());
+      } catch (e) {
+        showToast({ kode: 'E_GRAF', pesan: `Impor graf gagal: ${e.message}`, saran: 'Gunakan JSON hasil tombol JSON pada editor graf.' });
+      }
+    });
+  }
+
+  const svg = $('graph-canvas');
+  if (svg) {
+    const keSvg = (e) => {
+      const pt = svg.createSVGPoint();
+      pt.x = e.clientX; pt.y = e.clientY;
+      return pt.matrixTransform(svg.getScreenCTM().inverse());
+    };
+    svg.addEventListener('pointerdown', (e) => {
+      const g = e.target.closest && e.target.closest('[data-node-id]');
+      if (!g) return;
+      const id = g.getAttribute('data-node-id');
+      if (GRAF.connectMode) {
+        if (!GRAF.connectFrom) { GRAF.connectFrom = id; GRAF.selected = id; renderGraf(); return; }
+        if (GRAF.connectFrom !== id) {
+          hubungkanGraf(GRAF.connectFrom, id);
+          GRAF.connectFrom = null;
+        }
+        return;
+      }
+      const n = nodeGraf(id);
+      if (!n) return;
+      GRAF.selected = id;
+      const p = keSvg(e);
+      GRAF.drag = { id, dx: p.x - n.x, dy: p.y - n.y };
+      renderGraf();
+      try { svg.setPointerCapture(e.pointerId); } catch (_) { /* abaikan */ }
+    });
+    svg.addEventListener('pointermove', (e) => {
+      if (!GRAF.drag) return;
+      const n = nodeGraf(GRAF.drag.id);
+      if (!n) return;
+      const p = keSvg(e);
+      n.x = Math.max(0, Math.min(770, p.x - GRAF.drag.dx));
+      n.y = Math.max(0, Math.min(472, p.y - GRAF.drag.dy));
+      renderGraf();
+    });
+    const lepas = () => { GRAF.drag = null; };
+    svg.addEventListener('pointerup', lepas);
+    svg.addEventListener('pointercancel', lepas);
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const ed = $('graph-editor');
+    if (ed && !ed.classList.contains('hidden')) tutupGraf();
+  });
+  const loopFx = (now) => {
+    requestAnimationFrame(loopFx);
+    const ed = $('graph-editor');
+    if (!ed || ed.classList.contains('hidden') || !PLUGIN.efek.length) return;
+    if (now - GRAF.fxTerakhir < 34) return;
+    GRAF.fxTerakhir = now;
+    renderGrafFx(now);
+  };
+  requestAnimationFrame(loopFx);
+  renderGraf();
+  generateAlirGraf();
+}
+
+// ---------- Mode Fisika vs Artistik ----------
+function terapkanModeTampilan(mode, opsi) {
+  const baru = mode === 'artistik' ? 'artistik' : 'fisika';
+  app.mode = baru;
+  if (!opsi || opsi.simpan !== false) tulisPenyimpanan(MODE_KEY, baru);
+  document.body.dataset.mode = baru;
+  const label = baru === 'artistik' ? 'Artistik' : 'Fisika';
+  const status = $('status-mode');
+  if (status) status.textContent = label;
+  document.querySelectorAll('#mode-switch .mode-btn').forEach((b) => {
+    const aktif = b.dataset.mode === baru;
+    b.classList.toggle('active', aktif);
+    b.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+  });
+  const bahan = (app.lastJson && app.lastJson.bahan) || 'PET';
+  if (meshObj && meshObj.material) terapkanSpecMaterial(meshObj.material, bahan);
+  terapkanPencahayaanMode();
+  if (scene && meshInfo && (SIM.points || SIM.tampil)) {
+    buatSimulasi();
+    if (SIM.points) SIM.points.visible = SIM.tampil;
+  }
+}
+function pasangModeTampilan() {
+  const tersimpan = bacaPenyimpanan(MODE_KEY);
+  terapkanModeTampilan(tersimpan === 'artistik' ? 'artistik' : 'fisika', { simpan: false });
+  document.querySelectorAll('#mode-switch .mode-btn').forEach((b) => {
+    b.addEventListener('click', () => terapkanModeTampilan(b.dataset.mode, { simpan: true }));
+  });
+}
+
+// ---------- UI Simulasi VFX ----------
+let simTimerHitung = 0;
+function isiRangeSim(el) {
+  if (!el) return;
+  const min = Number(el.min || 0), max = Number(el.max || 100), v = Number(el.value);
+  const pct = max > min ? ((v - min) / (max - min)) * 100 : 0;
+  el.style.setProperty('--fill', `${Math.min(100, Math.max(0, pct))}%`);
+}
+function formatLangkahSim(v, step) {
+  const s = String(step);
+  const desimal = s.includes('.') ? s.split('.')[1].length : 0;
+  return Number(v).toFixed(Math.min(4, desimal));
+}
+function sinkronKontrolSim() {
+  const grav = $('sim-gravity'), attr = $('sim-attractor'), count = $('sim-count');
+  if (grav) {
+    grav.value = String(SIM.gravity);
+    const o = $('sim-gravity-val'); if (o) o.textContent = Number(grav.value).toFixed(1);
+    isiRangeSim(grav);
+  }
+  if (attr) {
+    attr.value = String(SIM.attractor);
+    const o = $('sim-attractor-val'); if (o) o.textContent = Number(attr.value).toFixed(1);
+    isiRangeSim(attr);
+  }
+  if (count) {
+    count.value = String(SIM.count);
+    SIM.count = Math.max(100, Math.min(1200, Number(count.value) || 500));
+    const o = $('sim-count-val'); if (o) o.textContent = String(SIM.count);
+    isiRangeSim(count);
+  }
+}
+function renderModeSimParams(mode) {
+  const box = $('sim-plugin-params');
+  if (!box) return;
+  box.innerHTML = '';
+  for (const p of mode.params || []) {
+    if (!(p.key in SIM.params)) SIM.params[p.key] = Number(p.value);
+    const row = document.createElement('label');
+    row.className = 'sim-row';
+    row.setAttribute('for', `sim-param-${p.key}`);
+    const span = document.createElement('span');
+    span.textContent = p.label;
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.id = `sim-param-${p.key}`;
+    input.min = String(p.min);
+    input.max = String(p.max);
+    input.step = String(p.step);
+    input.value = String(SIM.params[p.key]);
+    input.setAttribute('aria-label', `${p.label} untuk mode ${mode.nama}`);
+    const out = document.createElement('output');
+    out.setAttribute('for', `sim-param-${p.key}`);
+    out.textContent = formatLangkahSim(SIM.params[p.key], p.step);
+    const perbarui = () => {
+      SIM.params[p.key] = Number(input.value);
+      out.textContent = formatLangkahSim(SIM.params[p.key], p.step);
+      isiRangeSim(input);
+    };
+    input.addEventListener('input', perbarui);
+    perbarui();
+    row.append(span, input, out);
+    box.appendChild(row);
+  }
+}
+function segarkanModeSim() {
+  const sel = $('sim-mode');
+  if (!sel) return;
+  const semua = daftarModeSim();
+  if (!semua.some((m) => m.id === SIM.modeId)) SIM.modeId = 'standar';
+  sel.innerHTML = '';
+  for (const m of semua) {
+    const o = document.createElement('option');
+    o.value = m.id;
+    o.textContent = m.nama;
+    sel.appendChild(o);
+  }
+  sel.value = SIM.modeId;
+  const mode = modeSimAktif();
+  const desc = $('sim-desc');
+  if (desc) desc.textContent = mode.deskripsi || SIM_STANDAR.deskripsi;
+  renderModeSimParams(mode);
+  sinkronKontrolSim();
+}
+function pilihModeSim(id) {
+  const semua = daftarModeSim();
+  const mode = semua.find((m) => m.id === id) || SIM_STANDAR;
+  SIM.modeId = mode.id;
+  SIM.gayaGagal = '';
+  const def = (mode && mode.defaults) || {};
+  if (Number.isFinite(Number(def.gravity))) SIM.gravity = jepit(Number(def.gravity), -2.5, 0.5);
+  if (Number.isFinite(Number(def.attractor))) SIM.attractor = jepit(Number(def.attractor), 0, 4);
+  if (Number.isFinite(Number(def.count))) SIM.count = Math.round(jepit(Number(def.count), 100, 1200) / 50) * 50;
+  SIM.params = {};
+  for (const p of mode.params || []) SIM.params[p.key] = Number(p.value);
+  segarkanModeSim();
+  if (SIM.points || SIM.tampil) {
+    buatSimulasi();
+    if (SIM.points) SIM.points.visible = SIM.tampil;
+  }
+}
+function statusSimulasi() {
+  const el = $('sim-status');
+  if (el) el.textContent = SIM.aktif ? 'Aktif' : (SIM.tampil ? 'Jeda' : 'Mati');
+  const btn = $('btn-sim-toggle');
+  if (btn) btn.innerHTML = SIM.aktif ? '<svg class="icon"><use href="#i-pause"/></svg><span>Jeda</span>' : '<svg class="icon"><use href="#i-play"/></svg><span>Putar</span>';
+}
+
+// ---- Rekam video simulasi (MediaRecorder + canvas.captureStream) ----
+function formatByteRekam(n) {
+  const v = Number(n) || 0;
+  if (v >= 1048576) return `${(v / 1048576).toFixed(2)} MB`;
+  if (v >= 1024) return `${(v / 1024).toFixed(1)} KB`;
+  return `${v} B`;
+}
+function infoRekam(teks) {
+  const el = $('sim-video-info');
+  if (el) el.textContent = teks;
+}
+function dukunganRekam() {
+  return typeof MediaRecorder !== 'undefined' && typeof HTMLCanvasElement !== 'undefined' &&
+    !!(renderer && renderer.domElement && typeof renderer.domElement.captureStream === 'function');
+}
+function pilihMimeRekam() {
+  const kandidat = [
+    ['video/webm;codecs=vp9', 'webm'],
+    ['video/webm;codecs=vp8', 'webm'],
+    ['video/webm', 'webm'],
+    ['video/mp4', 'mp4'],
+  ];
+  if (typeof MediaRecorder.isTypeSupported !== 'function') return { mime: '', ext: 'webm' };
+  for (const [mime, ext] of kandidat) {
+    try { if (MediaRecorder.isTypeSupported(mime)) return { mime, ext }; } catch (_) { /* coba berikutnya */ }
+  }
+  return { mime: '', ext: 'webm' };
+}
+function setelTombolRekam(aktif, sisaDt) {
+  const btn = $('btn-sim-record');
+  if (!btn) return;
+  const span = btn.querySelector('span');
+  btn.classList.toggle('recording', !!aktif);
+  if (span) span.textContent = aktif ? `Stop · ${Math.max(0, Math.ceil(sisaDt || 0))} dtk` : 'Rekam 4 dtk';
+  btn.setAttribute('aria-label', aktif ? 'Hentikan rekaman simulasi' : 'Rekam video simulasi 4 detik');
+  btn.title = aktif ? 'Hentikan rekaman lebih awal' : 'Rekam kanvas viewport 4 detik (WebM/MP4)';
+}
+function hentikanRekamSimulasi() {
+  const rek = SIM.rekaman;
+  if (!rek || rek.dihentikan) return;
+  rek.dihentikan = true;
+  if (rek.timer) clearTimeout(rek.timer);
+  if (rek.tick) clearInterval(rek.tick);
+  try {
+    if (rek.recorder && rek.recorder.state !== 'inactive') rek.recorder.stop();
+    else selesaikanRekam(rek);
+  } catch (_) {
+    selesaikanRekam(rek);
+  }
+}
+function selesaikanRekam(rek) {
+  if (rek.timer) clearTimeout(rek.timer);
+  if (rek.tick) clearInterval(rek.tick);
+  try { if (rek.stream) rek.stream.getTracks().forEach((t) => t.stop()); } catch (_) { /* abaikan */ }
+  if (SIM.rekaman === rek) SIM.rekaman = null;
+  setelTombolRekam(false);
+  const durasi = Math.max(0, (performance.now() - rek.mulai) / 1000);
+  if (!rek.chunks || !rek.chunks.length) {
+    infoRekam('Rekaman kosong: peramban tidak menghasilkan data video. Coba peramban lain atau pastikan tab tetap aktif.');
+    showToast({ kode: 'E_REKAM', pesan: 'Rekaman video tidak menghasilkan data.', saran: 'Pastikan tab tetap terlihat dan coba lagi.' });
+    return;
+  }
+  const blob = new Blob(rek.chunks, { type: rek.mime || 'video/webm' });
+  if (SIM.lastBlobUrl) { try { URL.revokeObjectURL(SIM.lastBlobUrl); } catch (_) { /* abaikan */ } }
+  const url = URL.createObjectURL(blob);
+  SIM.lastBlobUrl = url;
+  const link = $('sim-video-link');
+  if (link) {
+    link.href = url;
+    link.download = `flowform-simulasi.${rek.ext}`;
+    const span = link.querySelector('span');
+    if (span) span.textContent = `Unduh ${rek.ext.toUpperCase()}`;
+    link.classList.remove('hidden');
+    link.title = `Unduh video simulasi (${formatByteRekam(blob.size)})`;
+  }
+  infoRekam(`${rek.ext.toUpperCase()} · ${durasi.toFixed(1)} dtk · ${formatByteRekam(blob.size)} · MediaRecorder (target 30 fps).`);
+}
+function mulaiRekamSimulasi() {
+  if (SIM.rekaman) return;
+  if (!dukunganRekam()) {
+    infoRekam('MediaRecorder/canvas.captureStream tidak tersedia di peramban ini; rekaman video tidak dapat dibuat.');
+    showToast({ kode: 'E_REKAM', pesan: 'Peramban ini tidak mendukung rekaman kanvas (MediaRecorder).', saran: 'Gunakan Chromium/Firefox terbaru.' });
+    return;
+  }
+  if (!SIM.points) buatSimulasi();
+  if (!SIM.points) {
+    showToast({ kode: 'E_REKAM', pesan: 'Mesh belum siap untuk direkam.', saran: 'Tunggu mesh selesai dibangun lalu coba lagi.' });
+    return;
+  }
+  SIM.tampil = true;
+  SIM.points.visible = true;
+  if (!SIM.aktif) { SIM.aktif = true; statusSimulasi(); }
+  let stream;
+  try {
+    stream = renderer.domElement.captureStream(30);
+  } catch (e) {
+    infoRekam('Gagal memulai captureStream: ' + (e && e.message ? e.message : e));
+    return;
+  }
+  const pilih = pilihMimeRekam();
+  let rec;
+  try {
+    rec = pilih.mime
+      ? new MediaRecorder(stream, { mimeType: pilih.mime, videoBitsPerSecond: 6000000 })
+      : new MediaRecorder(stream);
+  } catch (e) {
+    try { stream.getTracks().forEach((t) => t.stop()); } catch (_) { /* abaikan */ }
+    infoRekam('MediaRecorder gagal dibuat: ' + (e && e.message ? e.message : e));
+    return;
+  }
+  const mimeAktual = rec.mimeType || pilih.mime || 'video/webm';
+  const ext = mimeAktual.includes('mp4') ? 'mp4' : 'webm';
+  const rek = { recorder: rec, stream, chunks: [], mime: mimeAktual, ext, mulai: performance.now(), timer: null, tick: null, dihentikan: false };
+  rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) rek.chunks.push(ev.data); };
+  rec.onerror = () => {
+    infoRekam('Terjadi galat MediaRecorder saat merekam.');
+    hentikanRekamSimulasi();
+  };
+  rec.onstop = () => selesaikanRekam(rek);
+  SIM.rekaman = rek;
+  const batas = 4000;
+  setelTombolRekam(true, 4);
+  infoRekam('Merekam 4 detik…');
+  rek.tick = setInterval(() => {
+    const sisa = Math.max(0, (batas - (performance.now() - rek.mulai)) / 1000);
+    setelTombolRekam(true, sisa);
+  }, 120);
+  rek.timer = setTimeout(() => hentikanRekamSimulasi(), batas);
+  try { rec.start(100); } catch (e) {
+    if (rek.timer) clearTimeout(rek.timer);
+    if (rek.tick) clearInterval(rek.tick);
+    try { stream.getTracks().forEach((t) => t.stop()); } catch (_) { /* abaikan */ }
+    SIM.rekaman = null;
+    setelTombolRekam(false);
+    infoRekam('Gagal memulai MediaRecorder: ' + (e && e.message ? e.message : e));
+  }
+}
+function pasangSimulasiUI() {
+  const grav = $('sim-gravity'), attr = $('sim-attractor'), count = $('sim-count'), modeSel = $('sim-mode');
+  const dariKontrol = () => {
+    if (grav) { SIM.gravity = Number(grav.value); const o = $('sim-gravity-val'); if (o) o.textContent = Number(grav.value).toFixed(1); isiRangeSim(grav); }
+    if (attr) { SIM.attractor = Number(attr.value); const o = $('sim-attractor-val'); if (o) o.textContent = Number(attr.value).toFixed(1); isiRangeSim(attr); }
+    if (count) { SIM.count = Math.max(100, Math.min(1200, Number(count.value))); const o = $('sim-count-val'); if (o) o.textContent = String(SIM.count); isiRangeSim(count); }
+  };
+  const bangunPartikel = () => {
+    if (!SIM.points && !SIM.tampil) return;
+    buatSimulasi();
+    if (SIM.points) SIM.points.visible = SIM.tampil;
+  };
+  const jadwalkanPartikel = (jeda) => {
+    clearTimeout(simTimerHitung);
+    if (jeda <= 0) { bangunPartikel(); return; }
+    simTimerHitung = setTimeout(bangunPartikel, jeda);
+  };
+  if (grav) grav.addEventListener('input', dariKontrol);
+  if (attr) attr.addEventListener('input', dariKontrol);
+  if (count) {
+    count.addEventListener('input', () => {
+      dariKontrol();
+      if (SIM.points) jadwalkanPartikel(180);
+    });
+    count.addEventListener('change', () => { dariKontrol(); jadwalkanPartikel(0); });
+  }
+  if (modeSel) modeSel.addEventListener('change', () => pilihModeSim(modeSel.value));
+  const toggle = $('btn-sim-toggle');
+  if (toggle) toggle.addEventListener('click', () => {
+    if (!SIM.points) buatSimulasi();
+    SIM.tampil = true;
+    SIM.aktif = !SIM.aktif;
+    if (SIM.points) SIM.points.visible = true;
+    statusSimulasi();
+  });
+  const reset = $('btn-sim-reset');
+  if (reset) reset.addEventListener('click', () => {
+    SIM.tampil = true;
+    SIM.aktif = false;
+    if (!SIM.points) buatSimulasi(); else resetPartikel();
+    if (SIM.points) SIM.points.visible = true;
+    if (SIM.arcsLine) SIM.arcsLine.visible = false;
+    statusSimulasi();
+  });
+  const rekam = $('btn-sim-record');
+  if (rekam) rekam.addEventListener('click', () => {
+    if (SIM.rekaman) hentikanRekamSimulasi(); else mulaiRekamSimulasi();
+  });
+  segarkanModeSim();
+  statusSimulasi();
+  if (!dukunganRekam()) {
+    infoRekam('Rekaman video memerlukan MediaRecorder + canvas.captureStream; tidak tersedia di peramban ini.');
+    if (rekam) rekam.disabled = true;
+  } else {
+    infoRekam('Rekaman video WebM/MP4 via MediaRecorder peramban (4 detik, target 30 fps).');
+  }
+}
+
+// ---------- Fase 5: Tabel Periodik Unsur ----------
+const KATEGORI_UNSUR_ID = {
+  'alkali metal': 'Logam alkali',
+  'alkaline earth metal': 'Logam alkali tanah',
+  'transition metal': 'Logam transisi',
+  'post-transition metal': 'Logam pasca-transisi',
+  'metalloid': 'Metaloid',
+  'nonmetal': 'Nonlogam',
+  'halogen': 'Halogen',
+  'noble gas': 'Gas mulia',
+  'lanthanide': 'Lantanida',
+  'actinide': 'Aktinida',
+};
+
+function posisiUnsur(n) {
+  if (n === 1) return [1, 1];
+  if (n === 2) return [1, 18];
+  if (n >= 3 && n <= 4) return [2, n - 2];
+  if (n >= 5 && n <= 10) return [2, n + 8];
+  if (n >= 11 && n <= 12) return [3, n - 10];
+  if (n >= 13 && n <= 18) return [3, n];
+  if (n >= 19 && n <= 36) return [4, n - 18];
+  if (n >= 37 && n <= 54) return [5, n - 36];
+  if (n >= 55 && n <= 56) return [6, n - 54];
+  if (n >= 57 && n <= 71) return [9, n - 54];
+  if (n >= 72 && n <= 86) return [6, n - 68];
+  if (n >= 87 && n <= 88) return [7, n - 86];
+  if (n >= 89 && n <= 103) return [10, n - 86];
+  if (n >= 104 && n <= 118) return [7, n - 100];
+  return null;
+}
+function teksAngkaUnsur(v, digit = 5) {
+  if (v === null || v === undefined || v === '') return '—';
+  const n = Number(v);
+  if (!Number.isFinite(n)) return String(v);
+  try { return n.toLocaleString('id-ID', { maximumSignificantDigits: digit }); } catch (_) { return String(n); }
+}
+function teksSuhuUnsur(k) {
+  if (k === null || k === undefined || k === '') return '—';
+  const n = Number(k);
+  if (!Number.isFinite(n)) return String(k);
+  const c = n - 273.15;
+  return `${teksAngkaUnsur(n, 6)} K · ${teksAngkaUnsur(c, 6)} °C`;
+}
+function kelasUnsurDariKategori(kat) {
+  return KELAS_UNSUR[String(kat || '').toLowerCase()] || 'unknown';
+}
+function namaKategoriUnsur(kat) {
+  return KATEGORI_UNSUR_ID[String(kat || '').toLowerCase()] || String(kat || '—');
+}
+
+function renderUnsurTabel() {
+  const ptable = $('ptable');
+  if (!ptable || UNSUR.siap) return;
+  ptable.innerHTML = '';
+  const tambahMarker = (row, col, teks) => {
+    const d = document.createElement('div');
+    d.className = 'ptile-marker';
+    d.style.gridRow = String(row);
+    d.style.gridColumn = String(col);
+    d.textContent = teks;
+    d.title = teks === '57–71' ? 'Lantanida (La–Lu)' : 'Aktinida (Ac–Lr)';
+    ptable.appendChild(d);
+  };
+  tambahMarker(6, 3, '57–71');
+  tambahMarker(7, 3, '89–103');
+  for (const u of UNSUR.data) {
+    const pos = posisiUnsur(u.nomor);
+    if (!pos) continue;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `ptile c-${kelasUnsurDariKategori(u.kategori)}`;
+    b.dataset.nomor = String(u.nomor);
+    b.setAttribute('role', 'gridcell');
+    b.setAttribute('aria-selected', 'false');
+    b.setAttribute('aria-label', `${u.nama} (${u.simbol}), nomor atom ${u.nomor}, ${namaKategoriUnsur(u.kategori)}`);
+    b.title = `${u.nama} (${u.simbol}) · ${namaKategoriUnsur(u.kategori)} · massa ${teksAngkaUnsur(u.massa_atom)} u`;
+    b.style.gridRow = String(pos[0]);
+    b.style.gridColumn = String(pos[1]);
+    const nomor = document.createElement('span'); nomor.className = 'pt-nomor'; nomor.textContent = String(u.nomor);
+    const simbol = document.createElement('span'); simbol.className = 'pt-simbol'; simbol.textContent = u.simbol;
+    const nama = document.createElement('span'); nama.className = 'pt-nama'; nama.textContent = u.nama;
+    b.append(nomor, simbol, nama);
+    b.addEventListener('click', () => pilihUnsur(u.nomor));
+    ptable.appendChild(b);
+  }
+  UNSUR.siap = true;
+}
+function barisDetailUnsur(label, nilai, lebar) {
+  const row = document.createElement('div');
+  row.className = 'ud-row' + (lebar ? ' ud-lebar' : '');
+  const l = document.createElement('span'); l.textContent = label;
+  const v = document.createElement('strong'); v.textContent = nilai === '' || nilai === null || nilai === undefined ? '—' : String(nilai);
+  row.append(l, v);
+  return row;
+}
+function renderDetailUnsur(u) {
+  const box = $('unsur-detail');
+  if (!box) return;
+  box.innerHTML = '';
+  const kepala = document.createElement('div');
+  kepala.className = 'ud-kepala';
+  const kiri = document.createElement('div');
+  const nomor = document.createElement('div'); nomor.className = 'ud-nomor'; nomor.textContent = `Z = ${u.nomor}`;
+  const simbol = document.createElement('div'); simbol.className = 'ud-simbol'; simbol.textContent = u.simbol;
+  kiri.append(nomor, simbol);
+  const kanan = document.createElement('div');
+  const nama = document.createElement('h3'); nama.className = 'ud-nama'; nama.textContent = u.nama;
+  const kat = document.createElement('div'); kat.className = 'ud-kat'; kat.textContent = `${namaKategoriUnsur(u.kategori)} · ${u.fase || '—'}`;
+  kanan.append(nama, kat);
+  kepala.append(kiri, kanan);
+  box.appendChild(kepala);
+  const grid = document.createElement('div');
+  grid.className = 'ud-grid';
+  grid.append(
+    barisDetailUnsur('Nomor atom', String(u.nomor)),
+    barisDetailUnsur('Massa atom', `${teksAngkaUnsur(u.massa_atom)} u`),
+    barisDetailUnsur('Kategori', namaKategoriUnsur(u.kategori), true),
+    barisDetailUnsur('Fase (STP)', u.fase || '—'),
+    barisDetailUnsur('Kerapatan', `${teksAngkaUnsur(u.kerapatan_g_cm3)} g/cm³`),
+    barisDetailUnsur('Titik leleh', teksSuhuUnsur(u.titik_leleh_K), true),
+    barisDetailUnsur('Titik didih', teksSuhuUnsur(u.titik_didih_K), true),
+    barisDetailUnsur('Elektronegativitas', u.elektronegativitas === null || u.elektronegativitas === undefined ? '—' : `${teksAngkaUnsur(u.elektronegativitas)} (Pauling)`),
+    barisDetailUnsur('Tahun ditemukan', u.tahun_ditemukan || '—'),
+    barisDetailUnsur('Konfigurasi elektron', u.konfigurasi_elektron || '—', true),
+  );
+  box.appendChild(grid);
+  const meta = UNSUR.meta || {};
+  const sumber = document.createElement('p');
+  sumber.className = 'ud-sumber';
+  sumber.textContent = `Sumber: ${meta.sumber_nama || 'PubChem Periodic Table (NIH/NLM)'}${meta.sumber ? ' — ' + meta.sumber : ''} · Lisensi: ${meta.lisensi || 'PublicDomain'}${meta.diambil ? ' · diambil ' + meta.diambil : ''}.`;
+  box.appendChild(sumber);
+}
+function renderRingkasUnsur(u) {
+  const box = $('unsur-ringkas');
+  if (!box) return;
+  box.innerHTML = '';
+  if (!u) {
+    box.textContent = 'Data unsur belum dimuat. Jalankan make ui-data.';
+    return;
+  }
+  const strong = document.createElement('strong');
+  strong.textContent = `${u.simbol} · ${u.nama}`;
+  const teks = [
+    `Nomor atom: ${u.nomor} · ${namaKategoriUnsur(u.kategori)}`,
+    `Massa atom: ${teksAngkaUnsur(u.massa_atom)} u`,
+    `Kerapatan: ${teksAngkaUnsur(u.kerapatan_g_cm3)} g/cm³`,
+    `Titik leleh: ${u.titik_leleh_K === null || u.titik_leleh_K === undefined ? '—' : teksAngkaUnsur(u.titik_leleh_K) + ' K'}`,
+    'Sumber: PubChem (NIH), domain publik',
+  ].join('\n');
+  box.append(strong, document.createTextNode('\n' + teks));
+}
+function pilihUnsur(nomor, opsi) {
+  const u = UNSUR.peta.get(Number(nomor));
+  if (!u) return;
+  UNSUR.terpilih = u.nomor;
+  document.querySelectorAll('#ptable .ptile').forEach((el) => {
+    const aktif = Number(el.dataset.nomor) === u.nomor;
+    el.classList.toggle('selected', aktif);
+    el.setAttribute('aria-selected', aktif ? 'true' : 'false');
+    if (aktif && opsi && opsi.gulir && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+  renderDetailUnsur(u);
+  renderRingkasUnsur(u);
+}
+function terapkanFilterUnsur() {
+  const input = $('unsur-cari');
+  const q = (input ? input.value : '').trim().toLowerCase();
+  let pertama = null;
+  let jumlah = 0;
+  document.querySelectorAll('#ptable .ptile').forEach((el) => {
+    const u = UNSUR.peta.get(Number(el.dataset.nomor));
+    if (!u) return;
+    const cocok = !q || String(u.nomor) === q || u.simbol.toLowerCase().includes(q) || u.nama.toLowerCase().includes(q) || namaKategoriUnsur(u.kategori).toLowerCase().includes(q);
+    el.classList.toggle('dim', !cocok);
+    if (cocok) { jumlah += 1; if (!pertama) pertama = u; }
+  });
+  return { pertama, jumlah };
+}
+function bukaUnsurModal() {
+  const modal = $('unsur-modal');
+  if (!modal || !UNSUR.data.length) return;
+  renderUnsurTabel();
+  modal.classList.remove('hidden');
+  const target = UNSUR.terpilih || (UNSUR.peta.has(26) ? 26 : UNSUR.data[0].nomor);
+  pilihUnsur(target, { gulir: true });
+  const cari = $('unsur-cari');
+  if (cari) { cari.value = ''; terapkanFilterUnsur(); setTimeout(() => cari.focus(), 0); }
+}
+function tutupUnsurModal() {
+  const modal = $('unsur-modal');
+  if (!modal || modal.classList.contains('hidden')) return;
+  modal.classList.add('hidden');
+  const btn = $('btn-buka-unsur');
+  if (btn) btn.focus();
+}
+function muatUnsur(data, meta) {
+  UNSUR.data = Array.isArray(data) ? data.slice().sort((a, b) => Number(a.nomor) - Number(b.nomor)) : [];
+  UNSUR.meta = meta || null;
+  UNSUR.peta = new Map(UNSUR.data.map((u) => [Number(u.nomor), u]));
+  UNSUR.terpilih = null;
+  UNSUR.siap = false;
+  const ptable = $('ptable');
+  if (ptable) ptable.innerHTML = '';
+  const count = $('unsur-count');
+  if (count) count.textContent = String(UNSUR.data.length);
+  const btn = $('btn-buka-unsur');
+  if (btn) btn.disabled = !UNSUR.data.length;
+  if (!UNSUR.data.length) {
+    renderRingkasUnsur(null);
+    return;
+  }
+  const awal = UNSUR.peta.has(26) ? 26 : UNSUR.data[0].nomor;
+  UNSUR.terpilih = awal;
+  const u = UNSUR.peta.get(awal);
+  renderRingkasUnsur(u);
+}
+function pasangUnsurUI() {
+  const btn = $('btn-buka-unsur');
+  const close = $('unsur-close');
+  const modal = $('unsur-modal');
+  const cari = $('unsur-cari');
+  if (btn) btn.addEventListener('click', bukaUnsurModal);
+  if (close) close.addEventListener('click', tutupUnsurModal);
+  if (modal) modal.addEventListener('pointerdown', (e) => { if (e.target === modal) tutupUnsurModal(); });
+  if (cari) {
+    cari.addEventListener('input', terapkanFilterUnsur);
+    cari.addEventListener('search', terapkanFilterUnsur);
+    cari.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const { pertama } = terapkanFilterUnsur();
+      if (pertama) pilihUnsur(pertama.nomor, { gulir: true });
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const m = $('unsur-modal');
+    if (m && !m.classList.contains('hidden')) tutupUnsurModal();
+  });
+}
+
+// ---------- Fase 7: Community Plugin & Referensi Barang ----------
+function registryDaftar() {
+  return (PLUGIN.registry && Array.isArray(PLUGIN.registry.plugin)) ? PLUGIN.registry.plugin : [];
+}
+function pluginDef(id) {
+  return registryDaftar().find((p) => p.id === id) || null;
+}
+function pluginAktif(id) {
+  return PLUGIN.aktif[id] === true;
+}
+function simpanStatusPlugin() {
+  const m = {};
+  for (const p of registryDaftar()) m[p.id] = PLUGIN.aktif[p.id] === true;
+  tulisPenyimpanan(PLUGIN_KEY, m);
+}
+function bersihkanPlugin(id) {
+  PLUGIN.efek = PLUGIN.efek.filter((x) => x.pluginId !== id);
+  PLUGIN.simulasi = PLUGIN.simulasi.filter((x) => x.pluginId !== id);
+  PLUGIN.referensi = PLUGIN.referensi.filter((x) => x.pluginId !== id);
+  delete PLUGIN.modul[id];
+}
+function validasiDefinisiSimulasi(pluginId, d) {
+  if (!d || typeof d !== 'object') throw new Error('definisi simulasi tidak valid');
+  const sid = String(d.id || '');
+  if (!/^[a-z0-9][a-z0-9_-]{1,39}$/i.test(sid)) throw new Error(`id simulasi tidak valid: "${sid}"`);
+  if (sid === 'standar') throw new Error('id simulasi "standar" dicadangkan');
+  if (PLUGIN.simulasi.some((m) => m.id === sid)) throw new Error(`id simulasi ganda: ${sid}`);
+  if (typeof d.gaya !== 'function') throw new Error(`simulasi ${sid} tidak punya fungsi gaya()`);
+  const defaults = {};
+  if (d.defaults && typeof d.defaults === 'object') {
+    for (const k of ['gravity', 'attractor', 'count']) {
+      const v = Number(d.defaults[k]);
+      if (Number.isFinite(v)) defaults[k] = v;
+    }
+  }
+  if (d.params !== undefined && !Array.isArray(d.params)) throw new Error(`params simulasi ${sid} harus array`);
+  const params = [];
+  const kunci = new Set();
+  for (const p of d.params || []) {
+    if (!p || typeof p !== 'object') throw new Error(`parameter simulasi ${sid} tidak valid`);
+    const key = String(p.key || '');
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]{0,31}$/.test(key)) throw new Error(`kunci parameter tidak valid: "${key}"`);
+    if (kunci.has(key)) throw new Error(`kunci parameter ganda: ${key}`);
+    kunci.add(key);
+    const min = Number(p.min), max = Number(p.max), step = Number(p.step), nilai = Number(p.value);
+    if (![min, max, step].every(Number.isFinite) || min >= max || step <= 0) {
+      throw new Error(`rentang parameter ${key} tidak valid (min < maks, step > 0)`);
+    }
+    params.push({
+      key,
+      label: String(p.label || key).slice(0, 60),
+      min, max, step,
+      value: Number.isFinite(nilai) ? Math.max(min, Math.min(max, nilai)) : min,
+    });
+  }
+  let warna = null;
+  if (Array.isArray(d.warna)) {
+    warna = d.warna
+      .filter((c) => Array.isArray(c) && c.length >= 3)
+      .slice(0, 8)
+      .map((c) => [c[0], c[1], c[2]].map((v) => Math.max(0, Math.min(1, Number(v) || 0))));
+    if (!warna.length) warna = null;
+  }
+  return {
+    id: sid,
+    nama: String(d.nama || sid).slice(0, 80),
+    deskripsi: String(d.deskripsi || '').slice(0, 400),
+    defaults, params, arcs: !!d.arcs, warna, gaya: d.gaya, pluginId,
+  };
+}
+function buatApiPlugin(pluginId) {
+  return {
+    registerEffect(def) {
+      if (!def || typeof def !== 'object') throw new Error('definisi efek tidak valid');
+      const id = String(def.id || '');
+      if (!/^[a-z0-9][a-z0-9_-]{1,39}$/i.test(id)) throw new Error(`id efek tidak valid: "${id}"`);
+      if (typeof def.render !== 'function') throw new Error(`efek ${id} tidak punya fungsi render()`);
+      if (PLUGIN.efek.some((e) => e.id === id)) throw new Error(`id efek ganda: ${id}`);
+      PLUGIN.efek.push(Object.assign({}, def, { id, nama: String(def.nama || id).slice(0, 80), pluginId }));
+    },
+    registerSimulation(def) {
+      PLUGIN.simulasi.push(validasiDefinisiSimulasi(pluginId, def));
+    },
+    registerReference(def) {
+      if (!def || typeof def !== 'object') throw new Error('definisi referensi tidak valid');
+      const id = String(def.id || '');
+      if (!/^[a-z0-9][a-z0-9_-]{1,47}$/i.test(id)) throw new Error(`id referensi tidak valid: "${id}"`);
+      if (PLUGIN.referensi.some((r) => r.id === id)) throw new Error(`id referensi ganda: ${id}`);
+      validasiGrafJson(grafDariReferensi(def));
+      PLUGIN.referensi.push({
+        id,
+        nama: String(def.nama || id).slice(0, 80),
+        kategori: String(def.kategori || 'Umum').slice(0, 40),
+        ringkas: String(def.ringkas || '').slice(0, 300),
+        spesifikasi: Array.isArray(def.spesifikasi) ? def.spesifikasi.map((s) => String(s).slice(0, 120)).slice(0, 12) : [],
+        sumber: String(def.sumber || '').slice(0, 240),
+        graf: def.graf,
+        pluginId,
+      });
+    },
+  };
+}
+async function aktifkanPlugin(id) {
+  const p = pluginDef(id);
+  if (!p) throw new Error(`plugin "${id}" tidak ada di registry`);
+  if (!/^\.\/community\/plugins\/[A-Za-z0-9._-]+\.js$/.test(String(p.berkas || ''))) {
+    throw new Error('jalur berkas plugin tidak diizinkan (harus ./community/plugins/*.js)');
+  }
+  bersihkanPlugin(id);
+  try {
+    const url = new URL(p.berkas, import.meta.url).href;
+    const mod = await import(url);
+    const def = mod && (mod.default || mod);
+    if (!def || typeof def.aktifkan !== 'function') throw new Error('modul tidak mengekspor default.aktifkan(api)');
+    await def.aktifkan(buatApiPlugin(id));
+    PLUGIN.modul[id] = def;
+    PLUGIN.aktif[id] = true;
+    delete PLUGIN.galat[id];
+    simpanStatusPlugin();
+  } catch (e) {
+    bersihkanPlugin(id);
+    PLUGIN.aktif[id] = false;
+    PLUGIN.galat[id] = e && e.message ? e.message : String(e);
+    simpanStatusPlugin();
+    throw e;
+  }
+}
+async function nonaktifkanPlugin(id) {
+  const modeTerdampak = PLUGIN.simulasi.some((m) => m.pluginId === id && m.id === SIM.modeId);
+  bersihkanPlugin(id);
+  delete PLUGIN.galat[id];
+  PLUGIN.aktif[id] = false;
+  simpanStatusPlugin();
+  if (modeTerdampak) pilihModeSim('standar');
+  else segarkanModeSim();
+  const ed = $('graph-editor');
+  if (ed && !ed.classList.contains('hidden')) renderGraf();
+  renderKomunitasUI();
+}
+async function ubahStatusPlugin(id, aktifkan) {
+  if (PLUGIN.sibuk[id]) return;
+  const p = pluginDef(id);
+  PLUGIN.sibuk[id] = true;
+  renderKomunitasUI();
+  try {
+    if (aktifkan) {
+      await aktifkanPlugin(id);
+      segarkanModeSim();
+      const ed = $('graph-editor');
+      if (ed && !ed.classList.contains('hidden')) renderGraf();
+    } else {
+      await nonaktifkanPlugin(id);
+    }
+  } catch (e) {
+    showToast({
+      kode: 'E_PLUGIN',
+      pesan: `Plugin "${p ? p.nama : id}" gagal ${aktifkan ? 'diaktifkan' : 'dinonaktifkan'}: ${e && e.message ? e.message : e}`,
+      saran: 'Periksa berkas plugin di ui/community/plugins/ atau nonaktifkan plugin tersebut.',
+    });
+  } finally {
+    delete PLUGIN.sibuk[id];
+    renderKomunitasUI();
+  }
+}
+function renderKomunitasUI() {
+  const ul = $('plugin-list');
+  const daftar = registryDaftar();
+  if (ul) {
+    ul.innerHTML = '';
+    if (!daftar.length) {
+      const li = document.createElement('li');
+      li.className = 'referensi-kosong';
+      li.textContent = 'Registry plugin belum tersedia. Jalankan make ui-data.';
+      ul.appendChild(li);
+    }
+    for (const p of daftar) {
+      const aktif = pluginAktif(p.id);
+      const sibuk = !!PLUGIN.sibuk[p.id];
+      const li = document.createElement('li');
+      li.className = 'plugin-item' + (aktif ? ' on' : '');
+      const head = document.createElement('div');
+      head.className = 'plugin-head';
+      const kiri = document.createElement('div');
+      const nama = document.createElement('span');
+      nama.className = 'plugin-name';
+      nama.textContent = p.nama || p.id;
+      const meta = document.createElement('span');
+      meta.className = 'plugin-meta';
+      const nSim = PLUGIN.simulasi.filter((x) => x.pluginId === p.id).length;
+      const nRef = PLUGIN.referensi.filter((x) => x.pluginId === p.id).length;
+      const nEfek = PLUGIN.efek.filter((x) => x.pluginId === p.id).length;
+      let teksMeta = `${p.versi || '—'} · ${p.penulis || '—'}`;
+      if (aktif) teksMeta += ` · ${nSim} simulasi · ${nRef} referensi · ${nEfek} efek`;
+      meta.textContent = teksMeta;
+      kiri.append(nama, meta);
+      const tombol = document.createElement('button');
+      tombol.type = 'button';
+      tombol.className = 'plugin-toggle';
+      tombol.setAttribute('role', 'switch');
+      tombol.setAttribute('aria-checked', aktif ? 'true' : 'false');
+      tombol.setAttribute('aria-label', `${aktif ? 'Nonaktifkan' : 'Aktifkan'} plugin ${p.nama || p.id}`);
+      tombol.title = `${aktif ? 'Nonaktifkan' : 'Aktifkan'} plugin ${p.nama || p.id}`;
+      tombol.disabled = sibuk;
+      if (sibuk) tombol.setAttribute('aria-busy', 'true');
+      tombol.addEventListener('click', () => { ubahStatusPlugin(p.id, !pluginAktif(p.id)); });
+      head.append(kiri, tombol);
+      li.appendChild(head);
+      const badges = document.createElement('div');
+      badges.className = 'plugin-badges';
+      for (const kat of Array.isArray(p.kategori) ? p.kategori : []) {
+        const b = document.createElement('span');
+        b.className = 'plugin-badge' + (String(kat).toLowerCase() === 'efek' ? ' listrik' : '');
+        b.textContent = String(kat);
+        badges.appendChild(b);
+      }
+      li.appendChild(badges);
+      const desc = document.createElement('p');
+      desc.className = 'plugin-desc';
+      desc.textContent = p.deskripsi || '';
+      li.appendChild(desc);
+      if (PLUGIN.galat[p.id]) {
+        const err = document.createElement('p');
+        err.className = 'plugin-error';
+        err.textContent = `Gagal dimuat: ${PLUGIN.galat[p.id]}`;
+        li.appendChild(err);
+      }
+      ul.appendChild(li);
+    }
+  }
+  const count = $('komunitas-count');
+  if (count) {
+    const aktifN = daftar.filter((p) => pluginAktif(p.id)).length;
+    count.textContent = `${aktifN}/${daftar.length} aktif`;
+  }
+  const refBox = $('referensi-list');
+  if (refBox) {
+    refBox.innerHTML = '';
+    const refs = PLUGIN.referensi;
+    const refCount = $('referensi-count');
+    if (refCount) refCount.textContent = `${refs.length} item`;
+    if (!refs.length) {
+      const kosong = document.createElement('div');
+      kosong.className = 'referensi-kosong';
+      kosong.textContent = 'Belum ada referensi barang. Aktifkan plugin referensi di atas.';
+      refBox.appendChild(kosong);
+    }
+    for (const ref of refs) {
+      const item = document.createElement('div');
+      item.className = 'ref-item';
+      item.title = ref.sumber || ref.nama;
+      const head = document.createElement('div');
+      head.className = 'ref-head';
+      const nama = document.createElement('span');
+      nama.className = 'ref-nama';
+      nama.textContent = ref.nama;
+      const kat = document.createElement('span');
+      kat.className = 'ref-kat';
+      kat.textContent = ref.kategori;
+      head.append(nama, kat);
+      item.appendChild(head);
+      if (ref.ringkas) {
+        const p = document.createElement('p');
+        p.className = 'ref-ringkas';
+        p.textContent = ref.ringkas;
+        item.appendChild(p);
+      }
+      if (ref.spesifikasi.length) {
+        const ulSpec = document.createElement('ul');
+        ulSpec.className = 'ref-specs';
+        for (const s of ref.spesifikasi) {
+          const liSpec = document.createElement('li');
+          liSpec.textContent = s;
+          ulSpec.appendChild(liSpec);
+        }
+        item.appendChild(ulSpec);
+      }
+      const tambah = document.createElement('button');
+      tambah.type = 'button';
+      tambah.className = 'btn btn-small ref-add';
+      tambah.textContent = 'Tambah ke Graf';
+      tambah.setAttribute('aria-label', `Tambahkan referensi ${ref.nama} ke Graf Node`);
+      tambah.title = `Muat preset ${ref.nama} ke editor Graf Node`;
+      tambah.addEventListener('click', () => muatReferensiKeGraf(ref));
+      item.appendChild(tambah);
+      refBox.appendChild(item);
+    }
+  }
+}
+async function muatRegistry(reg) {
+  PLUGIN.registry = (reg && typeof reg === 'object') ? reg : { versi: '', plugin: [] };
+  PLUGIN.aktif = {};
+  PLUGIN.modul = {};
+  PLUGIN.efek = [];
+  PLUGIN.simulasi = [];
+  PLUGIN.referensi = [];
+  PLUGIN.galat = {};
+  PLUGIN.sibuk = {};
+  const tersimpan = bacaPenyimpanan(PLUGIN_KEY) || {};
+  for (const p of registryDaftar()) {
+    PLUGIN.aktif[p.id] = typeof tersimpan[p.id] === 'boolean' ? tersimpan[p.id] : !!p.aktif_bawaan;
+  }
+  renderKomunitasUI();
+  for (const p of registryDaftar()) {
+    if (!PLUGIN.aktif[p.id]) continue;
+    try { await aktifkanPlugin(p.id); } catch (_) { /* galat disimpan untuk ditampilkan di kartu plugin */ }
+  }
+  renderKomunitasUI();
+  segarkanModeSim();
+  const ed = $('graph-editor');
+  if (ed && !ed.classList.contains('hidden')) renderGraf();
+}
+
 // ---------- inisialisasi ----------
 async function muatDataStatis() {
   try {
     const r = await fetch('./data.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const d = await r.json();
     renderSkills(d.skill || []);
     renderMaterials(d.material || []);
+    muatUnsur(d.unsur || [], d.unsur_meta || null);
+    await muatRegistry(d.registry || null);
   } catch (e) {
-    showError({ kode: 'E_DATA', pesan: 'Gagal memuat data.json', saran: 'Jalankan make ui-data.' });
+    showError(e);
   }
 }
 
 async function init() {
+  // iOS Safari hanya mengaktifkan :active saat ada listener sentuh.
+  document.addEventListener('touchstart', () => {}, { passive: true });
   pasangTataLetak();
   initTiga();
   pasangTabKiri();
   pasangTabSeluler();
+  pasangModeTampilan();
+  pasangGrafNode();
+  pasangSimulasiUI();
+  pasangUnsurUI();
   pasangPengaturan();
   pasangAgenUI();
   pasangKontrolTampilan();
@@ -2165,6 +4295,14 @@ async function init() {
     state: app,
     muatDesain: (p) => muatDesain(p),
     generate: aksiGenerate,
+    graf: GRAF,
+    sim: SIM,
+    plugin: PLUGIN,
+    unsur: UNSUR,
+    buatKodeAlirGraf,
+    imporTeksGraf,
+    eksporGrafJson,
+    pilihUnsur,
   };
 }
 
