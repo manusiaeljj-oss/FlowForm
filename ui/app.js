@@ -1796,6 +1796,7 @@ function bersihkanTandaAgen() {
   terapkanTandaAgen();
 }
 function catatPerubahanAgen(paramsLama, paramsBaru, desain) {
+  if (app.agen.mengurungkan) return [];
   const petaLama = new Map((paramsLama || []).map((p) => [p.nama, Number(p.nilai)]));
   const berubah = [];
   for (const p of paramsBaru || []) {
@@ -1814,7 +1815,7 @@ function mulaiPantau() {
     if (!app.desain || app.sibuk || app.dragging || document.hidden || app.agen.mengurungkan) return;
     try {
       const p = await apiGet(`/api/pantau?desain=${encodeURIComponent(app.desain)}`);
-      if (!p.ok) return;
+      if (!p.ok || app.agen.mengurungkan) return;
       if ((p.mtime && p.mtime !== app.mtime) || (p.ukuran && p.ukuran !== app.ukuran)) {
         const fokus = document.activeElement && document.activeElement.closest && document.activeElement.closest('.param-number');
         if (fokus) {
@@ -1832,6 +1833,7 @@ function mulaiPantau() {
         try {
           const paramsLama = app.params.slice();
           const data = pastikanOk(await apiGet(`/api/param?desain=${encodeURIComponent(app.desain)}`));
+          if (app.agen.mengurungkan) { app.sibuk = false; showBusy(false); return; }
           app.params = data.params || [];
           app.sumber = data.sumber || '';
           app.mtime = data.mtime;
@@ -1966,6 +1968,8 @@ async function urungkanAgen() {
     const r = await apiPost('/api/agen/urungkan', { desain: d.desain, hash_diharapkan: app.hash });
     pastikanOk(r);
     bersihkanTandaAgen();
+    // tunggu muat-ulang pratinjau yang mungkin masih berjalan selesai dulu
+    for (let i = 0; i < 1200 && app.sibuk; i++) await new Promise((res) => setTimeout(res, 50));
     await muatDesain(app.desain);
   } catch (e) {
     if (e.kode === 'E_KONFLIK') {

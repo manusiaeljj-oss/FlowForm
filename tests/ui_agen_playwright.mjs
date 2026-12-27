@@ -111,8 +111,18 @@ try {
   await page.waitForFunction(() => /36,5/.test(document.getElementById('nilai-radius_badan').value), null, { timeout: 180000 });
   const pulih = fs.readFileSync(berkas, 'utf8');
   if (pulih !== asli) throw new Error('berkas tidak pulih persis setelah Urungkan');
-  const bannerHidden = await page.evaluate(() => document.getElementById('agen-banner').classList.contains('hidden'));
-  if (!bannerHidden) throw new Error('banner agen masih tampil setelah Urungkan');
+  try {
+    await page.waitForFunction(() => document.getElementById('agen-banner').classList.contains('hidden'), null, { timeout: 20000 });
+  } catch (e) {
+    const dbg = await page.evaluate(() => ({
+      cls: document.getElementById('agen-banner').className,
+      teks: document.getElementById('agen-banner-teks').textContent,
+      agen: window.__flowform && window.__flowform.state ? window.__flowform.state.agen : null,
+      sibuk: window.__flowform && window.__flowform.state ? window.__flowform.state.sibuk : null,
+      mtime: window.__flowform && window.__flowform.state ? window.__flowform.state.mtime : null,
+    }));
+    throw new Error('banner agen masih tampil setelah Urungkan: ' + JSON.stringify(dbg));
+  }
 
   // lebar 1440
   await page.setViewportSize({ width: 1440, height: 900 });

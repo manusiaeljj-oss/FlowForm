@@ -1,7 +1,7 @@
 # KEAMANAN — Server MCP & agen Flowform (Fase 3)
 
-Status: **draf berjalan** (F3.0; dilengkapi seiring F3.1–F3.7). Dokumen ini
-jujur tentang batas pertahanan; jangan menganggap MCP sebagai sandbox.
+Status: **berlaku untuk Fase 3** (F3.0–F3.7). Dokumen ini jujur tentang
+batas pertahanan; jangan menganggap MCP sebagai sandbox.
 
 ## Model ancaman
 
@@ -91,3 +91,16 @@ unicode aneh/terlalu panjang, >256 KiB, ekstensi terlarang, direktori
 terlarang, `.alir` dengan `ekstern`/`unchecked`/`baca_file`, `hash_diharapkan`
 tidak cocok, penulisan bersamaan, batas waktu/sumber daya, dan memastikan
 tidak ada berkas di luar proyek yang berubah.
+
+## Catatan implementasi (F3.1–F3.7)
+
+- `setrlimit`: `RLIMIT_CPU` = batas waktu + 5 dtk; `RLIMIT_AS` = 4 GiB
+  (bukan 1 GiB karena linker bionic Android/Termux memetakan shadow CFI besar
+  dan abort bila batas terlalu kecil); `RLIMIT_FSIZE` = 256 MiB.
+- `flowform mcp` memeriksa `poll()` stdin saat menunggu anak; `POLLHUP` tanpa
+  data tersisa menghentikan grup anak dan server keluar bersih.
+- Uji: `tests/mcp/keamanan.py`, `uji_03b_batas.py`, `fuzz_rpc.py` (termasuk
+  ASan/UBSan via `sh tests/mcp/run.sh --asan`), `uji_04_tulis.py`,
+  `uji_05_agen.py`, dan `tests/ui_agen_playwright.mjs`.
+- Batas yang diketahui: penyaring modul murni hanya leksikal; `bin/flowform`
+  tetap kompiler tepercaya; tidak ada otentikasi pada transport stdio lokal.
