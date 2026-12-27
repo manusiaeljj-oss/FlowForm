@@ -96,6 +96,8 @@ def main():
         st, hdr, raw = req(base, "GET", "/style.css")
         assert st == 200 and b"--accent" in raw
         assert b"fonts/Inter-Regular.ttf" in raw and b"fonts/JetBrainsMono-Regular.ttf" in raw, "style.css harus memuat font lokal"
+        for warna_tombol in (b"#24272E", b"#353942", b"#E2E8F0", b"#2563EB", b"#1D4ED8", b"#3B82F6"):
+            assert warna_tombol in raw, ("gaya tombol sekunder/utama hilang", warna_tombol)
         assert b"fonts.googleapis.com" not in req(base, "GET", "/")[2], "index.html tidak boleh memuat Google Fonts"
         for font_name in ("Inter-Regular.ttf", "Inter-SemiBold.ttf", "JetBrainsMono-Regular.ttf"):
             st, hdr, raw = req(base, "GET", "/fonts/" + font_name)
@@ -103,11 +105,16 @@ def main():
             assert "font/ttf" in hdr.get("Content-Type", "").lower(), (font_name, hdr.get("Content-Type"))
         html = req(base, "GET", "/")[2]
         assert b'id="pane-chat"' in html and b'id="chat-config"' in html and b'id="chat-form"' in html, "panel chat BYOK hilang"
+        assert b"panel-copy" not in html and b'id="sim-desc"' not in html, "paragraf deskripsi panjang panel kiri masih ada"
+        assert html.count(b"btn-primary") == 1 and b'class="btn btn-primary" id="btn-generate"' in html, "btn-primary hanya untuk Generate Mesh"
         st, hdr, raw = req(base, "GET", "/app.js")
         assert st == 200 and b"three.module.min.js" in raw and b"/api/graf" in raw
         assert b"./sim-inti.js" in raw and b"langkahPartikel" in raw, "app.js harus memakai ui/sim-inti.js"
         assert b"flowform.byok.v1" in raw and b"/chat/completions" in raw, "klien BYOK chat hilang dari app.js"
         assert b"/api/bahan" in raw and b"parseAksiChat" in raw and b"eksekusiAksiChat" in raw, "eksekusi aksi desain chat hilang dari app.js"
+        assert b"CLAY_3D" in raw and b"0x9CA3AF" in raw, "clay shading Artistik hilang dari app.js"
+        assert b"rgba(22, 24, 29, 0.706)" in raw and b"#2D3139" in raw, "gaya kotak label dimensi T/P/L lama"
+        assert b"formatLabelParam" in raw and b"perbaruiLabelDimensi" in raw, "humanizer label / offset label dimensi hilang"
         st, hdr, raw = req(base, "GET", "/sim-inti.js")
         assert st == 200 and b"export function langkahPartikel" in raw and "javascript" in hdr.get("Content-Type", "").lower(), (st, hdr)
         assert b'id="graph-apply"' in req(base, "GET", "/")[2], "tombol Terapkan ke Kanvas hilang"

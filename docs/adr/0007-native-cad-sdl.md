@@ -144,3 +144,25 @@ Nilai parameter disimpan sebagai integer fixed-point **mili-mm**
 - Font Inter/JetBrains Mono tetap lokal di `native/assets/fonts/` (stb_truetype).
   Uji `unit_ui.alir` menjadi 55 cek; render GLES3 nyata via Xvfb menghasilkan
   `artifacts/native/frame-1280x800.png`.
+
+## Catatan implementasi Rev22 (2026-12-27)
+
+- **Clay shading**: shader `FS3D` tidak lagi memetakan normal ke RGB pastel;
+  permukaan solid memakai clay matte `#9CA3AF` dengan Half-Lambert dari key
+  statis `(0.55, 0.75, 0.35)` dan rim statis `(-0.60, 0.40, -0.68)` (tanpa
+  warna pelangi). Grid/wireframe/flat tetap memakai `u_warna` + `u_terang`.
+- **Tombol**: helper `tombol(...)` sekunder `#24272E` / tepi `#353942` / teks
+  `#E2E8F0` untuk Reset, Export, resolusi; `tombol_utama(...)` biru `#2563EB`
+  (hover `#1D4ED8`, tepi `#3B82F6`, teks `#FFFFFF`) hanya untuk Generate Mesh.
+- **Humanizer label**: `format_label_param(teks)` murni Alir (iterasi byte
+  `byte_teks`, `_` 95 → spasi 32, kapitalisasi huruf pertama/after space)
+  dipakai di baris Parametric Inspector dan daftar parameter Explorer.
+- **Panel kiri**: catatan deskriptif di panel Modul Murni dihapus; hanya judul,
+  data, dan metrik. Paragraf deskripsi panjang di panel web Graf Node, Unsur
+  Periodik, dan Simulasi VFX juga dihapus; label panel diseragamkan ke Bahasa
+  Indonesia (Pemikat, Lewati, Simpul/Koneksi/Dilewati/Keluaran).
+- **Label dimensi web**: kotak T/P/L memakai latar `#16181D` alpha 180
+  (`rgba(22,24,29,0.706)`) + tepi `#2D3139`, berjangkar di sudut proyeksi
+  bounding box dengan offset layar 7px keluar (`perbaruiLabelDimensi`).
+- **Bukti**: `FLOWFORM_XVFB=1 sh native/tests/smoke.sh` lulus dengan 60 cek
+  unit UI + render GLES3 nyata; `sh tests/ui.sh` lulus.

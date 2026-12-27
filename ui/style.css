@@ -774,11 +774,11 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
   justify-content: center;
   gap: 6px;
   padding: 0 10px;
-  background: #25282E;
-  border: 1px solid #3A3F4A;
+  background: #24272E;
+  border: 1px solid #353942;
   border-radius: 2px;
   box-shadow: none;
-  color: var(--text-primary);
+  color: #E2E8F0;
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
@@ -790,12 +790,12 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
     color var(--press-hover-out) var(--ease-smooth-out);
 }
 .btn .icon { width: 13px; height: 13px; }
-.btn:hover:not(:disabled) { background: #2E323B; border-color: #5A606B; color: #FFFFFF; }
+.btn:hover:not(:disabled) { background: #2D3139; border-color: #454C59; color: #FFFFFF; }
 .btn:active:not(:disabled) { background: #1D1F23; }
 .btn:disabled { opacity: 0.5; }
-.btn-primary { background: #FFFFFF; border-color: #FFFFFF; box-shadow: none; color: #16171A; font-weight: 600; }
-.btn-primary:hover:not(:disabled) { background: #E8EAED; border-color: #E8EAED; color: #16171A; }
-.btn-primary:active:not(:disabled) { background: #C9CDD4; border-color: #C9CDD4; color: #16171A; }
+.btn-primary { background: #2563EB; border-color: #3B82F6; box-shadow: none; color: #FFFFFF; font-weight: 600; }
+.btn-primary:hover:not(:disabled) { background: #1D4ED8; border-color: #3B82F6; color: #FFFFFF; }
+.btn-primary:active:not(:disabled) { background: #1E40AF; border-color: #3B82F6; color: #FFFFFF; }
 .graph-toolbar .btn { font-weight: 500; }
 .btn-ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--text-muted); }
 .btn-ghost:hover:not(:disabled) { background: #25282E; border-color: transparent; color: var(--text-primary); }
@@ -1650,11 +1650,7 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
 /* =====================================================================
    Houdini-style Node Graph + Particle VFX
    ===================================================================== */
-.panel-copy { margin: 0 0 10px; padding: 10px 12px 0; font-size: 11.5px; line-height: 1.45; color: var(--text-muted); }
-.panel-copy code { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-secondary); }
-
 .graf-panel, .sim-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
-.graf-panel .panel-copy, .sim-panel .panel-copy { padding: 0; margin: 0 0 2px; }
 .graf-panel .btn, .sim-actions .btn { width: 100%; }
 .graf-summary { border-top: 1px solid #2E323B; padding-top: 8px; font-family: var(--font-mono); font-size: 10px; line-height: 1.6; color: var(--text-muted); white-space: pre-wrap; }
 
@@ -1732,20 +1728,19 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
 .graph-toolbar .btn {
   height: 26px;
   padding: 0 8px;
-  background: #25282E;
-  border-color: #3A3F4A;
+  background: #24272E;
+  border-color: #353942;
+  color: #E2E8F0;
   font-family: var(--font-sans);
   font-size: 11px;
 }
-.graph-toolbar .btn:hover:not(:disabled) { background: #2E323B; border-color: #4A505C; color: #FFFFFF; }
+.graph-toolbar .btn:hover:not(:disabled) { background: #2D3139; border-color: #454C59; color: #FFFFFF; }
 .graph-toolbar .btn[aria-pressed="true"] {
   background: #2E323B;
   border-color: #A3A3A3;
   color: #FFFFFF;
   box-shadow: inset 0 -2px 0 #FFFFFF;
 }
-.graph-toolbar .btn-primary { background: #FFFFFF; border-color: #FFFFFF; color: #16171A; }
-.graph-toolbar .btn-primary:hover:not(:disabled) { background: #E8EAED; border-color: #E8EAED; color: #16171A; }
 .graph-sep { width: 1px; height: 20px; margin: 0 4px; background: #2E323B; }
 .graph-spacer { flex: 1 1 auto; }
 .graph-status {
@@ -1791,7 +1786,7 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
 }
 
 .graph-props { flex: none; max-height: 190px; overflow: auto; padding: 8px 12px; border-bottom: 1px solid #2E323B; display: flex; flex-direction: column; gap: 5px; }
-.graph-props:empty::before { content: "Pilih node untuk mengedit parameter."; font-family: var(--font-sans); font-size: 11px; color: var(--text-faint); }
+.graph-props:empty::before { content: "Pilih simpul untuk mengedit parameter."; font-family: var(--font-sans); font-size: 11px; color: var(--text-faint); }
 .graph-prop { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; gap: 6px; font-family: var(--font-sans); font-size: 11px; color: var(--text-secondary); }
 .graph-prop input { width: 100%; height: 24px; padding: 0 6px; background: #25282E; border: 1px solid #3A3F4A; border-radius: 2px; color: #FFFFFF; font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
 .graph-prop input:focus { outline: none; border-color: #A3A3A3; }
@@ -1839,7 +1834,6 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
 
 /* ---------- Unsur periodik ---------- */
 .unsur-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
-.unsur-panel .panel-copy { padding: 0; margin: 0; }
 .unsur-ringkas { border-top: 1px solid #2E323B; padding-top: 8px; font-size: 10.5px; line-height: 1.55; color: var(--text-muted); font-family: var(--font-mono); white-space: pre-wrap; }
 .unsur-ringkas strong { color: #F4F5F7; font-family: var(--font-ui); font-size: 12px; }
 
@@ -1898,7 +1892,6 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
 
 /* ---------- Community plugins gaya Obsidian ---------- */
 .komunitas-panel { display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 12px; min-width: 0; }
-.komunitas-panel .panel-copy { padding: 0 2px; margin: 0; }
 
 .komunitas-trust {
   display: flex; align-items: flex-start; gap: 7px; min-width: 0;

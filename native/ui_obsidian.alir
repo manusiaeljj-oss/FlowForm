@@ -33,9 +33,13 @@ state WARNA_IKON: int = 10724259;         # #A3A3A3 (state istirahat)
 state WARNA_ANGKA: int = 16777215;        # #FFFFFF
 state WARNA_UNIT: int = 10133933;         # #9AA1AD
 state WARNA_INPUT: int = 2435118;         # #25282E
-state WARNA_TOMBOL: int = 3289650;        # #323232
-state WARNA_TOMBOL_AKTIF: int = 4013373;  # #3D3D3D
-state WARNA_TOMBOL_GARIS: int = 4539717;  # #454545
+state WARNA_TOMBOL: int = 2369326;            # #24272E (sekunder)
+state WARNA_TOMBOL_HOVER: int = 2961721;      # #2D3139
+state WARNA_TOMBOL_GARIS: int = 3488066;      # #353942
+state WARNA_TOMBOL_TEKS: int = 14870768;      # #E2E8F0
+state WARNA_TOMBOL_UTAMA: int = 2450411;      # #2563EB (aksi utama)
+state WARNA_TOMBOL_UTAMA_HOVER: int = 1920728;# #1D4ED8
+state WARNA_TOMBOL_UTAMA_GARIS: int = 3900150;# #3B82F6
 state WARNA_SCRUB: int = 2500134;         # #262626
 state WARNA_SCRUB_FILL: int = 3817548;    # #3A404C
 state WARNA_TINTA_AKSEN: int = 15395562;  # #EAEAEA
@@ -176,6 +180,42 @@ fungsi ui_bingkai(x: int, y: int, w: int, h: int, warna: int) -> int {
     gambar_kotak(x, y + h - 1, w, 1, warna);
     gambar_kotak(x, y, 1, h, warna);
     gambar_kotak(x + w - 1, y, 1, h, warna);
+    kembali 0;
+}
+
+# ---------------------------------------------------------------------
+# Tombol aksi: sekunder (tombol) dan aksi utama (tombol_utama).
+# tombol_utama hanya dipakai untuk Generate Mesh.
+# ---------------------------------------------------------------------
+fungsi tombol(x: int, y: int, w: int, h: int, label: teks, px: int, font: int) -> int {
+    state bg: int = WARNA_TOMBOL;
+    state garis: int = WARNA_TOMBOL_GARIS;
+    state tinta: int = WARNA_TOMBOL_TEKS;
+    jika (cek_interaksi_rect(x, y, w, h) == 1) {
+        bg = WARNA_TOMBOL_HOVER;
+        garis = WARNA_AKSEN_GARIS;
+        tinta = WARNA_AKTIF;
+    }
+    gambar_kotak(x, y, w, h, bg);
+    ui_bingkai(x, y, w, h, garis);
+    jika (panjang(label) > 0) {
+        gambar_teks(x + w / 2, ui_teks_y(y, h, px), label, px, tinta, K_RATA_TENGAH, font);
+    }
+    kembali 0;
+}
+
+fungsi tombol_utama(x: int, y: int, w: int, h: int, label: teks, px: int, font: int) -> int {
+    state bg: int = WARNA_TOMBOL_UTAMA;
+    state garis: int = WARNA_TOMBOL_UTAMA_GARIS;
+    state tinta: int = WARNA_PUTIH;
+    jika (cek_interaksi_rect(x, y, w, h) == 1) {
+        bg = WARNA_TOMBOL_UTAMA_HOVER;
+    }
+    gambar_kotak(x, y, w, h, bg);
+    ui_bingkai(x, y, w, h, garis);
+    jika (panjang(label) > 0) {
+        gambar_teks(x + w / 2, ui_teks_y(y, h, px), label, px, tinta, K_RATA_TENGAH, font);
+    }
     kembali 0;
 }
 
@@ -518,6 +558,29 @@ fungsi ui_nama_param(i: int) -> teks {
     jika (i == 7) { kembali "tebal_pegangan"; }
     jika (i == 8) { kembali "tebal_ulir"; }
     kembali "";
+}
+
+# Humanizer label @param: snake_case -> Title Case (mis. radius_badan -> Radius Badan)
+fungsi format_label_param(s: teks) -> teks {
+    state n: int = panjang(s);
+    state buf: int[64];
+    state i: int = 0;
+    state c: int = 0;
+    state kapital: int = 1;
+    jika (n > 64) { n = 64; }
+    selama (i < n) {
+        c = byte_teks(s, i);
+        jika (c == 95) {
+            c = 32;
+            kapital = 1;
+        } selain {
+            jika (kapital == 1 && c >= 97 && c <= 122) { c = c - 32; }
+            kapital = 0;
+        }
+        buf[i] = c;
+        i = i + 1;
+    }
+    kembali teks_dari_arr(buf, 0, n);
 }
 
 fungsi ui_nama_bahan(i: int) -> teks {
@@ -1052,10 +1115,6 @@ fungsi ui_gambar_panel_modul(x: int, y: int, w: int) -> int {
         y = y + 64;
         i = i + 1;
     }
-    y = y + 8;
-    gambar_teks(xx, y, "Penyaring leksikal ADR 0005", 10, WARNA_MUTED, K_RATA_KIRI, K_FONT_UI);
-    gambar_teks(xx, y + 15, "bukan sandbox OS", 10, WARNA_MUTED, K_RATA_KIRI, K_FONT_UI);
-    gambar_teks(xx, y + 30, "snapshot modul/*.alir", 9, WARNA_FAINT, K_RATA_KIRI, K_FONT_MONO);
     kembali 0;
 }
 
@@ -1115,7 +1174,7 @@ fungsi ui_gambar_sidebar() -> int {
         i = 0;
         selama (i < JUMLAH_PARAM) {
             state pv: int = P_NILAI[i];
-            gambar_teks(x + 12, ui_teks_y(y, 24, 11), ui_nama_param(i), 11, WARNA_MUTED, K_RATA_KIRI, K_FONT_UI);
+            gambar_teks(x + 12, ui_teks_y(y, 24, 11), format_label_param(ui_nama_param(i)), 11, WARNA_MUTED, K_RATA_KIRI, K_FONT_UI);
             ui_gambar_desimal(x + w - 12, ui_teks_y(y, 24, 10), pv, 3, 10, WARNA_TEKS_UI, K_FONT_MONO_SEDANG, K_RATA_KANAN);
             gambar_garis_1px(x, y + 24, x + w - 1, y + 24, WARNA_BORDER_LEMBUT);
             y = y + 24;
@@ -1263,33 +1322,26 @@ fungsi ui_gambar_crumb() -> int {
     gx = x + w - 8 - bw;
     rx = gx - 7 - res_w;
 
-    # resolusi (klik untuk siklus)
-    gambar_kotak(rx, y + 3, res_w, 22, WARNA_INPUT);
-    ui_bingkai(rx, y + 3, res_w, 22, WARNA_TOMBOL_GARIS);
-    gambar_teks(rx + res_w / 2, ui_teks_y(y + 3, 22, 11), ui_teks_resolusi(), 11, WARNA_TEKS, K_RATA_TENGAH, K_FONT_MONO_SEDANG);
+    # resolusi (klik untuk siklus) — tombol sekunder
+    tombol(rx, y + 3, res_w, 22, ui_teks_resolusi(), 11, K_FONT_MONO_SEDANG);
     jika (ui_klik_rect(rx, y + 3, res_w, 22) == 1) {
         resolusi_idx = (resolusi_idx + 1) % 5;
     }
 
-    # Generate Mesh (tombol datar #323232, border #454545, radius 3)
-    gambar_kotak(gx, y + 3, bw, 22, WARNA_TOMBOL);
-    ui_bingkai(gx, y + 3, bw, 22, WARNA_TOMBOL_GARIS);
-    jika (cek_interaksi_rect(gx, y + 3, bw, 22) == 1) {
-        gambar_kotak(gx, y + 3, bw, 22, WARNA_TOMBOL_AKTIF);
-        ui_bingkai(gx, y + 3, bw, 22, WARNA_TOMBOL_GARIS);
-    }
+    # Generate Mesh — satu-satunya tombol aksi utama (biru #2563EB)
+    tombol_utama(gx, y + 3, bw, 22, "", 12, K_FONT_UI_TEBAL);
     # ikon panah sirkular (refresh)
-    gambar_garis_1px(gx + 16, y + 9, gx + 20, y + 8, WARNA_TINTA_AKSEN);
-    gambar_garis_1px(gx + 20, y + 8, gx + 23, y + 10, WARNA_TINTA_AKSEN);
-    gambar_garis_1px(gx + 23, y + 10, gx + 23, y + 14, WARNA_TINTA_AKSEN);
-    gambar_garis_1px(gx + 23, y + 14, gx + 20, y + 17, WARNA_TINTA_AKSEN);
-    gambar_garis_1px(gx + 20, y + 17, gx + 16, y + 17, WARNA_TINTA_AKSEN);
-    gambar_garis_1px(gx + 16, y + 17, gx + 13, y + 14, WARNA_TINTA_AKSEN);
-    gambar_garis_1px(gx + 13, y + 10, gx + 13, y + 13, WARNA_TINTA_AKSEN);
-    gambar_garis_1px(gx + 13, y + 10, gx + 16, y + 9, WARNA_TINTA_AKSEN);
-    gambar_garis_1px(gx + 10, y + 10, gx + 13, y + 10, WARNA_TINTA_AKSEN);
-    gambar_garis_1px(gx + 13, y + 10, gx + 13, y + 13, WARNA_TINTA_AKSEN);
-    gambar_teks(gx + 27, ui_teks_y(y + 3, 22, 12), "Generate Mesh", 12, WARNA_TINTA_AKSEN, K_RATA_KIRI, K_FONT_UI_TEBAL);
+    gambar_garis_1px(gx + 16, y + 9, gx + 20, y + 8, WARNA_PUTIH);
+    gambar_garis_1px(gx + 20, y + 8, gx + 23, y + 10, WARNA_PUTIH);
+    gambar_garis_1px(gx + 23, y + 10, gx + 23, y + 14, WARNA_PUTIH);
+    gambar_garis_1px(gx + 23, y + 14, gx + 20, y + 17, WARNA_PUTIH);
+    gambar_garis_1px(gx + 20, y + 17, gx + 16, y + 17, WARNA_PUTIH);
+    gambar_garis_1px(gx + 16, y + 17, gx + 13, y + 14, WARNA_PUTIH);
+    gambar_garis_1px(gx + 13, y + 10, gx + 13, y + 13, WARNA_PUTIH);
+    gambar_garis_1px(gx + 13, y + 10, gx + 16, y + 9, WARNA_PUTIH);
+    gambar_garis_1px(gx + 10, y + 10, gx + 13, y + 10, WARNA_PUTIH);
+    gambar_garis_1px(gx + 13, y + 10, gx + 13, y + 13, WARNA_PUTIH);
+    gambar_teks(gx + 27, ui_teks_y(y + 3, 22, 12), "Generate Mesh", 12, WARNA_PUTIH, K_RATA_KIRI, K_FONT_UI_TEBAL);
     jika (ui_klik_rect(gx, y + 3, bw, 22) == 1) {
         generasi = generasi + 1;
         waktu_bangun_ms = (generasi * 137 + 42) % 380 + 18;
@@ -1583,7 +1635,7 @@ fungsi ui_gambar_baris_param(ix: int, y: int, idx: int) -> int {
     jika (fillw > 0) { gambar_kotak(row_x, y, fillw, PARAM_H, WARNA_SCRUB_FILL); }
     jika (aktif == 1) { ui_bingkai(row_x, y, row_w, PARAM_H, WARNA_AKSEN_GARIS); }
 
-    label = ui_nama_param(idx);
+    label = format_label_param(ui_nama_param(idx));
     warna_label = WARNA_TEKS_UI;
     font_label = K_FONT_UI;
     jika (aktif == 1) { warna_label = WARNA_PUTIH; font_label = K_FONT_UI_SEDANG; }
@@ -1622,8 +1674,6 @@ fungsi ui_gambar_inspector() -> int {
     state H: int = ffios_height();
     state tinggi: int = H - STATUS_H;
     state y: int = HEAD_H;
-    state ada_ubah: int = 0;
-    state warna_reset: int = 0;
     state ey: int = 0;
     state i: int = 0;
     state tx: int = 0;
@@ -1633,14 +1683,10 @@ fungsi ui_gambar_inspector() -> int {
     gambar_kotak(ix, 0, INSPECTOR_W, tinggi, WARNA_PANEL);
     gambar_kotak(ix, 0, 1, tinggi, WARNA_BORDER);
 
-    # header Parametric Inspector
+    # header Parametric Inspector + tombol Reset sekunder
     gambar_teks(ix + 11, ui_teks_y(0, HEAD_H, 11), "PARAMETRIC INSPECTOR", 11, WARNA_HEADER, K_RATA_KIRI, K_FONT_UI_TEBAL);
-    ada_ubah = ui_ada_perubahan();
-    warna_reset = WARNA_FAINT;
-    jika (ada_ubah == 1) { warna_reset = WARNA_AKSEN_TEKS; }
-    jika (cek_interaksi_rect(ix + INSPECTOR_W - 54, 0, 48, HEAD_H) == 1) { warna_reset = WARNA_TEKS; }
-    gambar_teks(ix + INSPECTOR_W - 11, ui_teks_y(0, HEAD_H, 11), "Reset", 11, warna_reset, K_RATA_KANAN, K_FONT_UI_SEDANG);
-    jika (ui_klik_rect(ix + INSPECTOR_W - 54, 0, 48, HEAD_H) == 1) {
+    tombol(ix + INSPECTOR_W - 58, 4, 52, 20, "Reset", 10, K_FONT_UI_SEDANG);
+    jika (ui_klik_rect(ix + INSPECTOR_W - 58, 4, 52, 20) == 1) {
         ui_reset_semua();
     }
     gambar_garis_1px(ix, HEAD_H - 1, ix + INSPECTOR_W, HEAD_H - 1, WARNA_BORDER);
@@ -1687,18 +1733,14 @@ fungsi ui_gambar_inspector() -> int {
         format_idx = (format_idx + 1) % 3;
         ekspor_selesai = 0;
     }
-    # tombol Export
-    gambar_kotak(ix + 90, ey + 26, 160, 26, WARNA_TOMBOL);
-    ui_bingkai(ix + 90, ey + 26, 160, 26, WARNA_BORDER);
-    jika (cek_interaksi_rect(ix + 90, ey + 26, 160, 26) == 1) {
-        gambar_kotak(ix + 90, ey + 26, 160, 26, WARNA_HOVER);
-    }
+    # tombol Export — sekunder
+    tombol(ix + 90, ey + 26, 160, 26, "", 12, K_FONT_UI_SEDANG);
     # ikon unduh + label Export (grup di tengah)
-    gambar_garis_1px(ix + 143, ey + 33, ix + 143, ey + 42, WARNA_TEKS);
-    gambar_garis_1px(ix + 139, ey + 38, ix + 143, ey + 42, WARNA_TEKS);
-    gambar_garis_1px(ix + 147, ey + 38, ix + 143, ey + 42, WARNA_TEKS);
-    gambar_garis_1px(ix + 139, ey + 45, ix + 147, ey + 45, WARNA_TEKS);
-    gambar_teks(ix + 153, ui_teks_y(ey + 26, 26, 12), "Export", 12, WARNA_TEKS, K_RATA_KIRI, K_FONT_UI_SEDANG);
+    gambar_garis_1px(ix + 143, ey + 33, ix + 143, ey + 42, WARNA_TOMBOL_TEKS);
+    gambar_garis_1px(ix + 139, ey + 38, ix + 143, ey + 42, WARNA_TOMBOL_TEKS);
+    gambar_garis_1px(ix + 147, ey + 38, ix + 143, ey + 42, WARNA_TOMBOL_TEKS);
+    gambar_garis_1px(ix + 139, ey + 45, ix + 147, ey + 45, WARNA_TOMBOL_TEKS);
+    gambar_teks(ix + 153, ui_teks_y(ey + 26, 26, 12), "Export", 12, WARNA_TOMBOL_TEKS, K_RATA_KIRI, K_FONT_UI_SEDANG);
     jika (ui_klik_rect(ix + 90, ey + 26, 160, 26) == 1) {
         ekspor_selesai = 1;
     }

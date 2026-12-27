@@ -23,7 +23,7 @@ tetap memakai Alir 3.7.1.
 | `native/stb_impl.c` | unit kompilasi implementasi `stb_truetype` |
 | `native/assets/fonts/` | font lokal Inter (Regular/Medium/SemiBold) + JetBrains Mono (Regular/Medium), lisensi OFL-1.1, dimuat via stb_truetype |
 | `native/build.sh` | kompilasi Alir → C + bridge + link SDL2/GLES3/EGL |
-| `native/tests/unit_ui.alir` | 55 cek logika UI murni + input sintetis via headless |
+| `native/tests/unit_ui.alir` | 60 cek logika UI murni + input sintetis via headless |
 | `native/tests/smoke.sh` | build + headless + unit + render GL nyata via Xvfb (bila ada) |
 | `third_party/stb/` | `stb_truetype.h` (MIT/Public Domain) |
 
@@ -62,28 +62,31 @@ Alir murni (seed v0.2)                    C bridge (ffi_os.c)
 - Collapsible sidebar `230px` (`#1D1F23`), baris 28px, 13px Inter; view
   Materials dengan swatch + densitas monospace; view AI Skills; view **Modul
   Murni** menampilkan registry `modul/alat-ukur.alir` dan `modul/profil.alir`
-  (status MURNI, path, ukuran KB, SHA-256 64 hex dibungkus 2 baris) beserta
-  catatan penyaring leksikal ADR 0005.
+  (status MURNI, path, ukuran KB, SHA-256 64 hex dibungkus 2 baris) tanpa
+  paragraf deskripsi panjang.
 - Document Tab Bar `36px` + breadcrumb/kontrol `28px`: tab aktif `#25282E`
   dengan garis atas 2px `#FFFFFF`, tab istirahat `#A3A3A3`; kontrol resolusi
-  (klik siklus `24³..96³`) dan Generate Mesh.
+  (klik siklus `24³..96³`) dan tombol aksi utama **Generate Mesh** biru
+  `#2563EB` (hover `#1D4ED8`, tepi `#3B82F6`, teks putih); tombol sekunder
+  (`Reset`, `Export`, resolusi) memakai `#24272E` / tepi `#353942` / teks
+  `#E2E8F0`.
 - Viewport 3D di tengah (kanvas `#16171A`): mesh lathe berongga (bahu
   membulat, bibir/ulir leher, pegangan torus) yang mengikuti 9 parameter,
   normal verteks dihaluskan + dinormalisasi (setara `computeVertexNormals()`),
-  material fisik mengkilap (`roughness 0.22`, `clearcoat 0.80`) dengan warna
-  bahan aktif (PET `#DCE8F2`, aluminium `#D6D9DE`), tiga lampu studio
-  (key/fill/rim putih tajam), bayangan kontak lembut, grid lantai dua lapis
-  minor 2mm `#24272E` + mayor 10mm `#353942`, sumbu X merah `#EF4444` dan Z
-  biru `#3B82F6`; drag orbit, roda zoom, tombol `Depan/Atas/Kanan/Iso/Fit`,
+  **clay shading matte netral** `#9CA3AF` dengan Half-Lambert (key statis
+  `(0.55, 0.75, 0.35)`) + rim light (statis `(-0.60, 0.40, -0.68)`) tanpa
+  warna pelangi, bayangan kontak lembut, grid lantai dua lapis minor 2mm
+  `#24272E` + mayor 10mm `#353942`, sumbu X merah `#EF4444` dan Z biru
+  `#3B82F6`; drag orbit, roda zoom, tombol `Depan/Atas/Kanan/Iso/Fit`,
   toolbar kamera dengan latar aktif `#25282E` + bar putih, wireframe, edges,
   putar otomatis.
 - Explorer menampilkan pohon folder (`examples/lib/skills/docs`), ringkasan
   berkas (parameter, grup, bahan, resolusi, segitiga, volume, massa), dan
   daftar 9 parameter.
-- Right Parametric Inspector `260px`: header + grup `BADAN`, `LEHER`,
-  `PEGANGAN` (11px/600/0.06em `#9AA1AD`), baris 28px
-  `label Inter 13px | slider mini | angka JetBrains Mono | mm redup | reset`,
-  meta berkas aktif, seksi `EKSPOR`.
+- Right Parametric Inspector `260px`: header + tombol `Reset` sekunder +
+  grup `BADAN`, `LEHER`, `PEGANGAN` (11px/600/0.06em `#9AA1AD`), baris 28px
+  `label Inter 13px (dihumanisasi: Radius Badan, Tebal Ulir) | slider mini |
+  angka JetBrains Mono | mm redup | reset`, meta berkas aktif, seksi `EKSPOR`.
 - Status Bar `24px`: label Inter, nilai numerik/berkas JetBrains Mono
   (`tabular-nums`), pemisah vertikal `#2E323B`; menampilkan `Mesh aktif
   <berkas> | status + tebal | peringatan dinding tipis | tris | Volume cm³ |
@@ -126,8 +129,9 @@ Variabel lingkungan:
 
 1. `native/build.sh` — Alir → C → bridge → `build/native/flowform-native`;
 2. mode headless 3 frame → JSON `{ok, frames, kotak, garis, teks, tris, font}`;
-3. `tests/unit_ui.alir` — 55 cek: konstanta layout (40/230/36/28/260/24),
-   palet Rich Obsidian Slate + state aktif `#FFFFFF`/`#A3A3A3`, format angka,
+3. `tests/unit_ui.alir` — 60 cek: konstanta layout (40/230/36/28/260/24),
+   palet Rich Obsidian Slate + state aktif `#FFFFFF`/`#A3A3A3`, tombol
+   sekunder/utama biru, humanizer `format_label_param`, format angka,
    `cek_interaksi_rect`, tab dokumen + bahan aluminium, panel Modul Alir Murni
    (nama/path/ukuran/SHA-256), sidebar lipat, slider (drag, kuantisasi
    langkah, reset baris, roda mouse, reset semua), wireframe, preset kamera,

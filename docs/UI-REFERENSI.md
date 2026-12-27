@@ -627,3 +627,35 @@ berlapis dihapus. Yang berlaku sekarang:
   (`tinggi_badan = 150.0`, `ff_bahan("aluminium")`), membangun ulang mesh,
   memperbarui status bar, dan menampilkan badge; `tests/ui_api.py` menguji
   `/api/bahan`; `sh tests/ui.sh` lulus.
+
+## Rev22 — Clay shading, tombol biru tunggal, humanizer label, label dimensi halus
+
+- **Viewport clay shading**: mode Artistik web tidak lagi memakai material
+  iridesen/pelangi; memakai `CLAY_3D` `#9CA3AF` matte + pencahayaan netral.
+  Arah key/rim web diselaraskan ke `(0.55, 0.75, 0.35)` /
+  `(-0.60, 0.40, -0.68)`. Shader native `FS3D` memakai clay matte `#9CA3AF`
+  dengan Half-Lambert + rim light dari dua arah statis yang sama (tanpa
+  pemetaan normal ke RGB pastel); mode Fisika web tetap PBR bahan aktif.
+- **Tombol utama vs sekunder**: `.btn` sekunder `#24272E` / tepi `#353942` /
+  teks `#E2E8F0`; `.btn-primary` biru `#2563EB` / hover `#1D4ED8` / tepi
+  `#3B82F6` / teks `#FFFFFF` **hanya** untuk `#btn-generate` (Generate Mesh).
+  Tombol `Buka Editor Graf`, `Buka Tabel Periodik`, `Putar`, `Reset`, chat,
+  agen, dan tool graf kembali sekunder. Native: `tombol(...)` sekunder untuk
+  Reset/Export/resolusi dan `tombol_utama(...)` biru hanya Generate Mesh.
+- **Humanizer label @param**: `formatLabelParam()` di web dan
+  `format_label_param(teks)` murni Alir di native mengubah `snake_case` jadi
+  Title Case (`radius_badan` → `Radius Badan`, `tebal_ulir` → `Tebal Ulir`)
+  sebelum digambar di Parametric Inspector (dan daftar parameter Explorer
+  native).
+- **Panel kiri bersih**: paragraf `.panel-copy` di panel Unsur Periodik, Graf
+  Node, dan Simulasi VFX web dihapus (termasuk `#sim-desc`); label diseragamkan
+  ke Bahasa Indonesia (`Pemikat`, `Lewati`, ringkasan `Simpul/Koneksi/
+  Dilewati/Keluaran`). Native menghapus catatan deskriptif di panel Modul
+  Murni; hanya judul, data, dan metrik.
+- **Label dimensi T/P/L**: kotak sprite web memakai latar `#16181D` alpha 180
+  (`rgba(22, 24, 29, 0.706)`) + tepi tipis `#2D3139`; jangkar di sudut
+  proyeksi bounding box dan digeser 7px layar keluar lewat
+  `perbaruiLabelDimensi()` tiap frame.
+- **Bukti**: `tests/ui_api.py` memeriksa tombol/paragraf/clay/humanizer;
+  uji DOM jsdom lokal lulus; `sh tests/ui.sh` lulus; native
+  `FLOWFORM_XVFB=1 sh native/tests/smoke.sh` lulus (60 cek + render GLES3).

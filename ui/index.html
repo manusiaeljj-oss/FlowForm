@@ -120,8 +120,7 @@
               <span id="unsur-count" class="count">118</span>
             </header>
             <div class="unsur-panel">
-              <p class="panel-copy">118 unsur kimia dari PubChem Periodic Table (NIH). Pilih unsur untuk melihat massa atom, kerapatan, titik leleh, dan konfigurasi elektron.</p>
-              <button type="button" class="btn btn-small btn-primary" id="btn-buka-unsur" aria-label="Buka tabel periodik unsur" title="Buka tabel periodik lengkap">Buka Tabel Periodik</button>
+              <button type="button" class="btn btn-small" id="btn-buka-unsur" aria-label="Buka tabel periodik unsur" title="Buka tabel periodik lengkap">Buka Tabel Periodik</button>
               <div id="unsur-ringkas" class="unsur-ringkas"></div>
             </div>
           </section>
@@ -140,8 +139,7 @@
               <span id="graf-count" class="count"></span>
             </header>
             <div class="graf-panel">
-              <p class="panel-copy">Editor graf ala Houdini: node SDF, bypass, properti, impor/ekspor JSON, lalu generate kode <code>.alir</code>.</p>
-              <button type="button" class="btn btn-small btn-primary" id="btn-buka-graf" aria-label="Buka editor graf node" title="Buka editor graf node">Buka Editor Graf</button>
+              <button type="button" class="btn btn-small" id="btn-buka-graf" aria-label="Buka editor graf node" title="Buka editor graf node">Buka Editor Graf</button>
               <div id="graf-summary" class="graf-summary"></div>
             </div>
           </section>
@@ -156,15 +154,14 @@
                 <span>Mode</span>
                 <select id="sim-mode" aria-label="Mode simulasi plugin"></select>
               </label>
-              <p id="sim-desc" class="panel-copy">Partikel real-time: gravitasi, attractor, tumbukan permukaan mesh (segitiga), lantai, dan busur listrik.</p>
               <label class="sim-row" for="sim-gravity">
                 <span>Gravitasi</span>
                 <input type="range" id="sim-gravity" min="-2.5" max="0.5" step="0.1" value="-1.1" aria-label="Gravitasi simulasi">
                 <output id="sim-gravity-val" for="sim-gravity">-1.1</output>
               </label>
               <label class="sim-row" for="sim-attractor">
-                <span>Attractor</span>
-                <input type="range" id="sim-attractor" min="0" max="4" step="0.1" value="1.8" aria-label="Kekuatan attractor simulasi">
+                <span>Pemikat</span>
+                <input type="range" id="sim-attractor" min="0" max="4" step="0.1" value="1.8" aria-label="Kekuatan pemikat simulasi">
                 <output id="sim-attractor-val" for="sim-attractor">1.8</output>
               </label>
               <label class="sim-row" for="sim-count">
@@ -174,7 +171,7 @@
               </label>
               <div id="sim-plugin-params" class="sim-plugin-params"></div>
               <div class="sim-actions">
-                <button type="button" class="btn btn-small btn-primary" id="btn-sim-toggle" aria-label="Putar atau jeda simulasi VFX" title="Putar atau jeda simulasi VFX">Putar</button>
+                <button type="button" class="btn btn-small" id="btn-sim-toggle" aria-label="Putar atau jeda simulasi VFX" title="Putar atau jeda simulasi VFX">Putar</button>
                 <button type="button" class="btn btn-small" id="btn-sim-reset" aria-label="Reset simulasi VFX" title="Reset partikel simulasi">Reset</button>
               </div>
               <div class="sim-record">
@@ -243,7 +240,7 @@
               <div id="agen-konfirmasi" class="agen-konfirmasi hidden" role="region" aria-label="Ringkasan perubahan pemasangan">
                 <pre id="agen-ringkasan" class="agen-ringkasan"></pre>
                 <div class="agen-actions">
-                  <button type="button" class="btn btn-small btn-primary" id="agen-ya" aria-label="Konfirmasi pemasangan agen" title="Terapkan perubahan">Konfirmasi</button>
+                  <button type="button" class="btn btn-small" id="agen-ya" aria-label="Konfirmasi pemasangan agen" title="Terapkan perubahan">Konfirmasi</button>
                   <button type="button" class="btn btn-small" id="agen-batal" aria-label="Batalkan pemasangan agen" title="Batalkan">Batal</button>
                 </div>
               </div>
@@ -286,7 +283,7 @@
                   <input type="password" id="chat-api-key" placeholder="sk-…" autocomplete="new-password" spellcheck="false" aria-label="API key provider">
                 </label>
                 <div class="chat-config-actions">
-                  <button type="submit" class="btn btn-small btn-primary" id="chat-simpan" aria-label="Simpan konfigurasi BYOK">Simpan</button>
+                  <button type="submit" class="btn btn-small" id="chat-simpan" aria-label="Simpan konfigurasi BYOK">Simpan</button>
                   <button type="button" class="btn btn-ghost btn-small" id="chat-hapus-kunci" aria-label="Hapus API key tersimpan">Hapus kunci</button>
                 </div>
                 <p id="chat-config-info" class="chat-config-info">Kunci disimpan lokal di peramban ini dan tidak dikirim ke server Flowform. Provider harus mengizinkan CORS dari peramban.</p>
@@ -303,7 +300,7 @@
                 <div class="chat-composer-bar">
                   <label class="chat-konteks" for="chat-konteks"><input type="checkbox" id="chat-konteks" checked> Konteks</label>
                   <div class="chat-composer-actions">
-                    <button type="submit" class="btn btn-primary btn-small chat-send" id="chat-kirim" aria-label="Kirim pesan" title="Kirim pesan (Enter)">
+                    <button type="submit" class="btn btn-small chat-send" id="chat-kirim" aria-label="Kirim pesan" title="Kirim pesan (Enter)">
                       <svg class="icon"><use href="#i-send"/></svg>
                     </button>
                   </div>
@@ -470,18 +467,18 @@
       </nav>
 
       <!-- EDITOR GRAF NODE (Houdini-style) -->
-      <div class="graph-editor hidden" id="graph-editor" role="dialog" aria-modal="true" aria-label="Editor Graf Node">
+      <div class="graph-editor hidden" id="graph-editor" role="dialog" aria-modal="true" aria-label="Editor Graf">
         <div class="graph-shell">
           <header class="graph-head">
             <div>
-              <h2>Node Graph</h2>
+              <h2>Graf Simpul</h2>
               <span class="graph-sub">Houdini-style · generator <code>.alir</code></span>
             </div>
             <button type="button" class="icon-btn" id="graph-close" aria-label="Tutup editor graf node" title="Tutup editor graf node">
               <svg class="icon"><use href="#i-x"/></svg>
             </button>
           </header>
-          <div class="graph-toolbar" role="toolbar" aria-label="Alat node graph">
+          <div class="graph-toolbar" role="toolbar" aria-label="Alat graf simpul">
             <button type="button" class="btn btn-small" data-add="box" aria-label="Tambah node kotak" title="Tambah node kotak">+ Kotak</button>
             <button type="button" class="btn btn-small" data-add="cyl" aria-label="Tambah node silinder" title="Tambah node silinder">+ Silinder</button>
             <button type="button" class="btn btn-small" data-add="sphere" aria-label="Tambah node bola" title="Tambah node bola">+ Bola</button>
@@ -491,7 +488,7 @@
             <button type="button" class="btn btn-small" data-add="kurang" aria-label="Tambah node kurang" title="Tambah node kurang">+ Kurang</button>
             <span class="graph-sep" aria-hidden="true"></span>
             <button type="button" class="btn btn-small" id="graph-link" aria-pressed="false" aria-label="Mode hubungkan node" title="Mode hubungkan node">Hubungkan</button>
-            <button type="button" class="btn btn-small" id="graph-bypass" aria-pressed="false" disabled aria-label="Bypass node terpilih" title="Bypass node terpilih (lewati node, teruskan input)">Bypass</button>
+            <button type="button" class="btn btn-small" id="graph-bypass" aria-pressed="false" disabled aria-label="Lewati simpul terpilih" title="Lewati simpul terpilih (teruskan input)">Lewati</button>
             <button type="button" class="btn btn-small" id="graph-delete" disabled aria-label="Hapus node terpilih" title="Hapus node terpilih">Hapus</button>
             <span class="graph-sep" aria-hidden="true"></span>
             <button type="button" class="btn btn-small" id="graph-json" aria-label="Unduh graf sebagai JSON" title="Ekspor graf ke JSON">JSON</button>
@@ -500,7 +497,7 @@
             <span class="graph-spacer"></span>
             <span class="graph-status" id="graph-kanvas-status" data-aktif="0" role="status" aria-live="polite" title="Status sinkronisasi graf dengan kanvas 3D">Kanvas: belum terhubung</span>
             <button type="button" class="btn btn-small" id="graph-apply" disabled aria-label="Terapkan graf ke kanvas 3D" title="Tulis graf ke .flowform/graf.alir lalu bangun mesh di kanvas 3D">Terapkan ke Kanvas</button>
-            <button type="button" class="btn btn-small btn-primary" id="graph-generate" aria-label="Generate kode Alir dari graf" title="Generate kode .alir dari graf">Generate .alir</button>
+            <button type="button" class="btn btn-small" id="graph-generate" aria-label="Generate kode Alir dari graf" title="Generate kode .alir dari graf">Generate .alir</button>
             <button type="button" class="btn btn-small" id="graph-download" disabled aria-label="Unduh berkas Alir hasil graf" title="Unduh berkas .alir">Unduh</button>
           </div>
           <div class="graph-body">

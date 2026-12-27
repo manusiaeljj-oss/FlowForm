@@ -57,6 +57,11 @@ fungsi utama() -> int {
     cek("palet Rich Obsidian Slate", WARNA_KANVAS == 1447706 && WARNA_PANEL == 1908515 && WARNA_HOVER == 2435118 && WARNA_BORDER == 3027515);
     cek("state aktif #FFFFFF / istirahat #A3A3A3", WARNA_AKTIF == 16777215 && WARNA_IKON == 10724259);
     cek("material render PET default", ui_bahan_aktif() == "PET" && ui_warna_render_aktif() == 14477554);
+    cek("tombol sekunder #24272E / #353942 / #E2E8F0", WARNA_TOMBOL == 2369326 && WARNA_TOMBOL_GARIS == 3488066 && WARNA_TOMBOL_TEKS == 14870768);
+    cek("tombol utama biru #2563EB / hover #1D4ED8 / tepi #3B82F6", WARNA_TOMBOL_UTAMA == 2450411 && WARNA_TOMBOL_UTAMA_HOVER == 1920728 && WARNA_TOMBOL_UTAMA_GARIS == 3900150);
+    cek("format_label_param radius_badan -> Radius Badan", format_label_param("radius_badan") == "Radius Badan");
+    cek("format_label_param tebal_ulir -> Tebal Ulir", format_label_param("tebal_ulir") == "Tebal Ulir");
+    cek("format_label_param multi-kata + kosong", format_label_param("lebar_pegangan") == "Lebar Pegangan" && format_label_param("") == "");
 
     # ---- format angka murni Alir ----
     cek("desimal 36500 -> 36,5", ui_format_desimal(36500, 3) == "36,5");

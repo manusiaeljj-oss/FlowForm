@@ -384,34 +384,25 @@ const MATERIAL_3D = {
   kaca: { color: 0xC9DDE8, roughness: 0.08, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 1.0 },
 };
 
-// Mode Fisika = PBR jujur sesuai bahan; Artistik = material iridesen + gaya pusaran.
+// Clay matte netral untuk mode Artistik (menggantikan material pelangi/iridesen).
+const CLAY_3D = { color: 0x9CA3AF, roughness: 0.86, metalness: 0.0, clearcoat: 0.05, clearcoatRoughness: 0.85, envMapIntensity: 0.4 };
+
+// Mode Fisika = PBR jujur sesuai bahan; Artistik = clay matte netral + gaya pusaran.
 function terapkanSpecMaterial(mat, namaBahan) {
   if (!mat) return;
   const spec = MATERIAL_3D[namaBahan] || MATERIAL_3D.PET;
   if (app.mode === 'artistik') {
-    const c = new THREE.Color(spec.color);
-    const hsl = {};
-    c.getHSL(hsl);
-    c.setHSL((hsl.h + 0.72) % 1, Math.min(1, hsl.s + 0.42), 0.64);
-    mat.color.copy(c);
-    mat.roughness = 0.14;
-    mat.metalness = 0.30;
-    mat.clearcoat = 1.0;
-    mat.clearcoatRoughness = 0.06;
-    mat.envMapIntensity = 1.35;
-    if ('iridescence' in mat) {
-      mat.iridescence = 1.0;
-      mat.iridescenceIOR = 1.55;
-      mat.iridescenceThicknessRange = [140, 540];
-    }
-    if ('sheen' in mat) {
-      mat.sheen = 1.0;
-      mat.sheenRoughness = 0.35;
-      if (mat.sheenColor && mat.sheenColor.setHex) mat.sheenColor.setHex(0x9B7CFF);
-    }
+    mat.color.setHex(CLAY_3D.color);
+    mat.roughness = CLAY_3D.roughness;
+    mat.metalness = CLAY_3D.metalness;
+    mat.clearcoat = CLAY_3D.clearcoat;
+    mat.clearcoatRoughness = CLAY_3D.clearcoatRoughness;
+    mat.envMapIntensity = CLAY_3D.envMapIntensity;
+    if ('iridescence' in mat) mat.iridescence = 0;
+    if ('sheen' in mat) mat.sheen = 0;
     if (mat.emissive && mat.emissive.setHex) {
-      mat.emissive.setHex(0x1A1245);
-      mat.emissiveIntensity = 0.65;
+      mat.emissive.setHex(0x000000);
+      mat.emissiveIntensity = 1;
     }
   } else {
     mat.color.setHex(spec.color);
@@ -432,18 +423,18 @@ function terapkanSpecMaterial(mat, namaBahan) {
 function terapkanPencahayaanMode() {
   const art = app.mode === 'artistik';
   if (keyLight) {
-    keyLight.color.setHex(art ? 0xB9D4FF : 0xFFFFFF);
-    keyLight.intensity = art ? 2.6 : 2.2;
+    keyLight.color.setHex(0xFFFFFF);
+    keyLight.intensity = art ? 2.05 : 2.2;
   }
   if (fillLight) {
-    fillLight.color.setHex(art ? 0xFF9FE8 : 0xCFD8E8);
-    fillLight.intensity = art ? 0.85 : 0.55;
+    fillLight.color.setHex(0xDCE4F0);
+    fillLight.intensity = art ? 0.35 : 0.55;
   }
   if (rimLight) {
-    rimLight.color.setHex(art ? 0xC59CFF : 0xFFFFFF);
-    rimLight.intensity = art ? 2.3 : 1.5;
+    rimLight.color.setHex(0xFFFFFF);
+    rimLight.intensity = art ? 1.9 : 1.5;
   }
-  if (scene && 'environmentIntensity' in scene) scene.environmentIntensity = art ? 1.15 : 0.9;
+  if (scene && 'environmentIntensity' in scene) scene.environmentIntensity = art ? 0.45 : 0.9;
 }
 
 // Simulasi partikel VFX (real-time, tumbukan permukaan mesh via spatial hash).
@@ -563,13 +554,14 @@ function buatSpriteTeks(teks) {
   ctx.textBaseline = 'middle';
   const lebar = Math.min(W - 24, ctx.measureText(teks).width + 56);
   const x0 = (W - lebar) / 2;
-  bulatkanPersegi(ctx, x0, 22, lebar, 104, 4);
-  ctx.fillStyle = 'rgba(24, 25, 27, 0.88)';
+  bulatkanPersegi(ctx, x0, 22, lebar, 104, 2);
+  // Gelap semi-transparan #16181D alpha 180/255, garis tepi tipis #2D3139.
+  ctx.fillStyle = 'rgba(22, 24, 29, 0.706)';
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(143, 148, 157, 0.45)';
+  ctx.strokeStyle = '#2D3139';
   ctx.stroke();
-  ctx.fillStyle = '#E6E8EB';
+  ctx.fillStyle = '#E2E8F0';
   ctx.fillText(teks, W / 2, H / 2 + 2);
   const tex = new THREE.CanvasTexture(kanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -702,7 +694,10 @@ function buatDimensi(bbox, maxDim, groundY) {
   const spP = buatSpriteTeks(`P ${angkaFormat(P, 1)} mm`);
   const lebarP = maxDim * 0.36;
   spP.scale.set(lebarP, lebarP / spP.userData.aspect, 1);
-  spP.position.set((bbox.min[0] + bbox.max[0]) / 2, y0 + maxDim * 0.045, zP);
+  // Label berjangkar di sudut proyeksi bounding box + offset layar 7px keluar.
+  spP.userData.anchor = new THREE.Vector3(bbox.max[0], y0, bbox.max[2]);
+  spP.userData.offsetPx = { x: 7, y: 7 };
+  spP.position.copy(spP.userData.anchor);
   group.add(spP);
 
   // Lebar (sumbu Z) di sisi kanan objek
@@ -711,7 +706,9 @@ function buatDimensi(bbox, maxDim, groundY) {
   const spL = buatSpriteTeks(`L ${angkaFormat(L, 1)} mm`);
   const lebarL = maxDim * 0.34;
   spL.scale.set(lebarL, lebarL / spL.userData.aspect, 1);
-  spL.position.set(xL, y0 + maxDim * 0.045, (bbox.min[2] + bbox.max[2]) / 2);
+  spL.userData.anchor = new THREE.Vector3(bbox.max[0], y0, bbox.min[2]);
+  spL.userData.offsetPx = { x: 7, y: 7 };
+  spL.position.copy(spL.userData.anchor);
   group.add(spL);
 
   // Tinggi (sumbu Y) di sisi kiri-depan objek
@@ -721,9 +718,27 @@ function buatDimensi(bbox, maxDim, groundY) {
   const spT = buatSpriteTeks(`T ${angkaFormat(T, 1)} mm`);
   const lebarT = maxDim * 0.34;
   spT.scale.set(lebarT, lebarT / spT.userData.aspect, 1);
-  spT.position.set(xT - maxDim * 0.01, (bbox.min[1] + bbox.max[1]) / 2, zT);
+  spT.userData.anchor = new THREE.Vector3(bbox.min[0], bbox.max[1], bbox.max[2]);
+  spT.userData.offsetPx = { x: -7, y: -7 };
+  spT.position.copy(spT.userData.anchor);
   group.add(spT);
   return group;
+}
+
+// Proyeksikan ulang jangkar label dimensi tiap frame: sudut bbox + offset 7px
+// layar (keluar dari objek) agar kotak label tidak menabrak garis tepi 3D.
+function perbaruiLabelDimensi() {
+  if (!dimGroup || !camera || typeof camera.project !== 'function') return;
+  const vp = $('viewport');
+  const w = (vp && vp.clientWidth) || 800;
+  const h = (vp && vp.clientHeight) || 600;
+  dimGroup.traverse((o) => {
+    if (!o.isSprite || !o.userData.anchor || !o.userData.offsetPx) return;
+    const p = o.userData.anchor.clone().project(camera);
+    p.x += (o.userData.offsetPx.x / w) * 2;
+    p.y -= (o.userData.offsetPx.y / h) * 2;
+    o.position.copy(p.unproject(camera));
+  });
 }
 
 function radiusFit() {
@@ -803,7 +818,7 @@ function initTiga() {
   // pencahayaan studio 3-titik + hemisphere (CAD studio render)
   scene.add(new THREE.HemisphereLight(0xE0E7FF, 0x1E2025, 0.9));
   keyLight = new THREE.DirectionalLight(0xFFFFFF, 2.2);
-  keyLight.position.set(90, 120, 90);
+  keyLight.position.set(0.55 * 120, 0.75 * 120, 0.35 * 120);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
   keyLight.shadow.bias = -0.0008;
@@ -814,7 +829,7 @@ function initTiga() {
   fillLight.position.set(-100, 30, 70);
   scene.add(fillLight);
   rimLight = new THREE.DirectionalLight(0xFFFFFF, 1.5);
-  rimLight.position.set(-90, 70, -120);
+  rimLight.position.set(-0.60 * 140, 0.40 * 140, -0.68 * 140);
   scene.add(rimLight);
   scene.add(rimLight.target);
 
@@ -994,6 +1009,7 @@ function initTiga() {
     );
     camera.lookAt(orbit.target);
     perbaruiGizmo();
+    perbaruiLabelDimensi();
     renderer.render(scene, camera);
   };
   requestAnimationFrame(loop);
@@ -1424,8 +1440,8 @@ async function muatMesh(opsi) {
     buatSimulasi();
 
     if (keyLight) {
-      // Key light dari kanan-atas-depan.
-      const arah = new THREE.Vector3(0.85, 1.0, 0.70).normalize();
+      // Key light dari kanan-atas-depan (arah statis 0.55, 0.75, 0.35).
+      const arah = new THREE.Vector3(0.55, 0.75, 0.35).normalize();
       keyLight.target.position.set(center[0], center[1], center[2]);
       keyLight.position.set(
         center[0] + arah.x * maxDim * 1.8,
@@ -1441,12 +1457,13 @@ async function muatMesh(opsi) {
       keyLight.target.updateMatrixWorld();
     }
     if (rimLight) {
-      // Rim light tajam dari belakang-kiri agar kontur botol terbaca.
+      // Rim light tajam dari belakang-kiri (arah statis -0.60, 0.40, -0.68).
+      const arahRim = new THREE.Vector3(-0.60, 0.40, -0.68).normalize();
       rimLight.target.position.set(center[0], center[1], center[2]);
       rimLight.position.set(
-        center[0] - maxDim * 1.25,
-        center[1] + maxDim * 0.95,
-        center[2] - maxDim * 1.45,
+        center[0] + arahRim.x * maxDim * 1.8,
+        center[1] + arahRim.y * maxDim * 1.8,
+        center[2] + arahRim.z * maxDim * 1.8,
       );
       rimLight.target.updateMatrixWorld();
     }
@@ -1563,8 +1580,8 @@ function renderTree() {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.path = GRAF_DESAIN;
-    b.title = `${GRAF_DESAIN} — kanvas Graf Node`;
-    b.setAttribute('aria-label', 'Buka kanvas Graf Node');
+    b.title = `${GRAF_DESAIN} — kanvas Graf Simpul`;
+    b.setAttribute('aria-label', 'Buka kanvas Graf Simpul');
     b.className = 'active';
     b.append(buatIkon('i-graph'), document.createTextNode('graf-node.alir'));
     b.addEventListener('click', () => { if (!app.sibuk) bukaGraf(); });
@@ -1740,7 +1757,7 @@ function renderParams() {
       head.className = 'param-head';
       const label = document.createElement('label');
       label.htmlFor = `param-${p.nama}`;
-      const labelTeks = (app.desain === GRAF_DESAIN && labelParamGraf(p.nama)) || p.nama;
+      const labelTeks = (app.desain === GRAF_DESAIN && labelParamGraf(p.nama)) || formatLabelParam(p.nama);
       label.textContent = labelTeks;
       label.title = p.nama;
 
@@ -2636,6 +2653,24 @@ function labelParamGraf(nama) {
   }
   return '';
 }
+function formatLabelParam(nama) {
+  const s = String(nama || '');
+  let hasil = '';
+  let kapital = true;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c === 95) {
+      hasil += ' ';
+      kapital = true;
+    } else {
+      let ch = s[i];
+      if (kapital && c >= 97 && c <= 122) ch = String.fromCharCode(c - 32);
+      hasil += ch;
+      kapital = false;
+    }
+  }
+  return hasil;
+}
 function labelGrupGraf(g) {
   const m = /^graf-(.+)$/.exec(g || '');
   if (!m) return '';
@@ -2683,7 +2718,7 @@ function renderGrafProperti() {
     const cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.checked = !!n.bypass;
-    cb.setAttribute('aria-label', `Bypass node ${tipe.label} ${n.id}`);
+    cb.setAttribute('aria-label', `Lewati node ${tipe.label} ${n.id}`);
     cb.addEventListener('change', () => {
       n.bypass = cb.checked;
       renderGraf();
@@ -2691,7 +2726,7 @@ function renderGrafProperti() {
       jadwalkanTerapkanGraf();
     });
     const teks = document.createElement('span');
-    teks.textContent = 'Bypass (teruskan input pertama)';
+    teks.textContent = 'Lewati (teruskan input pertama)';
     toggle.append(cb, teks);
     box.appendChild(toggle);
   }
@@ -2819,7 +2854,7 @@ function renderGraf() {
     g.appendChild(meta);
     if (n.bypass && t.inputs > 0) {
       const bp = svgBuat('text', { class: 'node-bypass-tag', x: 140, y: 18, 'text-anchor': 'end' });
-      bp.textContent = 'BYPASS';
+      bp.textContent = 'LEWATI';
       g.appendChild(bp);
     }
     for (let i = 0; i < t.inputs; i++) {
@@ -2830,16 +2865,16 @@ function renderGraf() {
   }
   renderGrafFx(performance.now());
   const count = $('graf-count');
-  if (count) count.textContent = `${GRAF.nodes.length} node`;
+  if (count) count.textContent = `${GRAF.nodes.length} simpul`;
   const sum = $('graf-summary');
-  if (sum) sum.textContent = `Node: ${GRAF.nodes.length}\nEdge: ${GRAF.edges.length}\nBypass: ${GRAF.nodes.filter((n) => n.bypass).length}\nSink: ${GRAF.nodes.filter((n) => !GRAF.edges.some((e) => e.from === n.id)).map((n) => n.id).join(', ') || '—'}`;
+  if (sum) sum.textContent = `Simpul: ${GRAF.nodes.length}\nKoneksi: ${GRAF.edges.length}\nDilewati: ${GRAF.nodes.filter((n) => n.bypass).length}\nKeluaran: ${GRAF.nodes.filter((n) => !GRAF.edges.some((e) => e.from === n.id)).map((n) => n.id).join(', ') || '—'}`;
   const sel = GRAF.selected ? nodeGraf(GRAF.selected) : null;
   const by = $('graph-bypass');
   if (by) {
     const bs = !!(sel && GRAF_TIPE[sel.type].inputs > 0);
     by.disabled = !bs;
     by.setAttribute('aria-pressed', sel && sel.bypass ? 'true' : 'false');
-    by.textContent = sel && sel.bypass ? 'Bypass: aktif' : 'Bypass';
+    by.textContent = sel && sel.bypass ? 'Lewati: aktif' : 'Lewati';
   }
   const del = $('graph-delete');
   if (del) del.disabled = !sel;
@@ -4328,7 +4363,7 @@ function renderKomunitasUI() {
       tambah.className = 'btn btn-small ref-add';
       tambah.textContent = 'Tambah ke Graf';
       tambah.setAttribute('aria-label', `Tambahkan referensi ${ref.nama} ke Graf Node`);
-      tambah.title = `Muat preset ${ref.nama} ke editor Graf Node`;
+      tambah.title = `Muat preset ${ref.nama} ke editor Graf Simpul`;
       tambah.addEventListener('click', () => muatReferensiKeGraf(ref));
       item.appendChild(tambah);
       refBox.appendChild(item);
@@ -5085,6 +5120,8 @@ async function init() {
     terapkanGrafKeKanvas,
     sinkronGrafDariParams,
     pilihUnsur,
+    formatLabelParam,
+    perbaruiLabelDimensi,
   };
 }
 

@@ -741,27 +741,19 @@ static const char *FS3D =
     "in vec3 v_n;\n"
     "uniform vec3 u_warna;\n"
     "uniform float u_terang;\n"
-    "uniform float u_rough;\n"
-    "uniform float u_clearcoat;\n"
     "out vec4 o;\n"
     "void main() {\n"
-    "  vec3 n = normalize(v_n);\n"
     "  if (u_terang > 0.99) { o = vec4(u_warna, 1.0); return; }\n"
-    "  vec3 V = normalize(vec3(0.0, 0.35, 1.0));\n"
-    "  vec3 key = normalize(vec3(0.60, 0.80, 0.45));\n"
-    "  vec3 fill = normalize(vec3(-0.65, 0.32, 0.45));\n"
-    "  vec3 rim = normalize(vec3(-0.55, 0.45, -0.80));\n"
-    "  float dk = max(dot(n, key), 0.0);\n"
-    "  float df = max(dot(n, fill), 0.0);\n"
-    "  float dr = max(dot(n, rim), 0.0);\n"
-    "  float rough = clamp(u_rough, 0.04, 1.0);\n"
-    "  float shin = mix(180.0, 18.0, rough);\n"
-    "  float spec = pow(max(dot(n, normalize(key + V)), 0.0), shin) * (1.0 - rough * 0.5);\n"
-    "  float coat_shin = mix(260.0, 60.0, rough);\n"
-    "  float coat = pow(max(dot(n, normalize(key + V)), 0.0), coat_shin) * u_clearcoat;\n"
-    "  float fres = pow(1.0 - max(dot(n, V), 0.0), 4.0) * (0.18 + 0.55 * u_clearcoat);\n"
-    "  vec3 base = u_warna * (0.13 + 0.80 * dk + 0.30 * df + 0.24 * dr);\n"
-    "  base += vec3(1.0) * (spec * 0.40 + coat * 0.65 + fres * 0.20);\n"
+    "  vec3 n = normalize(v_n);\n"
+    "  /* Clay shading matte netral (0x9CA3AF) tanpa pemetaan normal->RGB pastel. */\n"
+    "  vec3 clay = vec3(156.0 / 255.0, 163.0 / 255.0, 175.0 / 255.0);\n"
+    "  vec3 keyDir = normalize(vec3(0.55, 0.75, 0.35));\n"
+    "  vec3 rimDir = normalize(vec3(-0.60, 0.40, -0.68));\n"
+    "  float halfLambert = dot(n, keyDir) * 0.5 + 0.5;\n"
+    "  float key = halfLambert * halfLambert;\n"
+    "  float rim = smoothstep(0.12, 1.0, max(dot(n, rimDir), 0.0));\n"
+    "  float shade = 0.17 + 0.78 * key;\n"
+    "  vec3 base = clay * shade + vec3(0.88, 0.92, 0.98) * rim * 0.20;\n"
     "  o = vec4(base, 1.0);\n"
     "}\n";
 
@@ -1050,10 +1042,7 @@ static void gambar_3d(void) {
             glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)g_mesh_nl * sizeof(uint16_t)), g_mesh_l, GL_STREAM_DRAW);
             glDrawElements(GL_LINES, g_mesh_nl, GL_UNSIGNED_SHORT, (const void *)0);
         } else {
-            float mr = (float)((g_3d_material_rgb >> 16) & 255) / 255.0f;
-            float mg = (float)((g_3d_material_rgb >> 8) & 255) / 255.0f;
-            float mb = (float)(g_3d_material_rgb & 255) / 255.0f;
-            glUniform3f(g_u3d_warna, mr, mg, mb);
+            glUniform3f(g_u3d_warna, 156.0f / 255.0f, 163.0f / 255.0f, 175.0f / 255.0f);
             glUniform1f(g_u3d_terang, 0.20f);
             glUniform1f(g_u3d_bias, 0.0f);
             glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)g_mesh_ni * sizeof(uint16_t)), g_mesh_i, GL_STREAM_DRAW);
