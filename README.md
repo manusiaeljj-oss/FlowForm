@@ -25,7 +25,9 @@ library plugin komunitas bergaya Obsidian, dan registry modul Alir murni
 > adalah **modul ES lokal yang dipercaya** (bukan registry daring dan bukan
 > sandbox); registry modul Alir murni memakai penyaring teks leksikal
 > (bukan sandbox OS); dan rekam video bergantung pada `MediaRecorder`
-> peramban. Chat agen/BYOK belum ada. Gambar
+> peramban. Chat **BYOK** tersedia di tab Asisten AI (provider
+> OpenAI-compatible, kunci disimpan lokal di peramban) — bukan agen otonom
+> yang mengedit berkas; untuk agen otonom gunakan MCP/OpenCode. Gambar
 > [`docs/ui-konsep.jpg`](docs/ui-konsep.jpg) adalah konsep hasil generator;
 > tata letaknya menjadi acuan UI, teks di dalamnya bukan spesifikasi.
 
@@ -43,7 +45,7 @@ library plugin komunitas bergaya Obsidian, dan registry modul Alir murni
 | Determinisme STL/OBJ/GLB GCC vs Clang | **Tersedia** | `scripts/hash-contoh.sh`, job CI `determinisme` |
 | Fuzz berkas desain (0 crash) | **Tersedia** | `tests/fuzz.py` |
 | Cangkang HTTP lokal C + API `/api/bangun|ukur|ekspor|param|mesh|pantau|graf|modul` | **Tersedia** (Fase 2–7; 127.0.0.1, batas jalur proyek; `/api/graf` whitelist generator, `/api/modul` registry modul Alir murni) | `tests/ui_api.py`, ADR 0005/0006 |
-| Viewport 3D (three.js lokal), orbit/zoom, overlay massa/volume/status, panel ala Obsidian | **Tersedia** (Fase 2; tanpa chat agen) | `tests/ui_playwright.mjs`, artefak CI `ui-artefak` |
+| Viewport 3D (three.js lokal), orbit/zoom, overlay massa/volume/status, panel ala Obsidian | **Tersedia** (Fase 2; chat BYOK di tab Asisten AI) | `tests/ui_playwright.mjs`, artefak CI `ui-artefak` |
 | Aplikasi native CAD (Alir murni + FFI C minimalis SDL2/GLES3/stb_truetype, engine UI Rich Obsidian Slate) | **Tersedia (tahap awal/kerangka)** — build & uji headless/Xvfb; tema Rich Obsidian Slate, font lokal, panel Modul Alir Murni (snapshot `modul/*.alir`), grid 2 lapis + material fisik/rim light; mesh 3D masih placeholder | `native/README.md`, `docs/adr/0007-native-cad-sdl.md`, CI `native` |
 | Sinkron slider ↔ `@param` di sumber + Graf Node ↔ kanvas/Inspector | **Tersedia** (Fase 2, 4) — slider menulis literal `@param` lalu bangun ulang; `/api/graf` menulis kode graf tervalidasi ke `.flowform/graf.alir`, node ↔ slider sinkron lewat `@param n_<id>_<kunci>` (label/group dihumanisasi), auto-apply dengan antrean saat sibuk | `tests/ui_api.py`, `tests/ui_playwright.mjs`, uji DOM lokal jsdom |
 | Peringatan dinding tipis di UI + mode bangun cepat saat slider | **Tersedia** (ambang 2 dtk; resolusi cepat 24³) | ADR 0006, `ui/app.js` |
@@ -51,12 +53,12 @@ library plugin komunitas bergaya Obsidian, dan registry modul Alir murni
 | Server MCP lokal (stdio, 10 perangkat) + log aktivitas | **Tersedia** (Fase 3) | `tests/mcp/*`, CI `mcp`; ADR 0008 |
 | Panel Aktivitas Agen di UI (status, pasang, umpan, Urungkan; tanpa chat) | **Tersedia** (Fase 3) | `tests/ui_agen_playwright.mjs` |
 | Deteksi & pemasangan agen (`flowform agen status / pasang / hapus`) | **Tersedia** (Fase 3) | `tests/mcp/uji_05_agen.py` |
-| Chat agen / BYOK (klien LLM di UI) | **Rencana** (ditunda; agen memakai kunci/model sendiri) | — |
+| Chat agen / BYOK (klien LLM di UI) | **Tersedia (BYOK chat di UI web)** — tab **Asisten AI**: konfigurasi endpoint OpenAI-compatible + model + API key tersimpan di `localStorage` (tidak dikirim ke server Flowform), kirim pesan via `fetch` langsung dari peramban, konteks desain aktif (berkas/bahan/mode/parameter) disertakan opsional, tombol Stop + Bersihkan. **Bukan agen otonom** (tanpa tool-calling/edit berkas; provider harus mengizinkan CORS); agen MCP/OpenCode tetap jalur otonom | uji DOM lokal jsdom dengan `fetch` tiruan (simpan config, Bearer, body + konteks, jawaban, error HTTP, hapus kunci, bersihkan) |
 | Graf node ala Houdini + bypass | **Tersedia, dua arah** (Fase 4, UI web) — editor node kotak/silinder/bola/geser/ulang/gabung/kurang, hubungkan, drag, properti, bypass, ekspor/impor JSON, generate & unduh `.alir`; **Terapkan ke Kanvas** menulis `.flowform/graf.alir` lewat `/api/graf` (whitelist kode generator) lalu membangun mesh + metrik; perubahan node/slider tersinkron otomatis | `ui/app.js`, `ui/index.html`, `shell/flowformd.c`; `tests/ui_api.py`; 8 preset referensi lolos `bin/flowform ukur` |
 | Mode Real Physics vs Artistic, unsur periodik | **Tersedia sebagian** (Fase 5, UI web) — Fisika/Artistik mengubah material, pencahayaan, palet, dan gaya partikel (bukan solver fisika kontinu baru); tabel periodik 118 unsur + detail | `tests/ui_api.py` (data 118 unsur), `scripts/audit-lisensi.sh`, `ui/app.js` |
 | Simulasi partikel/tumbukan, ekspor video, benchmark | **Tersedia** (Fase 6, UI web) — partikel real-time, tumbukan permukaan mesh via spatial hash segitiga (cadangan AABB), busur listrik 3D pada mode plugin; inti fisika/STL/tumbukan dipisah ke `ui/sim-inti.js` dan diuji + dibenchmark Node tanpa browser (`scripts/bench-partikel.mjs`, hasil di `docs/BENCH.md`); rekam kanvas 4 dtk via `MediaRecorder` + `captureStream` → WebM/MP4 sesuai dukungan peramban (tanpa encoder ffmpeg; fallback pesan bila tidak didukung) | `ui/sim-inti.js`, `tests/sim_inti.mjs`, `scripts/bench-partikel.mjs`, `docs/BENCH.md`; uji DOM lokal (jsdom) dengan `MediaRecorder` tiruan |
 | Registry komunitas + referensi barang + efek listrik | **Tersedia sebagian** (Fase 7, UI web) — registry lokal `ui/community/index.json` + 4 plugin modul ES bawaan, panel Community gaya Obsidian (pencarian, filter Semua/Aktif/Nonaktif, ikon kategori, toggle, notice kepercayaan), status `localStorage`, 4+4 referensi barang → Graf Node, efek busur listrik; **bukan** registry daring, tanpa sandbox JS. Registry modul Alir murni `modul/*.alir` tersedia lewat `/api/modul` dengan penyaring bersama `shell/flowform_murni.c` (juga dipakai jalur tulis/bangun MCP, kode `modul_tidak_murni`) dan ditampilkan di panel Community (nama/berkas/ukuran/SHA-256 + daftar ditolak); penyaring leksikal **bukan** sandbox OS | `tests/ui_api.py` (`/api/modul` + MIME font lokal), `tests/mcp/keamanan.py`, `modul/`, ADR 0005/0009 |
-| BYOK (kunci API model) | **Ditunda** | — |
+| BYOK (kunci API model) | **Tersedia via UI web** — kunci API disimpan lokal di peramban; belum ada penyimpanan kunci di inti Alir/server | uji DOM lokal jsdom; `ui/app.js` |
 
 ## Coba cepat
 
@@ -181,6 +183,29 @@ make shell
   baca ada di [ADR 0008](docs/adr/0008-server-mcp.md); evaluasi agen di
   [`docs/EVAL-AGEN.md`](docs/EVAL-AGEN.md). Pratinjau PNG ditunda ke
   [`ROADMAP.md`](ROADMAP.md).
+
+## Asisten AI BYOK (UI web)
+
+Tab **Asisten AI** (ikon spark di ribbon kiri) menyediakan chat langsung ke
+provider **OpenAI-compatible** dari peramban tanpa dependensi baru:
+
+1. Buka tab **Asisten AI** → **Provider**.
+2. Isi **Endpoint** (mis. `https://api.openai.com/v1`,
+   `https://openrouter.ai/api/v1`, atau `http://localhost:11434/v1` untuk
+   Ollama), **Model**, dan **API key** (boleh kosong untuk provider lokal).
+3. Klik **Simpan**. Konfigurasi + kunci disimpan di `localStorage`
+   (`flowform.byok.v1`) pada peramban ini dan **tidak pernah dikirim ke
+   server Flowform**.
+4. Kirim pesan. UI memanggil `<endpoint>/chat/completions` dengan header
+   `Authorization: Bearer <key>` bila diisi, menyertakan konteks desain
+   aktif (berkas, bahan, mode, parameter) jika checkbox dicentang.
+
+Batasan jujur: ini **chat BYOK**, bukan agen otonom — model tidak dapat
+mengubah berkas/mesh secara langsung (sarankan perubahan parameter/langkah
+kepada pengguna), tidak ada streaming/tool-calling, dan provider harus
+mengizinkan **CORS** dari peramban. Untuk agen yang bisa membaca/menulis
+berkas dan menjalankan `bangun`/`ukur`/`ekspor`, pasang OpenCode/Claude Code
+lewat MCP seperti bagian di atas.
 
 ## Aplikasi native CAD (tahap awal)
 

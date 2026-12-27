@@ -14,7 +14,7 @@ sumber, **[I]** inferensi, **[B]** bukti perintah (lihat `docs/BENCH.md`,
 | Sinkron dua arah slider ↔ kode + Graf Node ↔ kanvas | **Tersedia**: tulis ulang literal `@param` + bangun ulang; `/api/graf` menulis kode graf ke `.flowform/graf.alir` (scratch, bukan berkas pengguna), nilai node diangkut lewat `@param n_<id>_<kunci>`, slider memperbarui node + kanvas secara otomatis dengan antrean saat sibuk | 2, 4 | [B] `tests/ui_api.py` (literal hanya di kanan `=`; di luar rentang ditolak; `/api/graf` + `/api/param` + `/api/mesh`); [B] `tests/ui_playwright.mjs` (slider → berkas → mesh → metrik == CLI); [B] uji DOM lokal jsdom (node ↔ slider ↔ inspector → mesh) |
 | Server MCP lokal | **Tersedia** di cangkang C (`flowform mcp --proyek DIR`, stdio JSON-RPC 2.0, MCP 2025-06-18, 10 perangkat, batas jalur/waktu/memori, log aktivitas) | 3 | [B] `tests/mcp/run.sh` (klien tiruan, keamanan, fuzz), CI job `mcp`; ADR 0008 |
 | Deteksi & pasang agen | **Tersedia**: `flowform agen status / pasang / hapus` (OpenCode `opencode.jsonc` mcp.servers, Claude `.mcp.json`, skill via `skills/install.sh`, cadangan, idempoten, dry-run) + panel Aktivitas Agen di UI | 1, 3 | [B] `tests/skills.sh`, `tests/mcp/uji_05_agen.py`, `tests/ui_agen_playwright.mjs`; ADR 0008 |
-| BYOK (API key model) | Butuh klien HTTPS; **tidak ada di Alir**; ditunda, MCP lebih dulu | tunda | — |
+| BYOK (API key model) | **Tersedia (chat BYOK di UI web)**: tab Asisten AI memanggil endpoint OpenAI-compatible via `fetch` peramban, API key disimpan lokal di `localStorage` (tidak dikirim ke server Flowform), konteks desain aktif opsional; **bukan agen otonom** (tanpa tool-calling/edit berkas), provider harus mengizinkan CORS; inti Alir tetap tanpa klien HTTPS | 8 | [B] uji DOM lokal jsdom dengan `fetch` tiruan (config, Bearer, body + konteks, jawaban, galat HTTP 401, hapus kunci, bersihkan); `ui/app.js` |
 | Graf node ala Houdini + bypass | **Tersedia (UI web)**: graf JSON → kode Alir → `.flowform/graf.alir` lewat `/api/graf` (whitelist baris generator) → mesh/kanvas; 7 tipe node, properti, bypass, ekspor/impor JSON, sinkron dua arah dengan slider Parametric Inspector | 4 | [B] `tests/ui_api.py` (tulis scratch, baca `/api/param`, tolak kode di luar whitelist); [B] 8 preset referensi Fase 7 lolos `bin/flowform ukur` (uji lokal 2026-12-27); [B] uji DOM lokal jsdom untuk bypass/ekspor/impor/auto-apply; ADR 0009 |
 | Mode Real Physics vs Artistic | **Tersedia sebagian (UI web)**: Fisika/Artistik mengubah material, pencahayaan, palet, dan gaya/redaman partikel; **bukan** solver fisika kontinu baru; metrik analitik tetap dari inti | 5 | [B] uji DOM lokal (jsdom): toggle tersimpan, material/partikel dibangun ulang; `ui/app.js` |
 | Simulasi fluida partikel dan tumbukan benda padat | **Tersedia (UI web, terbatas)**: partikel real-time dengan spatial hash segitiga mesh (cadangan AABB), lantai, attractor; inti bersama `ui/sim-inti.js`; benchmark CPU Node deterministik ada di `scripts/bench-partikel.mjs` + `docs/BENCH.md`; fluida kontinu/solver penuh tetap belum | 6 | [B] `tests/sim_inti.mjs` (STL, grid, tumbukan, langkah, plugin, cadangan AABB); [B] `docs/BENCH.md` (ms/langkah, tumbukan/langkah); [B] uji DOM lokal jsdom: grid segitiga terbentuk, mode plugin & partikel hidup |
@@ -36,9 +36,10 @@ sumber, **[I]** inferensi, **[B]** bukti perintah (lihat `docs/BENCH.md`,
   (termasuk referensi barang dan efek listrik), dan registry modul Alir
   murni `/api/modul` dengan penyaring bersama ADR 0005 yang kini tampil juga
   di panel Community. Yang **belum** ada:
-  klien LLM/chat/BYOK di Flowform, solver fisika kontinu/fluida penuh,
-  encoder video bawaan tanpa peramban, registry daring, sandbox plugin JS/OS,
-  dan verifikasi WebGL/MediaRecorder di peramban nyata.
+  agen otonom/tool-calling di chat BYOK (baru chat biasa + konteks desain),
+  streaming SSE, solver fisika kontinu/fluida penuh, encoder video bawaan
+  tanpa peramban, registry daring, sandbox plugin JS/OS, dan verifikasi
+  WebGL/MediaRecorder di peramban nyata.
 - Uji DOM jsdom dan `MediaRecorder` tiruan adalah verifikasi lokal di luar
   repo (tidak menjadi dependensi runtime); rendering WebGL, impor dinamis
   nyata di peramban, dan perekaman video nyata tetap perlu diuji di peramban.

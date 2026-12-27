@@ -101,9 +101,12 @@ def main():
             st, hdr, raw = req(base, "GET", "/fonts/" + font_name)
             assert st == 200 and len(raw) > 100000, (font_name, st, len(raw))
             assert "font/ttf" in hdr.get("Content-Type", "").lower(), (font_name, hdr.get("Content-Type"))
+        html = req(base, "GET", "/")[2]
+        assert b'id="pane-chat"' in html and b'id="chat-config"' in html and b'id="chat-form"' in html, "panel chat BYOK hilang"
         st, hdr, raw = req(base, "GET", "/app.js")
         assert st == 200 and b"three.module.min.js" in raw and b"/api/graf" in raw
         assert b"./sim-inti.js" in raw and b"langkahPartikel" in raw, "app.js harus memakai ui/sim-inti.js"
+        assert b"flowform.byok.v1" in raw and b"/chat/completions" in raw, "klien BYOK chat hilang dari app.js"
         st, hdr, raw = req(base, "GET", "/sim-inti.js")
         assert st == 200 and b"export function langkahPartikel" in raw and "javascript" in hdr.get("Content-Type", "").lower(), (st, hdr)
         assert b'id="graph-apply"' in req(base, "GET", "/")[2], "tombol Terapkan ke Kanvas hilang"

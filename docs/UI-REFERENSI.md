@@ -567,3 +567,33 @@ berlapis dihapus. Yang berlaku sekarang:
 - **Bukti**: `sh tests/ui.sh` (kontras, `ui_api.py`, `sim_inti`) lulus; uji
   DOM jsdom lokal (termasuk filter/pencarian plugin, toggle, graf, modul)
   lulus. Playwright/Chromium tetap tidak tersedia di lingkungan ini.
+
+## Rev20 — Asisten AI BYOK di UI web
+
+- **Tab ribbon baru `Asisten AI`** (`#tab-chat` → `#pane-chat`): header status
+  (`BYOK siap` / `lokal siap` / `belum diatur`), tombol **Provider** yang
+  membuka form endpoint/model/API key, daftar percakapan `role=log`, composer
+  textarea (Enter kirim, Shift+Enter baris baru, Stop saat sibuk) dan tombol
+  **Bersihkan**.
+- **Penyimpanan lokal**: konfigurasi `{endpoint, model, apiKey, konteks,
+  tersimpan}` di `localStorage` (`flowform.byok.v1`), tidak dikirim ke server
+  Flowform; API key bisa dihapus lewat **Hapus kunci**. Status header memakai
+  ellipsis saat model panjang.
+- **Fungsi nyata**: `endpointChat()` menormalkan base URL (`.../v1` →
+  `/v1/chat/completions`, endpoint penuh dipertahankan, protocol hanya
+  http/https), request `POST` JSON `{model, messages, temperature}` dengan
+  `Authorization: Bearer` bila key ada, konteks desain aktif opsional (berkas,
+  bahan, mode, parameter), parsing `choices[0].message.content` (string atau
+  array part), batas waktu 90 detik + AbortController, pesan galat HTTP/CORS
+  yang jelas di bubble chat.
+- **Bukan agen otonom**: system prompt melarang mengklaim mengubah berkas/
+  mesh; tidak ada tool-calling/akses shell. Agen otonom tetap lewat
+  MCP/OpenCode.
+- **Gaya**: panel chat datar Rich Obsidian Slate (permukaan `#16171A`/
+  `#1D1F23`/`#25282E`, separator `#2E323B`), bubble user `#25282E`, error
+  `#2A171A`, metadata JetBrains Mono tabular-nums, transisi token + guard
+  reduced-motion. Semua kontrol punya `aria-label`.
+- **Bukti**: uji DOM jsdom lokal dengan `fetch` tiruan (simpan config, header
+  Bearer, body + konteks `botol.alir`/`radius_badan=36,5 mm`, jawaban tampil,
+  error HTTP 401 tampil, hapus kunci, bersihkan riwayat) lulus; `sh tests/ui.sh`
+  lulus (Playwright tetap dilewati bila tidak tersedia).

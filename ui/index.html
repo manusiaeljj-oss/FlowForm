@@ -87,6 +87,9 @@
           <button type="button" class="ribbon-btn left-tab" id="tab-agen" role="tab" aria-selected="false" aria-controls="pane-agen" aria-label="Aktivitas Agen" title="Aktivitas Agen (MCP)" tabindex="-1">
             <svg class="icon"><use href="#i-plug"/></svg>
           </button>
+          <button type="button" class="ribbon-btn left-tab" id="tab-chat" role="tab" aria-selected="false" aria-controls="pane-chat" aria-label="Asisten AI BYOK" title="Asisten AI (BYOK)" tabindex="-1">
+            <svg class="icon"><use href="#i-spark"/></svg>
+          </button>
         </div>
         <div class="ribbon-spacer"></div>
       </nav>
@@ -249,6 +252,50 @@
                 <button type="button" class="btn btn-small" id="btn-urungkan" aria-label="Urungkan perubahan agen" title="Pulihkan versi sebelum agen mengubah berkas">Urungkan</button>
               </div>
               <ul id="agen-aktivitas" class="agen-aktivitas" aria-live="polite"></ul>
+            </div>
+          </section>
+
+          <section class="left-pane" id="pane-chat" role="tabpanel" aria-labelledby="tab-chat" hidden>
+            <header class="pane-head">
+              <span class="pane-title"><svg class="icon pane-icon"><use href="#i-spark"/></svg>Asisten AI</span>
+              <span id="chat-status" class="count">belum diatur</span>
+            </header>
+            <div class="chat-panel">
+              <div class="chat-config-bar">
+                <span class="chat-badge">OpenAI-compatible</span>
+                <button type="button" class="btn btn-ghost btn-small" id="chat-config-toggle" aria-expanded="false" aria-controls="chat-config" aria-label="Atur provider dan API key" title="Atur provider dan API key">
+                  <svg class="icon"><use href="#i-settings"/></svg><span>Provider</span>
+                </button>
+              </div>
+              <form id="chat-config" class="chat-config hidden" autocomplete="off" aria-label="Konfigurasi provider BYOK">
+                <label class="chat-field" for="chat-endpoint">
+                  <span>Endpoint</span>
+                  <input type="url" id="chat-endpoint" placeholder="https://api.openai.com/v1" spellcheck="false" autocomplete="off" aria-label="Endpoint API OpenAI-compatible">
+                </label>
+                <label class="chat-field" for="chat-model">
+                  <span>Model</span>
+                  <input type="text" id="chat-model" placeholder="gpt-4o-mini" spellcheck="false" autocomplete="off" aria-label="Nama model">
+                </label>
+                <label class="chat-field" for="chat-api-key">
+                  <span>API key</span>
+                  <input type="password" id="chat-api-key" placeholder="sk-…" autocomplete="new-password" spellcheck="false" aria-label="API key provider">
+                </label>
+                <div class="chat-config-actions">
+                  <button type="submit" class="btn btn-small" id="chat-simpan" aria-label="Simpan konfigurasi BYOK">Simpan</button>
+                  <button type="button" class="btn btn-ghost btn-small" id="chat-hapus-kunci" aria-label="Hapus API key tersimpan">Hapus kunci</button>
+                </div>
+                <p id="chat-config-info" class="chat-config-info">Kunci disimpan lokal di peramban ini dan tidak dikirim ke server Flowform. Provider harus mengizinkan CORS dari peramban.</p>
+                <p id="chat-config-galat" class="chat-config-galat hidden" role="alert"></p>
+              </form>
+              <div id="chat-messages" class="chat-messages" role="log" aria-live="polite" aria-label="Percakapan asisten"></div>
+              <form id="chat-form" class="chat-composer" aria-label="Kirim pesan ke asisten">
+                <textarea id="chat-input" rows="1" placeholder="Tanya tentang desain aktif…" aria-label="Pesan untuk asisten"></textarea>
+                <button type="submit" class="btn btn-primary btn-small" id="chat-kirim" aria-label="Kirim pesan" title="Kirim pesan (Enter)">Kirim</button>
+              </form>
+              <div class="chat-foot">
+                <label class="chat-konteks" for="chat-konteks"><input type="checkbox" id="chat-konteks" checked> Sertakan konteks desain</label>
+                <button type="button" class="btn btn-ghost btn-small" id="chat-bersihkan" aria-label="Bersihkan riwayat percakapan" title="Bersihkan riwayat percakapan">Bersihkan</button>
+              </div>
             </div>
           </section>
         </div>

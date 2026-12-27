@@ -503,6 +503,19 @@ const MODUL_MURNI = { data: null, galat: '' };
 // Filter panel Community plugins gaya Obsidian.
 const KOMUNITAS = { cari: '', filter: 'semua', pilSiap: false };
 
+// BYOK / Asisten AI: konfigurasi provider disimpan lokal di peramban.
+const BYOK_KEY = 'flowform.byok.v1';
+const CHAT = {
+  endpoint: 'https://api.openai.com/v1',
+  model: 'gpt-4o-mini',
+  apiKey: '',
+  konteks: true,
+  tersimpan: false,
+  pesan: [],
+  sibuk: false,
+  abort: null,
+};
+
 // Data unsur periodik (118 unsur, PubChem / NIH, domain publik).
 const UNSUR = { data: [], meta: null, peta: new Map(), terpilih: null, siap: false };
 
@@ -2449,6 +2462,7 @@ function pilihTabKiri(target) {
     if (aktif) p.removeAttribute('hidden'); else p.setAttribute('hidden', '');
   });
   if (target === 'pane-komunitas') requestAnimationFrame(() => posisikanPilFilter(false));
+  if (target === 'pane-chat') requestAnimationFrame(() => gulirChat());
 }
 function bukaSidebarKiri() {
   if (!layout.leftCollapsed) return;
@@ -4320,6 +4334,329 @@ function renderKomunitasUI() {
   }
 }
 
+
+// ---------- Asisten AI BYOK (OpenAI-compatible) ----------
+function endpointChat(ep) {
+  let s = String(ep || '').trim().replace(/\/+$/, '');
+  if (!s) throw new Error('Endpoint wajib diisi.');
+  let u;
+  try { u = new URL(s); } catch (_) { throw new Error('Endpoint harus URL http(s) yang valid.'); }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('Endpoint harus http:// atau https://.');
+  if (/\/chat\/completions$/i.test(s)) return s;
+  if (!u.pathname || u.pathname === '/') return `${u.origin}/v1/chat/completions`;
+  return `${s}/chat/completions`;
+}
+
+function tulisByokLokal() {
+  tulisPenyimpanan(BYOK_KEY, {
+    endpoint: CHAT.endpoint,
+    model: CHAT.model,
+    apiKey: CHAT.apiKey,
+    konteks: CHAT.konteks,
+    tersimpan: CHAT.tersimpan,
+  });
+}
+
+function aturStatusChat() {
+  const el = $('chat-status');
+  if (!el) return;
+  const siap = !!(CHAT.tersimpan && CHAT.model && CHAT.endpoint);
+  el.textContent = siap ? (CHAT.apiKey ? 'BYOK siap' : 'lokal siap') : 'belum diatur';
+  el.title = siap
+    ? `${CHAT.model} · ${CHAT.endpoint}${CHAT.apiKey ? ' · kunci tersimpan lokal' : ' · tanpa kunci'}`
+    : 'Atur provider dan API key di panel chat';
+}
+
+function tampilkanGalatKonfig(pesan) {
+  const el = $('chat-config-galat');
+  if (!el) return;
+  if (pesan) {
+    el.textContent = pesan;
+    el.classList.remove('hidden');
+  } else {
+    el.textContent = '';
+    el.classList.add('hidden');
+  }
+}
+
+function aturPanelKonfigChat(buka, fokus) {
+  const box = $('chat-config');
+  const btn = $('chat-config-toggle');
+  if (!box || !btn) return;
+  box.classList.toggle('hidden', !buka);
+  btn.setAttribute('aria-expanded', buka ? 'true' : 'false');
+  if (buka && fokus !== false) {
+    const el = $('chat-endpoint');
+    if (el) el.focus({ preventScroll: true });
+  }
+}
+
+function muatByok() {
+  let simpanan = null;
+  try { simpanan = bacaPenyimpanan(BYOK_KEY); } catch (_) { simpanan = null; }
+  if (simpanan && typeof simpanan === 'object') {
+    if (typeof simpanan.endpoint === 'string' && simpanan.endpoint.trim()) CHAT.endpoint = simpanan.endpoint.trim();
+    if (typeof simpanan.model === 'string' && simpanan.model.trim()) CHAT.model = simpanan.model.trim();
+    if (typeof simpanan.apiKey === 'string') CHAT.apiKey = simpanan.apiKey;
+    CHAT.konteks = simpanan.konteks !== false;
+    CHAT.tersimpan = !!simpanan.tersimpan;
+  }
+  const ep = $('chat-endpoint');
+  const model = $('chat-model');
+  const key = $('chat-api-key');
+  const konteks = $('chat-konteks');
+  if (ep) ep.value = CHAT.endpoint;
+  if (model) model.value = CHAT.model;
+  if (key) key.value = CHAT.apiKey;
+  if (konteks) konteks.checked = CHAT.konteks;
+  aturStatusChat();
+  aturPanelKonfigChat(!CHAT.tersimpan, false);
+  renderChatPesan();
+}
+
+function simpanByok() {
+  const epEl = $('chat-endpoint');
+  const modelEl = $('chat-model');
+  const keyEl = $('chat-api-key');
+  const konteksEl = $('chat-konteks');
+  try {
+    const endpoint = (epEl ? epEl.value : CHAT.endpoint).trim();
+    const model = (modelEl ? modelEl.value : '').trim();
+    const apiKey = (keyEl ? keyEl.value : '').trim();
+    if (!endpoint) throw new Error('Endpoint wajib diisi.');
+    if (!model) throw new Error('Nama model wajib diisi.');
+    endpointChat(endpoint);
+    CHAT.endpoint = endpoint;
+    CHAT.model = model;
+    CHAT.apiKey = apiKey;
+    CHAT.konteks = konteksEl ? !!konteksEl.checked : true;
+    CHAT.tersimpan = true;
+    tulisByokLokal();
+    tampilkanGalatKonfig('');
+    const info = $('chat-config-info');
+    if (info) info.textContent = 'Konfigurasi tersimpan di peramban ini. Kunci tidak dikirim ke server Flowform.';
+    aturStatusChat();
+    aturPanelKonfigChat(false);
+  } catch (e) {
+    tampilkanGalatKonfig(e && e.message ? e.message : String(e));
+  }
+}
+
+function hapusKunciByok() {
+  CHAT.apiKey = '';
+  const keyEl = $('chat-api-key');
+  if (keyEl) keyEl.value = '';
+  tulisByokLokal();
+  aturStatusChat();
+  const info = $('chat-config-info');
+  if (info) info.textContent = 'API key dihapus dari peramban ini.';
+}
+
+function aturTinggiChatInput() {
+  const input = $('chat-input');
+  if (!input) return;
+  input.style.height = 'auto';
+  const tinggi = Math.min(96, Math.max(26, input.scrollHeight || 26));
+  input.style.height = `${tinggi}px`;
+}
+
+function gulirChat() {
+  const box = $('chat-messages');
+  if (box) box.scrollTop = box.scrollHeight;
+}
+
+function renderChatPesan() {
+  const box = $('chat-messages');
+  if (!box) return;
+  box.innerHTML = '';
+  if (!CHAT.pesan.length) {
+    const kosong = document.createElement('div');
+    kosong.className = 'chat-empty';
+    kosong.appendChild(buatIkon('i-spark'));
+    const judul = document.createElement('strong');
+    judul.textContent = 'Tanya tentang desain aktif';
+    const isi = document.createElement('span');
+    isi.textContent = 'Atur provider OpenAI-compatible dan API key lewat tombol Provider. Kunci disimpan lokal di peramban ini.';
+    kosong.append(judul, isi);
+    box.appendChild(kosong);
+    return;
+  }
+  for (const m of CHAT.pesan) {
+    const el = document.createElement('div');
+    el.className = `chat-msg ${m.role}${m.loading ? ' is-loading' : ''}`;
+    const meta = document.createElement('div');
+    meta.className = 'chat-msg-meta';
+    const siapa = document.createElement('span');
+    siapa.textContent = m.role === 'user' ? 'Anda' : (m.role === 'error' ? 'Galat' : 'Asisten');
+    const jam = document.createElement('span');
+    jam.textContent = m.waktu ? new Date(m.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
+    meta.append(siapa, jam);
+    const isi = document.createElement('div');
+    isi.className = 'chat-msg-body';
+    isi.textContent = m.isi || '';
+    el.append(meta, isi);
+    box.appendChild(el);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+function tambahPesanChat(role, isi, opsi) {
+  const m = { role, isi, waktu: Date.now(), loading: !!(opsi && opsi.loading) };
+  CHAT.pesan.push(m);
+  renderChatPesan();
+  return m;
+}
+
+function konteksDesainAktif() {
+  if (!app || !Array.isArray(app.params) || !app.params.length) return '';
+  const daftar = app.params.map((p) => `${p.nama}=${teksNilaiInput(p, p.nilai)}${p.satuan ? ' ' + p.satuan : ''}`).join(', ');
+  const bahan = (app.lastJson && app.lastJson.bahan) || '—';
+  return [
+    'Konteks desain aktif Flowform (hanya baca):',
+    `- Berkas: ${app.desain || '—'}`,
+    `- Bahan: ${bahan}`,
+    `- Mode: ${app.mode || 'fisika'}`,
+    `- Parameter: ${daftar}`,
+  ].join('\n');
+}
+
+function bangunSistemChat() {
+  const baris = [
+    'Anda adalah asisten di Flowform, studio CAD parametrik lokal.',
+    'Jawab ringkas dan praktis dalam bahasa yang dipakai pengguna.',
+    'Jangan mengklaim telah mengubah berkas, membangun mesh, atau menjalankan aksi apa pun; sarankan perubahan parameter atau langkah konkret untuk dilakukan pengguna di UI.',
+  ];
+  if (CHAT.konteks) {
+    const ctx = konteksDesainAktif();
+    if (ctx) baris.push('', ctx);
+  }
+  return baris.join('\n');
+}
+
+function ekstrakTeksJawaban(data) {
+  const m = data && data.choices && data.choices[0] && data.choices[0].message;
+  let c = m && m.content;
+  if (Array.isArray(c)) c = c.map((x) => (typeof x === 'string' ? x : (x && x.text) || '')).join('');
+  if (typeof c !== 'string' || !c.trim()) throw new Error('Respons provider tidak berisi teks jawaban.');
+  return c.trim();
+}
+
+function aturTombolChat() {
+  const btn = $('chat-kirim');
+  if (!btn) return;
+  btn.textContent = CHAT.sibuk ? 'Stop' : 'Kirim';
+  btn.setAttribute('aria-label', CHAT.sibuk ? 'Hentikan permintaan' : 'Kirim pesan');
+  btn.title = CHAT.sibuk ? 'Hentikan permintaan' : 'Kirim pesan (Enter)';
+}
+
+async function kirimChat() {
+  if (CHAT.sibuk) {
+    if (CHAT.abort) CHAT.abort.abort();
+    return;
+  }
+  const input = $('chat-input');
+  const teks = input ? input.value.trim() : '';
+  if (!teks) return;
+  if (!CHAT.tersimpan || !CHAT.model || !CHAT.endpoint) {
+    aturPanelKonfigChat(true);
+    tampilkanGalatKonfig('Simpan konfigurasi provider dulu sebelum mengirim pesan.');
+    return;
+  }
+  let url;
+  try { url = endpointChat(CHAT.endpoint); } catch (e) {
+    aturPanelKonfigChat(true);
+    tampilkanGalatKonfig(e && e.message ? e.message : String(e));
+    return;
+  }
+  tampilkanGalatKonfig('');
+  if (input) { input.value = ''; aturTinggiChatInput(); }
+  tambahPesanChat('user', teks);
+  const placeholder = tambahPesanChat('assistant', 'Menghubungi provider…', { loading: true });
+  const riwayat = CHAT.pesan
+    .filter((m) => !m.loading && (m.role === 'user' || m.role === 'assistant'))
+    .slice(-16)
+    .map((m) => ({ role: m.role, content: m.isi }));
+  const pesanApi = [{ role: 'system', content: bangunSistemChat() }, ...riwayat];
+  CHAT.sibuk = true;
+  CHAT.abort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  aturTombolChat();
+  const timer = setTimeout(() => { if (CHAT.abort) CHAT.abort.abort(); }, 90000);
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (CHAT.apiKey) headers.Authorization = `Bearer ${CHAT.apiKey}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ model: CHAT.model, messages: pesanApi, temperature: 0.4 }),
+      signal: CHAT.abort ? CHAT.abort.signal : undefined,
+    });
+    if (!res.ok) {
+      let raw = '';
+      try { raw = await res.text(); } catch (_) { raw = ''; }
+      let pesan = '';
+      try {
+        const j = JSON.parse(raw);
+        if (j && j.error) pesan = typeof j.error === 'string' ? j.error : (j.error.message || '');
+      } catch (_) {
+        if (raw) pesan = raw.slice(0, 200);
+      }
+      throw new Error(`Provider mengembalikan HTTP ${res.status}${pesan ? ': ' + pesan : ''}`);
+    }
+    const data = await res.json();
+    const jawaban = ekstrakTeksJawaban(data);
+    placeholder.isi = jawaban;
+    placeholder.loading = false;
+    renderChatPesan();
+  } catch (e) {
+    const batal = e && e.name === 'AbortError';
+    placeholder.role = 'error';
+    placeholder.loading = false;
+    placeholder.isi = batal
+      ? 'Permintaan dibatalkan atau melewati batas waktu 90 detik.'
+      : `Gagal memanggil provider: ${e && e.message ? e.message : e}\nPeriksa endpoint, model, API key, koneksi, dan izin CORS provider.`;
+    renderChatPesan();
+  } finally {
+    clearTimeout(timer);
+    CHAT.sibuk = false;
+    CHAT.abort = null;
+    aturTombolChat();
+  }
+}
+
+function bersihkanChat() {
+  if (CHAT.sibuk && CHAT.abort) CHAT.abort.abort();
+  CHAT.pesan = [];
+  renderChatPesan();
+}
+
+function pasangChatUI() {
+  const cfg = $('chat-config');
+  if (cfg) cfg.addEventListener('submit', (e) => { e.preventDefault(); simpanByok(); });
+  const toggle = $('chat-config-toggle');
+  if (toggle) toggle.addEventListener('click', () => {
+    const box = $('chat-config');
+    aturPanelKonfigChat(!!(box && box.classList.contains('hidden')));
+  });
+  const hapus = $('chat-hapus-kunci');
+  if (hapus) hapus.addEventListener('click', hapusKunciByok);
+  const form = $('chat-form');
+  if (form) form.addEventListener('submit', (e) => { e.preventDefault(); kirimChat(); });
+  const input = $('chat-input');
+  if (input) {
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); kirimChat(); }
+    });
+    input.addEventListener('input', aturTinggiChatInput);
+  }
+  const konteks = $('chat-konteks');
+  if (konteks) konteks.addEventListener('change', () => {
+    CHAT.konteks = !!konteks.checked;
+    if (CHAT.tersimpan) tulisByokLokal();
+  });
+  const bersih = $('chat-bersihkan');
+  if (bersih) bersih.addEventListener('click', bersihkanChat);
+}
+
 function pasangKomunitasUI() {
   const cari = $('plugin-search');
   if (cari) {
@@ -4481,6 +4818,8 @@ async function init() {
   pasangTabSeluler();
   pasangModeTampilan();
   pasangKomunitasUI();
+  pasangChatUI();
+  muatByok();
   pasangGrafNode();
   pasangSimulasiUI();
   pasangUnsurUI();
@@ -4517,6 +4856,8 @@ async function init() {
     graf: GRAF,
     sim: SIM,
     plugin: PLUGIN,
+    chat: CHAT,
+    kirimChat,
     modulMurni: MODUL_MURNI,
     unsur: UNSUR,
     buatKodeAlirGraf,
