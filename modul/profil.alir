@@ -1,0 +1,30 @@
+// modul/profil.alir — modul Alir murni Flowform untuk kurva profil halus.
+// Dari folder examples/:
+//   impor "../lib/ff_alir.alir";
+//   impor "../modul/profil.alir";
+
+publik fungsi modul_jepit01(t: float) -> float {
+    jika (t < 0.0) { kembali 0.0; }
+    jika (t > 1.0) { kembali 1.0; }
+    kembali t;
+}
+
+publik fungsi modul_halus(t: float) -> float {
+    state x: float = modul_jepit01(t);
+    kembali x * x * (3.0 - 2.0 * x);
+}
+
+publik fungsi modul_halus_lebih(t: float) -> float {
+    state x: float = modul_jepit01(t);
+    kembali x * x * x * (x * (x * 6.0 - 15.0) + 10.0);
+}
+
+publik fungsi modul_lonceng(t: float) -> float {
+    state x: float = modul_jepit01(t);
+    kembali 4.0 * x * (1.0 - x);
+}
+
+publik fungsi modul_gelombang(x: float, periode: float, amplitudo: float) -> float {
+    jika (periode == 0.0) { kembali 0.0; }
+    kembali amplitudo * sin(x / periode * 6.283185307179586);
+}

@@ -1,7 +1,7 @@
 # ADR 0005 — Model keamanan dan batas jalur
 
-- Status: diterima; bagian Fase 3+ masih rencana
-- Tanggal: 2026-12-26
+- Status: diterima; keputusan 1–3 sudah diimplementasikan (Fase 2–7)
+- Tanggal: 2026-12-26 (diperbarui 2026-12-27)
 
 ## Konteks dan ancaman
 
@@ -49,3 +49,23 @@ menjalankan perintah bebas atau menulis di luar folder proyek.
   rusak) menjadi syarat Fase 3, tetapi sejak Fase 1 peluncur sudah menolak
   jalur desain yang tidak ada/bukan berkas biasa dan membersihkan sementara.
 - Modul komunitas tidak pernah dijalankan tanpa persetujuan pengguna.
+
+## Implementasi keputusan 3 (registry modul murni)
+
+- Penyaring leksikal diekstrak ke modul bersama `shell/flowform_murni.c/.h`
+  (`flowform_modul_murni_periksa`), dipakai oleh server MCP (tulis/atur
+  parameter/alat CLI `.alir`, kode `modul_tidak_murni`) dan oleh cangkang
+  HTTP melalui `GET /api/modul`.
+- `GET /api/modul` memindai `modul/*.alir` di dalam akar proyek (tanpa
+  mengikuti symlink; hanya berkas biasa ≤ batas sumber), mengembalikan
+  `modul` (berkas murni + ukuran + SHA-256) dan `ditolak` (berkas + token
+  pertama + baris + alasan). Endpoint ini hanya membaca/mengklasifikasi dan
+  tidak mengeksekusi modul. Dua contoh modul murni ada di `modul/`
+  (`alat-ukur.alir`, `profil.alir`) dan lolos kompilasi `bin/flowform ukur`.
+- Bukti: `tests/mcp/keamanan.py`, `tests/mcp/uji_03_jalan.py`,
+  `tests/mcp/uji_04_tulis.py` (ketujuh token + komentar/string),
+  `tests/ui_api.py` (`/api/modul` murni/kotor).
+- Batas yang tetap berlaku: penyaring hanya leksikal, bukan sandbox OS;
+  desain pengguna yang mengimpor modul langsung lewat CLI tetap kode
+  tepercaya; plugin UI komunitas (ADR 0009) adalah modul ES lokal terpisah
+  dan tidak memakai registry `.alir` ini.

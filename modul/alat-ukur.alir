@@ -1,0 +1,38 @@
+// modul/alat-ukur.alir — modul Alir murni Flowform (tanpa ekstern/berkas/lingkungan).
+// Helper satuan dan interpolasi untuk desain parametrik. Dari folder examples/:
+//   impor "../lib/ff_alir.alir";
+//   impor "../modul/alat-ukur.alir";
+
+publik fungsi modul_mm_ke_cm(mm: float) -> float {
+    kembali mm / 10.0;
+}
+
+publik fungsi modul_cm_ke_mm(cm: float) -> float {
+    kembali cm * 10.0;
+}
+
+publik fungsi modul_mm_ke_inci(mm: float) -> float {
+    kembali mm / 25.4;
+}
+
+publik fungsi modul_inci_ke_mm(inci: float) -> float {
+    kembali inci * 25.4;
+}
+
+publik fungsi modul_derajat_ke_radian(derajat: float) -> float {
+    kembali derajat * 0.017453292519943295;
+}
+
+publik fungsi modul_radian_ke_derajat(radian: float) -> float {
+    kembali radian * 57.29577951308232;
+}
+
+publik fungsi modul_jepit(nilai: float, minimum: float, maksimum: float) -> float {
+    jika (nilai < minimum) { kembali minimum; }
+    jika (nilai > maksimum) { kembali maksimum; }
+    kembali nilai;
+}
+
+publik fungsi modul_lerp(a: float, b: float, t: float) -> float {
+    kembali a + (b - a) * t;
+}

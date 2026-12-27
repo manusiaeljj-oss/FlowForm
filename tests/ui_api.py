@@ -73,6 +73,9 @@ def main():
     src = src.replace('impor "../lib/ff_alir.alir";', 'impor "../../lib/ff_alir.alir";', 1)
     DESAIN_ABS.write_text(src, encoding="utf-8")
     asli = DESAIN_ABS.read_text(encoding="utf-8")
+    # Jangan kotori/tinggalkan kanvas graf pengguna saat pengujian.
+    scratch = ROOT / ".flowform" / "graf.alir"
+    scratch_lama = scratch.read_bytes() if scratch.is_file() else None
 
     env = dict(os.environ)
     proc = subprocess.Popen(
@@ -93,7 +96,12 @@ def main():
         st, hdr, raw = req(base, "GET", "/style.css")
         assert st == 200 and b"--accent" in raw
         st, hdr, raw = req(base, "GET", "/app.js")
-        assert st == 200 and b"three.module.min.js" in raw
+        assert st == 200 and b"three.module.min.js" in raw and b"/api/graf" in raw
+        assert b"./sim-inti.js" in raw and b"langkahPartikel" in raw, "app.js harus memakai ui/sim-inti.js"
+        st, hdr, raw = req(base, "GET", "/sim-inti.js")
+        assert st == 200 and b"export function langkahPartikel" in raw and "javascript" in hdr.get("Content-Type", "").lower(), (st, hdr)
+        assert b'id="graph-apply"' in req(base, "GET", "/")[2], "tombol Terapkan ke Kanvas hilang"
+        assert b'id="graph-kanvas-status"' in req(base, "GET", "/")[2], "status kanvas graf hilang"
         st, hdr, raw = req(base, "GET", "/vendor/three.module.min.js")
         assert st == 200 and len(raw) > 500000, len(raw)
         d = req_json(base, "GET", "/data.json")
@@ -121,7 +129,31 @@ def main():
             assert "javascript" in hdr.get("Content-Type", "").lower(), (berkas, hdr.get("Content-Type"))
         st, hdr, raw = req(base, "GET", "/community/index.json")
         assert st == 200 and [p["id"] for p in json.loads(raw)["plugin"]] == [p["id"] for p in reg["plugin"]]
-        print("ui-api: statis + data.json + plugin komunitas OK")
+
+        # 1b) /api/modul: registry modul Alir murni (ADR 0005) memakai penyaring
+        # bersama shell/flowform_murni.c — token terlarang ditolak, komentar/string lolos.
+        md = req_json(base, "GET", "/api/modul")
+        assert md["ok"] and md["ditolak"] == [], md
+        nama_modul = {m["nama"]: m for m in md["modul"]}
+        assert {"alat-ukur", "profil"} <= set(nama_modul), nama_modul
+        for m in md["modul"]:
+            assert m["berkas"].startswith("modul/") and m["murni"] is True and len(m["hash"]) == 64, m
+        kotor = ROOT / "modul" / "_uji-kotor.alir"
+        try:
+            kotor.write_text(
+                "# komentar menyebut ambil_env dan tulis_file (harus lolos)\n"
+                'publik fungsi uji_teks() -> int { state s: int = 1; /* baca_file */ kembali s; }\n'
+                "publik fungsi uji_ambil() -> int { kembali ambil_env(0); }\n",
+                encoding="utf-8",
+            )
+            md2 = req_json(base, "GET", "/api/modul")
+            assert {m["nama"] for m in md2["modul"]} == set(nama_modul), md2["modul"]
+            assert len(md2["ditolak"]) == 1, md2["ditolak"]
+            dk = md2["ditolak"][0]
+            assert dk["berkas"] == "modul/_uji-kotor.alir" and dk["token"] == "ambil_env" and dk["baris"] == 3, dk
+        finally:
+            kotor.unlink(missing_ok=True)
+        print("ui-api: statis + data.json + plugin komunitas + /api/modul murni OK")
 
         # 2) proyek
         p = req_json(base, "GET", "/api/proyek")
@@ -208,6 +240,56 @@ def main():
                 assert v.returncode == 0 and json.loads(v.stdout)["ok"], v.stdout + v.stderr
         print("ui-api: /api/ekspor + /api/unduh OK")
 
+        # 8b) /api/graf: kanvas Graf Node dua arah (kode generator tervalidasi)
+        kode_graf = '''# Dihasilkan oleh Node Graph Flowform
+impor "../lib/ff_alir.alir";
+
+ff_bahan("PET");
+
+# @param n_n1_w min=1 maks=500 langkah=0.5 satuan=mm grup=graf-n1
+state n_n1_w: float = 60.00;
+# @param n_n1_d min=1 maks=500 langkah=0.5 satuan=mm grup=graf-n1
+state n_n1_d: float = 40.00;
+# @param n_n1_h min=1 maks=500 langkah=0.5 satuan=mm grup=graf-n1
+state n_n1_h: float = 30.00;
+state n_n1: int = ff_sdf_kotak(0.0, 0.0, n_n1_h * 0.5, n_n1_w * 0.5, n_n1_d * 0.5, n_n1_h * 0.5);
+
+ff_bentuk(n_n1);
+keluar(ff_cli_main());'''
+        g = req_json(base, "POST", "/api/graf", {"kode": kode_graf, "resolusi": 24})
+        assert g["ok"] and g["mesh"]["tertutup"] and g["mesh"]["segitiga"] > 0, g
+        assert scratch.read_text(encoding="utf-8") == kode_graf
+        gp = req_json(base, "GET", "/api/param?desain=" + urllib.parse.quote(".flowform/graf.alir"))
+        assert [x["nama"] for x in gp["params"]] == ["n_n1_w", "n_n1_d", "n_n1_h"], gp["params"]
+        assert [x["nilai"] for x in gp["params"]] == [60, 40, 30], gp["params"]
+        # Slider kanvas → tulis ulang literal @param di .flowform/graf.alir
+        rp = req_json(base, "POST", "/api/param", {"desain": ".flowform/graf.alir", "nama": "n_n1_w", "nilai": 75.5})
+        assert rp["ok"] and "state n_n1_w: float = 75.5;" in scratch.read_text(encoding="utf-8")
+        # Slider → node: kode generator baru dengan nilai sama diterima kanvas.
+        kode_graf2 = kode_graf.replace("state n_n1_w: float = 60.00;", "state n_n1_w: float = 75.50;")
+        g2 = req_json(base, "POST", "/api/graf", {"kode": kode_graf2, "resolusi": 24})
+        assert g2["ok"] and g2["mesh"]["tertutup"], g2
+        gp2 = req_json(base, "GET", "/api/param?desain=" + urllib.parse.quote(".flowform/graf.alir"))
+        assert gp2["params"][0]["nilai"] == 75.5, gp2["params"]
+        st, hdr, raw = req(base, "GET", "/api/mesh")
+        assert st == 200 and len(raw) > 84, (st, len(raw))
+        # Tolak kode di luar whitelist generator (injeksi / API berbahaya).
+        for jahat in (
+            kode_graf + '\nkeluar(ambil_env("HOME"));',
+            kode_graf.replace('ff_bahan("PET");', 'ff_bahan("PET"); tulis_file("/tmp/x", "y");'),
+            kode_graf.replace('ff_bahan("PET");', 'ff_bahan("PET\\"); keluar(1); //");'),
+            kode_graf + '\nstate x: int = baca_file("README.md");',
+            kode_graf.replace('ff_sdf_kotak(0.0, 0.0, n_n1_h * 0.5, n_n1_w * 0.5, n_n1_d * 0.5, n_n1_h * 0.5)', 'panggil_jahat()'),
+        ):
+            st, hdr, raw = req(base, "POST", "/api/graf", {"kode": jahat, "resolusi": 16})
+            assert st == 400 and json.loads(raw)["galat"]["kode"] == "E_GRAF", (st, raw[:200])
+        for res, kode_err in ((4, "E_RESOLUSI"), (161, "E_RESOLUSI"), ("24.5", "E_ARGUMEN")):
+            st, hdr, raw = req(base, "POST", "/api/graf", {"kode": kode_graf, "resolusi": res})
+            assert st == 400 and json.loads(raw)["galat"]["kode"] == kode_err, (res, st, raw[:200])
+        st, hdr, raw = req(base, "POST", "/api/graf", {"resolusi": 24})
+        assert st == 400 and json.loads(raw)["galat"]["kode"] == "E_JSON", (st, raw[:200])
+        print("ui-api: /api/graf (kanvas graf dua arah + whitelist) OK")
+
         # 9) keamanan jalur & batas
         st, hdr, raw = req(base, "GET", "/api/param?desain=" + urllib.parse.quote("../../etc/passwd"))
         assert st == 403 and json.loads(raw)["galat"]["kode"] == "E_JALUR", (st, raw)
@@ -253,6 +335,13 @@ def main():
         except Exception:
             proc.kill()
         shutil.rmtree(WORK, ignore_errors=True)
+        try:
+            if scratch_lama is not None:
+                scratch.write_bytes(scratch_lama)
+            else:
+                scratch.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 if __name__ == "__main__":

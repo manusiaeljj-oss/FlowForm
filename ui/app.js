@@ -1,6 +1,13 @@
 // Flowform UI Fase 2 — vanilla JS + three.js lokal (MIT).
 // Tanpa logika domain: seluruh mesh & metrik berasal dari /api/bangun (CLI inti Alir).
 import * as THREE from './vendor/three.module.min.js';
+import {
+  parseSTL,
+  bangunGridTumbukan,
+  buatTumbukan,
+  acakPartikel as acakPartikelInti,
+  langkahPartikel,
+} from './sim-inti.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -465,6 +472,7 @@ const SIM = {
   maxDim: 1,
   mesh: null,
   grid: null,
+  tumbukan: null,
   radius: 1,
   stamp: null,
   stampVal: 1,
@@ -1161,17 +1169,7 @@ function modeSimAktif() {
   return semua.find((m) => m.id === SIM.modeId) || SIM_STANDAR;
 }
 function acakPartikel(i) {
-  const { center, maxDim } = SIM;
-  const a = Math.random() * Math.PI * 2;
-  const r = maxDim * (0.55 + Math.random() * 0.85);
-  const y = center[1] + (Math.random() - 0.35) * maxDim * 1.5;
-  const k = i * 3;
-  SIM.positions[k] = center[0] + Math.cos(a) * r;
-  SIM.positions[k + 1] = y;
-  SIM.positions[k + 2] = center[2] + Math.sin(a) * r;
-  SIM.velocities[k] = (Math.random() - 0.5) * maxDim * 0.6;
-  SIM.velocities[k + 1] = (Math.random() - 0.2) * maxDim * 0.5;
-  SIM.velocities[k + 2] = (Math.random() - 0.5) * maxDim * 0.6;
+  acakPartikelInti(SIM, i);
 }
 
 function acak3(n) {
@@ -1188,152 +1186,8 @@ function warnaArtistik(rgb, i) {
   return [c.r, c.g, c.b];
 }
 
-// ---- Spatial hash segitiga untuk tumbukan partikel ↔ permukaan mesh ----
-const _titik = [0, 0, 0];
-const _tumbuk = [0, 0, 0];
-
-function titikTerdekatSegitiga(px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz, out) {
-  const abx = bx - ax, aby = by - ay, abz = bz - az;
-  const acx = cx - ax, acy = cy - ay, acz = cz - az;
-  const apx = px - ax, apy = py - ay, apz = pz - az;
-  const d1 = abx * apx + aby * apy + abz * apz;
-  const d2 = acx * apx + acy * apy + acz * apz;
-  if (d1 <= 0 && d2 <= 0) { out[0] = ax; out[1] = ay; out[2] = az; return; }
-  const bpx = px - bx, bpy = py - by, bpz = pz - bz;
-  const d3 = abx * bpx + aby * bpy + abz * bpz;
-  const d4 = acx * bpx + acy * bpy + acz * bpz;
-  if (d3 >= 0 && d4 <= d3) { out[0] = bx; out[1] = by; out[2] = bz; return; }
-  const vc = d1 * d4 - d3 * d2;
-  if (vc <= 0 && d1 >= 0 && d3 <= 0) {
-    const v = d1 / (d1 - d3);
-    out[0] = ax + abx * v; out[1] = ay + aby * v; out[2] = az + abz * v;
-    return;
-  }
-  const cpx = px - cx, cpy = py - cy, cpz = pz - cz;
-  const d5 = abx * cpx + aby * cpy + abz * cpz;
-  const d6 = acx * cpx + acy * cpy + acz * cpz;
-  if (d6 >= 0 && d5 <= d6) { out[0] = cx; out[1] = cy; out[2] = cz; return; }
-  const vb = d5 * d2 - d1 * d6;
-  if (vb <= 0 && d2 >= 0 && d6 <= 0) {
-    const w = d2 / (d2 - d6);
-    out[0] = ax + acx * w; out[1] = ay + acy * w; out[2] = az + acz * w;
-    return;
-  }
-  const va = d3 * d6 - d5 * d4;
-  if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) {
-    const w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
-    out[0] = bx + (cx - bx) * w; out[1] = by + (cy - by) * w; out[2] = bz + (cz - bz) * w;
-    return;
-  }
-  const denom = 1 / (va + vb + vc);
-  const v = vb * denom;
-  const w = vc * denom;
-  out[0] = ax + abx * v + acx * w;
-  out[1] = ay + aby * v + acy * w;
-  out[2] = az + abz * v + acz * w;
-}
-
-function bangunGridTumbukan(pos, indeks, bbox, radius, maxDim) {
-  const nt = Math.floor(indeks.length / 3);
-  if (!nt) return null;
-  const sel = Math.max(maxDim / 32, radius * 2.5, 1e-4);
-  const ox = bbox.min[0] - radius, oy = bbox.min[1] - radius, oz = bbox.min[2] - radius;
-  const nx = Math.max(1, Math.ceil((bbox.max[0] + radius - ox) / sel) + 1);
-  const ny = Math.max(1, Math.ceil((bbox.max[1] + radius - oy) / sel) + 1);
-  const nz = Math.max(1, Math.ceil((bbox.max[2] + radius - oz) / sel) + 1);
-  const cells = new Array(nx * ny * nz);
-  const clamp = (v, lo, hi) => (v < lo ? lo : (v > hi ? hi : v));
-  for (let t = 0; t < nt; t++) {
-    const i0 = indeks[t * 3] * 3, i1 = indeks[t * 3 + 1] * 3, i2 = indeks[t * 3 + 2] * 3;
-    const ax = pos[i0], ay = pos[i0 + 1], az = pos[i0 + 2];
-    const bx = pos[i1], by = pos[i1 + 1], bz = pos[i1 + 2];
-    const cx = pos[i2], cy = pos[i2 + 1], cz = pos[i2 + 2];
-    const ix0 = clamp(Math.floor((Math.min(ax, bx, cx) - ox) / sel), 0, nx - 1);
-    const ix1 = clamp(Math.floor((Math.max(ax, bx, cx) - ox) / sel), 0, nx - 1);
-    const iy0 = clamp(Math.floor((Math.min(ay, by, cy) - oy) / sel), 0, ny - 1);
-    const iy1 = clamp(Math.floor((Math.max(ay, by, cy) - oy) / sel), 0, ny - 1);
-    const iz0 = clamp(Math.floor((Math.min(az, bz, cz) - oz) / sel), 0, nz - 1);
-    const iz1 = clamp(Math.floor((Math.max(az, bz, cz) - oz) / sel), 0, nz - 1);
-    for (let ix = ix0; ix <= ix1; ix++) {
-      for (let iy = iy0; iy <= iy1; iy++) {
-        const dasar = (ix * ny + iy) * nz;
-        for (let iz = iz0; iz <= iz1; iz++) {
-          const ci = dasar + iz;
-          (cells[ci] || (cells[ci] = [])).push(t);
-        }
-      }
-    }
-  }
-  return { sel, ox, oy, oz, nx, ny, nz, cells, indeks, pos, segitiga: nt };
-}
-
-// Dorong partikel keluar dari segitiga terdekat lalu pantulkan kecepatan.
-// x,y,z adalah posisi setelah integrasi; hasil baru ditulis ke _tumbuk.
-function tumbukanMesh(x, y, z, vel, k, grid, radius) {
-  const { sel, ox, oy, oz, nx, ny, nz, cells, indeks, pos } = grid;
-  const clamp = (v, lo, hi) => (v < lo ? lo : (v > hi ? hi : v));
-  const ix0 = clamp(Math.floor((x - radius - ox) / sel), 0, nx - 1);
-  const ix1 = clamp(Math.floor((x + radius - ox) / sel), 0, nx - 1);
-  const iy0 = clamp(Math.floor((y - radius - oy) / sel), 0, ny - 1);
-  const iy1 = clamp(Math.floor((y + radius - oy) / sel), 0, ny - 1);
-  const iz0 = clamp(Math.floor((z - radius - oz) / sel), 0, nz - 1);
-  const iz1 = clamp(Math.floor((z + radius - oz) / sel), 0, nz - 1);
-  SIM.stampVal += 1;
-  if (SIM.stampVal > 2000000000) { SIM.stamp.fill(0); SIM.stampVal = 1; }
-  const sv = SIM.stampVal;
-  const r2 = radius * radius;
-  for (let ix = ix0; ix <= ix1; ix++) {
-    for (let iy = iy0; iy <= iy1; iy++) {
-      const dasar = (ix * ny + iy) * nz;
-      for (let iz = iz0; iz <= iz1; iz++) {
-        const daftar = cells[dasar + iz];
-        if (!daftar) continue;
-        for (let q = 0; q < daftar.length; q++) {
-          const t = daftar[q];
-          if (SIM.stamp[t] === sv) continue;
-          SIM.stamp[t] = sv;
-          const i0 = indeks[t * 3] * 3, i1 = indeks[t * 3 + 1] * 3, i2 = indeks[t * 3 + 2] * 3;
-          const ax = pos[i0], ay = pos[i0 + 1], az = pos[i0 + 2];
-          const bx = pos[i1], by = pos[i1 + 1], bz = pos[i1 + 2];
-          const cx = pos[i2], cy = pos[i2 + 1], cz = pos[i2 + 2];
-          titikTerdekatSegitiga(x, y, z, ax, ay, az, bx, by, bz, cx, cy, cz, _titik);
-          const dx = x - _titik[0], dy = y - _titik[1], dz = z - _titik[2];
-          const d2 = dx * dx + dy * dy + dz * dz;
-          if (d2 >= r2) continue;
-          let nxv, nyv, nzv;
-          const d = Math.sqrt(d2);
-          if (d > 1e-9) {
-            nxv = dx / d; nyv = dy / d; nzv = dz / d;
-          } else {
-            const abx = bx - ax, aby = by - ay, abz = bz - az;
-            const acx = cx - ax, acy = cy - ay, acz = cz - az;
-            nxv = aby * acz - abz * acy;
-            nyv = abz * acx - abx * acz;
-            nzv = abx * acy - aby * acx;
-            const nl = Math.hypot(nxv, nyv, nzv) || 1;
-            nxv /= nl; nyv /= nl; nzv /= nl;
-          }
-          x = _titik[0] + nxv * radius;
-          y = _titik[1] + nyv * radius;
-          z = _titik[2] + nzv * radius;
-          const vn = vel[k] * nxv + vel[k + 1] * nyv + vel[k + 2] * nzv;
-          if (vn < 0) {
-            const j = -(1 + 0.42) * vn;
-            vel[k] += j * nxv; vel[k + 1] += j * nyv; vel[k + 2] += j * nzv;
-            const vn2 = vel[k] * nxv + vel[k + 1] * nyv + vel[k + 2] * nzv;
-            const gesek = 0.965;
-            vel[k] = nxv * vn2 + (vel[k] - nxv * vn2) * gesek;
-            vel[k + 1] = nyv * vn2 + (vel[k + 1] - nyv * vn2) * gesek;
-            vel[k + 2] = nzv * vn2 + (vel[k + 2] - nzv * vn2) * gesek;
-          }
-          _tumbuk[0] = x; _tumbuk[1] = y; _tumbuk[2] = z;
-          return true;
-        }
-      }
-    }
-  }
-  return false;
-}
+// Spatial hash segitiga + langkah fisika berasal dari ui/sim-inti.js agar
+// benchmark Node (scripts/bench-partikel.mjs) menjalankan kode yang sama.
 
 function buatGarisBusur3D() {
   const J = 12, S = 7;
@@ -1385,7 +1239,8 @@ function buatSimulasi() {
   SIM.grid = SIM.mesh
     ? bangunGridTumbukan(SIM.mesh.pos, SIM.mesh.indeks, SIM.bbox, SIM.radius, SIM.maxDim)
     : null;
-  SIM.stamp = SIM.grid ? new Int32Array(SIM.grid.segitiga) : null;
+  SIM.tumbukan = SIM.grid ? buatTumbukan(SIM.grid, SIM.radius) : null;
+  SIM.stamp = SIM.tumbukan ? SIM.tumbukan.stamp : null;
   SIM.stampVal = 1;
   const dasar = Array.isArray(mode.warna) && mode.warna.length ? mode.warna : SIM_STANDAR.warna;
   const palet = app.mode === 'artistik' ? dasar.map((c, i) => warnaArtistik(c, i)) : dasar;
@@ -1469,120 +1324,19 @@ function perbaruiSimulasi(dt) {
     if (SIM.arcsLine && (!SIM.aktif || !SIM.tampil)) SIM.arcsLine.visible = false;
     return;
   }
-  const { positions: pos, velocities: vel, count: n, bbox, center, maxDim, radius } = SIM;
-  const step = Math.min(Math.max(dt, 0), 0.033);
-  if (step <= 0) return;
   const mode = modeSimAktif();
   const artistik = app.mode === 'artistik';
-  SIM.waktu += step;
-  const g = SIM.gravity * maxDim * (artistik ? 0.5 : 1);
-  const attr = SIM.attractor * maxDim;
-  const damp = Math.exp(-(artistik ? 0.10 : 0.18) * step);
-  const lantai = SIM.floorY + radius;
-  const batas = maxDim * 2.2;
-  const pusar = artistik ? 1.05 : 0.22;
-  const ctx = {
-    k: 0, i: 0, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, d: 1,
-    maxDim, dt: step, vel, params: SIM.params, waktu: SIM.waktu, artistik,
-  };
-  const pakaiGaya = typeof mode.gaya === 'function' && SIM.gayaGagal !== mode.id;
-  for (let i = 0; i < n; i++) {
-    const k = i * 3;
-    let x = pos[k], y = pos[k + 1], z = pos[k + 2];
-    const dx = center[0] - x, dy = center[1] - y, dz = center[2] - z;
-    const d2 = dx * dx + dy * dy + dz * dz + 1e-3;
-    const d = Math.sqrt(d2);
-    const tarik = attr / Math.max(maxDim * 0.35, d);
-    vel[k] += (dx / d * tarik + (-dz / d) * tarik * pusar) * step;
-    vel[k + 1] += (dy / d * tarik + g) * step;
-    vel[k + 2] += (dz / d * tarik + (dx / d) * tarik * pusar) * step;
-    if (artistik) {
-      vel[k + 1] += Math.sin(SIM.waktu * 1.7 + i * 0.37) * maxDim * 0.4 * step;
-    }
-    if (pakaiGaya) {
-      ctx.k = k; ctx.i = i; ctx.x = x; ctx.y = y; ctx.z = z;
-      ctx.dx = dx; ctx.dy = dy; ctx.dz = dz; ctx.d = d;
-      try {
-        mode.gaya(ctx);
-      } catch (e) {
-        SIM.gayaGagal = mode.id;
-        showToast({ kode: 'E_PLUGIN', pesan: 'Mode simulasi "' + mode.nama + '" gagal dijalankan: ' + (e && e.message ? e.message : e), saran: 'Nonaktifkan plugin di panel Community atau pilih mode lain.' });
-      }
-    }
-    vel[k] *= damp; vel[k + 1] *= damp; vel[k + 2] *= damp;
-    x += vel[k] * step; y += vel[k + 1] * step; z += vel[k + 2] * step;
-
-    if (y < lantai) {
-      y = lantai;
-      vel[k + 1] = Math.abs(vel[k + 1]) * 0.42;
-      vel[k] *= 0.86; vel[k + 2] *= 0.86;
-    }
-    if (SIM.grid && SIM.stamp) {
-      if (tumbukanMesh(x, y, z, vel, k, SIM.grid, radius)) {
-        x = _tumbuk[0]; y = _tumbuk[1]; z = _tumbuk[2];
-      }
-    } else if (x > bbox.min[0] && x < bbox.max[0] && y > bbox.min[1] && y < bbox.max[1] && z > bbox.min[2] && z < bbox.max[2]) {
-      // Cadangan tanpa mesh: pantulan kotak pembatas.
-      const dMinX = x - bbox.min[0], dMaxX = bbox.max[0] - x;
-      const dMinY = y - bbox.min[1], dMaxY = bbox.max[1] - y;
-      const dMinZ = z - bbox.min[2], dMaxZ = bbox.max[2] - z;
-      const m = Math.min(dMinX, dMaxX, dMinY, dMaxY, dMinZ, dMaxZ);
-      if (m === dMinX) { x = bbox.min[0]; vel[k] = -Math.abs(vel[k]) * 0.55; }
-      else if (m === dMaxX) { x = bbox.max[0]; vel[k] = Math.abs(vel[k]) * 0.55; }
-      else if (m === dMinY) { y = bbox.min[1]; vel[k + 1] = -Math.abs(vel[k + 1]) * 0.55; }
-      else if (m === dMaxY) { y = bbox.max[1]; vel[k + 1] = Math.abs(vel[k + 1]) * 0.55; }
-      else if (m === dMinZ) { z = bbox.min[2]; vel[k + 2] = -Math.abs(vel[k + 2]) * 0.55; }
-      else { z = bbox.max[2]; vel[k + 2] = Math.abs(vel[k + 2]) * 0.55; }
-    }
-    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z) || d > batas || y < SIM.floorY - maxDim * 0.25) {
-      acakPartikel(i);
-      continue;
-    }
-    pos[k] = x; pos[k + 1] = y; pos[k + 2] = z;
-  }
+  const jalan = langkahPartikel(SIM, dt, {
+    mode,
+    artistik,
+    onGayaError: (e) => {
+      showToast({ kode: 'E_PLUGIN', pesan: 'Mode simulasi "' + mode.nama + '" gagal dijalankan: ' + (e && e.message ? e.message : e), saran: 'Nonaktifkan plugin di panel Community atau pilih mode lain.' });
+    },
+  });
+  if (!jalan) return;
+  if (SIM.tumbukan) SIM.stampVal = SIM.tumbukan.stampVal;
   SIM.points.geometry.attributes.position.needsUpdate = true;
   perbaruiBusur3D();
-}
-
-// Uraikan STL biner (mm, Z-atas) → geometri three.js (Y-atas): (x, z, -y).
-function parseSTL(buffer) {
-  if (buffer.byteLength < 84) throw new Error('STL terlalu pendek');
-  const dv = new DataView(buffer);
-  const nt = dv.getUint32(80, true);
-  if (buffer.byteLength < 84 + nt * 50) throw new Error('ukuran STL tidak cocok dengan jumlah segitiga');
-  const peta = new Map();
-  const pos = [];
-  const indeks = new Uint32Array(nt * 3);
-  const bbox = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
-  let o = 84;
-  for (let t = 0; t < nt; t++) {
-    o += 12;
-    for (let k = 0; k < 3; k++) {
-      const x = dv.getFloat32(o, true), y = dv.getFloat32(o + 4, true), z = dv.getFloat32(o + 8, true);
-      o += 12;
-      const px = x, py = z, pz = -y;
-      const kunci = `${Math.round(px * 2000)}|${Math.round(py * 2000)}|${Math.round(pz * 2000)}`;
-      let idx = peta.get(kunci);
-      if (idx === undefined) {
-        idx = pos.length / 3;
-        peta.set(kunci, idx);
-        pos.push(px, py, pz);
-        if (px < bbox.min[0]) bbox.min[0] = px; if (px > bbox.max[0]) bbox.max[0] = px;
-        if (py < bbox.min[1]) bbox.min[1] = py; if (py > bbox.max[1]) bbox.max[1] = py;
-        if (pz < bbox.min[2]) bbox.min[2] = pz; if (pz > bbox.max[2]) bbox.max[2] = pz;
-      }
-      indeks[t * 3 + k] = idx;
-    }
-    o += 2;
-  }
-  const posArr = new Float32Array(pos);
-  let sig = 2166136261 >>> 0;
-  sig = Math.imul(sig ^ nt, 16777619) >>> 0;
-  const ncek = Math.min(posArr.length, 900);
-  for (let i = 0; i < ncek; i++) {
-    sig = Math.imul(sig ^ (Math.round(posArr[i] * 1000) & 0xffffffff), 16777619) >>> 0;
-  }
-  return { pos: posArr, indeks, nt, bbox, sig: `${nt}-${sig.toString(16)}` };
 }
 
 async function muatMesh(opsi) {
@@ -1781,8 +1535,22 @@ function renderTree() {
     li.appendChild(b);
     ul.appendChild(li);
   }
+  if (GRAF.kanvasAktif) {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.path = GRAF_DESAIN;
+    b.title = `${GRAF_DESAIN} — kanvas Graf Node`;
+    b.setAttribute('aria-label', 'Buka kanvas Graf Node');
+    b.className = 'active';
+    b.append(buatIkon('i-graph'), document.createTextNode('graf-node.alir'));
+    b.addEventListener('click', () => { if (!app.sibuk) bukaGraf(); });
+    li.appendChild(b);
+    ul.appendChild(li);
+  }
+  const totalBerkas = app.daftarDesain.length + (GRAF.kanvasAktif ? 1 : 0);
   const hitung = $('tree-count');
-  if (hitung) hitung.textContent = app.daftarDesain.length ? `${app.daftarDesain.length} berkas` : '';
+  if (hitung) hitung.textContent = totalBerkas ? `${totalBerkas} berkas` : '';
   $('tree-meta').textContent = app.desain ? `aktif: ${app.desain}` : 'Pilih berkas .alir';
   renderDocTabs();
 }
@@ -1925,7 +1693,8 @@ function renderParams() {
     const judul = document.createElement('h3');
     judul.className = 'param-group-title';
     const namaGrup = g || 'Umum';
-    judul.append(document.createTextNode(namaGrup.charAt(0).toUpperCase() + namaGrup.slice(1)));
+    const labelGrup = (app.desain === GRAF_DESAIN && labelGrupGraf(g)) || namaGrup;
+    judul.append(document.createTextNode(labelGrup.charAt(0).toUpperCase() + labelGrup.slice(1)));
     const jml = document.createElement('span');
     jml.className = 'param-group-count';
     jml.textContent = String(daftar.length);
@@ -1945,7 +1714,8 @@ function renderParams() {
       head.className = 'param-head';
       const label = document.createElement('label');
       label.htmlFor = `param-${p.nama}`;
-      label.textContent = p.nama;
+      const labelTeks = (app.desain === GRAF_DESAIN && labelParamGraf(p.nama)) || p.nama;
+      label.textContent = labelTeks;
       label.title = p.nama;
 
       const range = document.createElement('input');
@@ -2102,6 +1872,7 @@ async function resetSemuaParams() {
       app.ukuran = saved.ukuran;
       app.hash = saved.hash || app.hash;
     }
+    sinkronGrafDariParams();
     syncOutputParam();
     await bangunUlang(resolusi, false, t0);
     app.lastRebuildMs = performance.now() - t0;
@@ -2116,6 +1887,7 @@ async function resetSemuaParams() {
       app.ukuran = data.ukuran;
       app.hash = data.hash || '';
       renderParams();
+      sinkronGrafDariParams();
     } catch (_) { /* biarkan galat pertama tampil */ }
   } finally {
     app.sibuk = false;
@@ -2270,6 +2042,15 @@ async function muatDesain(path) {
   showBusy(true, 'Membaca berkas dan menyiapkan parameter…', 'Memuat desain');
   const t0 = performance.now();
   const desainLama = app.desain;
+  if (path === GRAF_DESAIN) {
+    GRAF.kanvasAktif = true;
+  } else {
+    GRAF.kanvasAktif = false;
+    GRAF.terapkanTertunda = false;
+    clearTimeout(GRAF.terapkanTimer);
+    GRAF.terapkanTimer = 0;
+    perbaruiStatusGraf();
+  }
   app.desain = path;
   renderTree();
   try {
@@ -2283,6 +2064,10 @@ async function muatDesain(path) {
     bersihkanTandaAgen();
     pastikanNilaiAwal(path, app.params);
     renderParams();
+    if (path === GRAF_DESAIN) {
+      sinkronGrafDariParams();
+      perbaruiStatusGraf();
+    }
     const res = Number($('resolusi').value);
     showBusy(true, `Membangun… (resolusi ${res}³)`, 'Membangun mesh');
     await bangunUlang(res, false, t0);
@@ -2317,6 +2102,7 @@ async function flushAntre(cepat) {
     app.mtime = saved.mtime;
     app.ukuran = saved.ukuran;
     app.hash = saved.hash || app.hash;
+    sinkronGrafDariParams();
     syncOutputParam();
     await bangunUlang(resolusi, cepat, t0);
     app.lastRebuildMs = performance.now() - t0;
@@ -2344,6 +2130,12 @@ async function flushAntre(cepat) {
 
 async function aksiGenerate() {
   if (app.sibuk || !app.desain) return;
+  if (GRAF.kanvasAktif && GRAF.terapkanTertunda) {
+    clearTimeout(GRAF.terapkanTimer);
+    GRAF.terapkanTimer = 0;
+    const ok = await terapkanGrafKeKanvas({ cepat: false });
+    return ok ? app.lastJson : null;
+  }
   app.sibuk = true;
   clearError();
   const res = Number($('resolusi').value);
@@ -2366,6 +2158,12 @@ async function aksiGenerate() {
 
 async function aksiEkspor() {
   if (app.sibuk || !app.desain) return;
+  if (GRAF.kanvasAktif && GRAF.terapkanTertunda) {
+    clearTimeout(GRAF.terapkanTimer);
+    GRAF.terapkanTimer = 0;
+    const ok = await terapkanGrafKeKanvas({ cepat: false });
+    if (!ok) return;
+  }
   app.sibuk = true;
   clearError();
   const format = $('format').value;
@@ -2745,14 +2543,33 @@ function pasangKontrolTampilan() {
 
 // ---------- Graf Node ala Houdini ----------
 const GRAF_TIPE = {
-  box: { label: 'Kotak', inputs: 0, params: [['w', 'Lebar', 60], ['d', 'Kedalaman', 40], ['h', 'Tinggi', 30]] },
-  cyl: { label: 'Silinder', inputs: 0, params: [['r', 'Radius', 20], ['h', 'Tinggi', 50]] },
-  sphere: { label: 'Bola', inputs: 0, params: [['r', 'Radius', 18]] },
-  geser: { label: 'Geser', inputs: 1, params: [['dx', 'dX', 0], ['dy', 'dY', 0], ['dz', 'dZ', 20]] },
-  ulang: { label: 'Ulang', inputs: 1, params: [['nx', 'N X', 3], ['ny', 'N Y', 1], ['nz', 'N Z', 1], ['sx', 'Spasi X', 20], ['sy', 'Spasi Y', 20], ['sz', 'Spasi Z', 20]] },
+  box: { label: 'Kotak', inputs: 0, params: [
+    ['w', 'Lebar', 60, 0.5, 1, 500, 'mm'],
+    ['d', 'Kedalaman', 40, 0.5, 1, 500, 'mm'],
+    ['h', 'Tinggi', 30, 0.5, 1, 500, 'mm'],
+  ] },
+  cyl: { label: 'Silinder', inputs: 0, params: [
+    ['r', 'Radius', 20, 0.5, 1, 400, 'mm'],
+    ['h', 'Tinggi', 50, 0.5, 1, 800, 'mm'],
+  ] },
+  sphere: { label: 'Bola', inputs: 0, params: [['r', 'Radius', 18, 0.5, 1, 400, 'mm']] },
+  geser: { label: 'Geser', inputs: 1, params: [
+    ['dx', 'dX', 0, 0.5, -500, 500, 'mm'],
+    ['dy', 'dY', 0, 0.5, -500, 500, 'mm'],
+    ['dz', 'dZ', 20, 0.5, -500, 500, 'mm'],
+  ] },
+  ulang: { label: 'Ulang', inputs: 1, params: [
+    ['nx', 'N X', 3, 1, 1, 20, ''],
+    ['ny', 'N Y', 1, 1, 1, 20, ''],
+    ['nz', 'N Z', 1, 1, 1, 20, ''],
+    ['sx', 'Spasi X', 20, 0.5, 0.5, 200, 'mm'],
+    ['sy', 'Spasi Y', 20, 0.5, 0.5, 200, 'mm'],
+    ['sz', 'Spasi Z', 20, 0.5, 0.5, 200, 'mm'],
+  ] },
   gabung: { label: 'Gabung', inputs: 2, params: [] },
   kurang: { label: 'Kurang', inputs: 2, params: [] },
 };
+const GRAF_DESAIN = '.flowform/graf.alir';
 const GRAF = {
   nodes: [
     { id: 'n1', type: 'box', x: 70, y: 70, params: { w: 60, d: 40, h: 30 }, bypass: false },
@@ -2770,7 +2587,34 @@ const GRAF = {
   seq: 4,
   kode: '',
   fxTerakhir: 0,
+  kanvasAktif: false,
+  terapkanTimer: 0,
+  terapkanTertunda: false,
+  terapkanCepat: true,
 };
+function paramGrafMeta(tipe, key) {
+  const row = (GRAF_TIPE[tipe].params || []).find((x) => x[0] === key);
+  if (!row) return { key, label: key, def: 1, langkah: 1, min: 1, maks: 100, satuan: '', int: false };
+  return { key: row[0], label: row[1], def: row[2], langkah: row[3], min: row[4], maks: row[5], satuan: row[6] || '', int: row[0].startsWith('n') };
+}
+function namaParamGraf(id, key) { return `n_${id}_${key}`; }
+function labelParamGraf(nama) {
+  for (const n of GRAF.nodes) {
+    const tipe = GRAF_TIPE[n.type];
+    if (!tipe) continue;
+    for (const row of tipe.params || []) {
+      if (namaParamGraf(n.id, row[0]) === nama) return `${tipe.label} ${row[1]}`;
+    }
+  }
+  return '';
+}
+function labelGrupGraf(g) {
+  const m = /^graf-(.+)$/.exec(g || '');
+  if (!m) return '';
+  const n = nodeGraf(m[1]);
+  const tipe = n && GRAF_TIPE[n.type];
+  return tipe ? `${tipe.label} · ${n.id}` : '';
+}
 
 function nodeGraf(id) { return GRAF.nodes.find((n) => n.id === id) || null; }
 function svgBuat(tag, attrs) {
@@ -2816,27 +2660,38 @@ function renderGrafProperti() {
       n.bypass = cb.checked;
       renderGraf();
       generateAlirGraf();
+      jadwalkanTerapkanGraf();
     });
     const teks = document.createElement('span');
     teks.textContent = 'Bypass (teruskan input pertama)';
     toggle.append(cb, teks);
     box.appendChild(toggle);
   }
-  for (const [key, teks, , langkah] of tipe.params) {
+  for (const [key, teks, , langkah, min, maks, satuan] of tipe.params) {
+    const meta = paramGrafMeta(n.type, key);
     const row = document.createElement('label');
     row.className = 'graph-prop';
     const span = document.createElement('span');
-    span.textContent = teks;
+    span.textContent = satuan ? `${teks} (${satuan})` : teks;
     const input = document.createElement('input');
     input.type = 'number';
-    input.step = String(langkah || (key.startsWith('n') ? 1 : 0.5));
+    input.step = String(meta.langkah || (meta.int ? 1 : 0.5));
+    input.min = String(meta.min);
+    input.max = String(meta.maks);
     input.value = n.params[key];
     input.setAttribute('aria-label', `${teks} untuk node ${tipe.label}`);
+    input.title = `${teks} ${min}–${maks}${satuan ? ' ' + satuan : ''}`;
     input.addEventListener('change', () => {
-      const v = Number(input.value);
-      if (Number.isFinite(v)) n.params[key] = v;
+      let v = Number(input.value);
+      if (Number.isFinite(v)) {
+        v = jepit(v, meta.min, meta.maks);
+        if (meta.int) v = Math.round(v);
+        n.params[key] = v;
+      }
+      input.value = n.params[key];
       renderGraf();
       generateAlirGraf();
+      jadwalkanTerapkanGraf();
     });
     row.append(span, input);
     box.appendChild(row);
@@ -2970,6 +2825,7 @@ function tambahNodeGraf(type) {
   GRAF.selected = id;
   renderGraf();
   generateAlirGraf();
+  jadwalkanTerapkanGraf();
 }
 function hubungkanGraf(from, to) {
   if (!from || !to || from === to) return;
@@ -2985,6 +2841,7 @@ function hubungkanGraf(from, to) {
   GRAF.edges.push({ from, to, input });
   renderGraf();
   generateAlirGraf();
+  jadwalkanTerapkanGraf();
 }
 function hapusNodeGraf() {
   if (!GRAF.selected) return;
@@ -2995,6 +2852,7 @@ function hapusNodeGraf() {
   GRAF.connectFrom = null;
   renderGraf();
   generateAlirGraf();
+  jadwalkanTerapkanGraf();
 }
 function aturBypassGraf() {
   const n = GRAF.selected ? nodeGraf(GRAF.selected) : null;
@@ -3002,6 +2860,7 @@ function aturBypassGraf() {
   n.bypass = !n.bypass;
   renderGraf();
   generateAlirGraf();
+  jadwalkanTerapkanGraf();
 }
 
 function buatKodeAlirGraf() {
@@ -3043,22 +2902,30 @@ function buatKodeAlirGraf() {
       return ins0;
     }
     const p = n.params || {};
+    const pv = {};
+    for (const row of GRAF_TIPE[n.type].params || []) {
+      const meta = paramGrafMeta(n.type, row[0]);
+      const nama = namaParamGraf(id, meta.key);
+      const nilai = Number(p[meta.key]);
+      const v = jepit(Number.isFinite(nilai) ? nilai : meta.def, meta.min, meta.maks);
+      const lit = meta.int ? String(Math.round(v)) : f(v);
+      lines.push(`# @param ${nama} min=${meta.min} maks=${meta.maks} langkah=${meta.langkah}${meta.satuan ? ` satuan=${meta.satuan}` : ''} grup=graf-${id}`);
+      lines.push(`state ${nama}: ${meta.int ? 'int' : 'float'} = ${lit};`);
+      pv[meta.key] = nama;
+    }
     let expr = '';
     if (n.type === 'box') {
-      expr = `ff_sdf_kotak(0.0, 0.0, ${f(p.h)} * 0.5, ${f(p.w)} * 0.5, ${f(p.d)} * 0.5, ${f(p.h)} * 0.5)`;
+      expr = `ff_sdf_kotak(0.0, 0.0, ${pv.h} * 0.5, ${pv.w} * 0.5, ${pv.d} * 0.5, ${pv.h} * 0.5)`;
     } else if (n.type === 'cyl') {
-      expr = `ff_sdf_silinder(0.0, 0.0, ${f(p.h)} * 0.5, ${f(p.r)}, ${f(p.h)}, 2)`;
+      expr = `ff_sdf_silinder(0.0, 0.0, ${pv.h} * 0.5, ${pv.r}, ${pv.h}, 2)`;
     } else if (n.type === 'sphere') {
-      expr = `ff_sdf_bola(0.0, 0.0, ${f(p.r)}, ${f(p.r)})`;
+      expr = `ff_sdf_bola(0.0, 0.0, ${pv.r}, ${pv.r})`;
     } else if (n.type === 'geser') {
       if (!ins0) { lines.push(`# ERROR: node ${id} (geser) belum punya input.`); stack.delete(id); return null; }
-      expr = `ff_sdf_geser(${ins0}, ${f(p.dx)}, ${f(p.dy)}, ${f(p.dz)})`;
+      expr = `ff_sdf_geser(${ins0}, ${pv.dx}, ${pv.dy}, ${pv.dz})`;
     } else if (n.type === 'ulang') {
       if (!ins0) { lines.push(`# ERROR: node ${id} (ulang) belum punya input.`); stack.delete(id); return null; }
-      const nx = Math.max(1, Math.round(Number(p.nx) || 1));
-      const ny = Math.max(1, Math.round(Number(p.ny) || 1));
-      const nz = Math.max(1, Math.round(Number(p.nz) || 1));
-      expr = `ff_sdf_ulang(${ins0}, 0.0, 0.0, 0.0, ${f(p.sx)}, ${f(p.sy)}, ${f(p.sz)}, ${nx}, ${ny}, ${nz})`;
+      expr = `ff_sdf_ulang(${ins0}, 0.0, 0.0, 0.0, ${pv.sx}, ${pv.sy}, ${pv.sz}, ${pv.nx}, ${pv.ny}, ${pv.nz})`;
     } else if (n.type === 'gabung') {
       if (!ins0 || !ins1) { lines.push(`# ERROR: node ${id} (gabung) butuh 2 input (slot 0 dan 1).`); stack.delete(id); return null; }
       expr = `ff_sdf_gabung(${ins0}, ${ins1})`;
@@ -3081,6 +2948,118 @@ function buatKodeAlirGraf() {
   else lines.push('', '# ERROR: graf belum valid.');
   return lines.join('\n');
 }
+
+// Sinkron dua arah graf ↔ kanvas: node → .flowform/graf.alir (via /api/graf),
+// slider Parametric Inspector → node graf (lewat nama @param n_<id>_<kunci>).
+function sinkronGrafDariParams() {
+  if (app.desain !== GRAF_DESAIN) return;
+  const peta = new Map();
+  for (const p of app.params) peta.set(p.nama, Number(p.nilai));
+  let berubah = false;
+  for (const n of GRAF.nodes) {
+    const tipe = GRAF_TIPE[n.type];
+    if (!tipe) continue;
+    for (const [key] of tipe.params || []) {
+      const nama = namaParamGraf(n.id, key);
+      if (!peta.has(nama)) continue;
+      const meta = paramGrafMeta(n.type, key);
+      let v = peta.get(nama);
+      if (!Number.isFinite(v)) continue;
+      v = jepit(v, meta.min, meta.maks);
+      if (meta.int) v = Math.round(v);
+      if (Number(n.params[key]) !== v) { n.params[key] = v; berubah = true; }
+    }
+  }
+  if (berubah) {
+    renderGraf();
+    generateAlirGraf();
+  }
+}
+
+function perbaruiStatusGraf() {
+  const el = $('graph-kanvas-status');
+  if (el) {
+    el.textContent = !GRAF.kanvasAktif
+      ? 'Kanvas: belum terhubung'
+      : (GRAF.terapkanTertunda ? 'Kanvas: menyiapkan…' : 'Kanvas: tersinkron');
+    el.dataset.aktif = GRAF.kanvasAktif ? '1' : '0';
+  }
+  const btn = $('graph-apply');
+  if (btn) btn.disabled = !GRAF.nodes.length || !GRAF.kode || grafValidError(GRAF.kode);
+}
+
+function jadwalkanTerapkanGraf(jeda = 500, cepat = true) {
+  if (!GRAF.kanvasAktif) return;
+  GRAF.terapkanTertunda = true;
+  GRAF.terapkanCepat = cepat;
+  perbaruiStatusGraf();
+  clearTimeout(GRAF.terapkanTimer);
+  GRAF.terapkanTimer = setTimeout(() => {
+    GRAF.terapkanTimer = 0;
+    terapkanGrafKeKanvas({ cepat: GRAF.terapkanCepat });
+  }, jeda);
+}
+
+async function terapkanGrafKeKanvas(opsi) {
+  if (app.sibuk) {
+    jadwalkanTerapkanGraf(250, !!(opsi && opsi.cepat));
+    return false;
+  }
+  const kode = buatKodeAlirGraf();
+  if (grafValidError(kode)) {
+    GRAF.terapkanTertunda = false;
+    perbaruiStatusGraf();
+    showToast({ kode: 'E_GRAF', pesan: 'Graf belum valid untuk diterapkan ke kanvas.', saran: 'Perbaiki # ERROR di panel kode terlebih dahulu.' });
+    return false;
+  }
+  clearTimeout(GRAF.terapkanTimer);
+  GRAF.terapkanTimer = 0;
+  GRAF.terapkanTertunda = false;
+  const cepat = !!(opsi && opsi.cepat);
+  const resolusi = cepat ? 24 : (Number($('resolusi') && $('resolusi').value) || 48);
+  app.sibuk = true;
+  clearError();
+  showBusy(true, cepat ? 'Menerapkan graf… (resolusi 24³, mode cepat)' : `Menerapkan graf ke kanvas… (resolusi ${resolusi}³)`, 'Graf → Kanvas');
+  const t0 = performance.now();
+  let sukses = false;
+  try {
+    const j = pastikanOk(await apiPost('/api/graf', { kode, resolusi }));
+    const baru = app.desain !== GRAF_DESAIN;
+    app.desain = GRAF_DESAIN;
+    GRAF.kanvasAktif = true;
+    renderTree();
+    const data = pastikanOk(await apiGet(`/api/param?desain=${encodeURIComponent(GRAF_DESAIN)}`));
+    app.params = data.params || [];
+    app.sumber = data.sumber || '';
+    app.mtime = data.mtime;
+    app.ukuran = data.ukuran;
+    app.hash = data.hash || '';
+    bersihkanTandaAgen();
+    const semua = bacaPenyimpanan(AWAL_KEY) || {};
+    const awal = {};
+    for (const p of app.params) awal[p.nama] = Number(p.nilai);
+    semua[GRAF_DESAIN] = awal;
+    tulisPenyimpanan(AWAL_KEY, semua);
+    app.awal = awal;
+    renderParams();
+    sinkronGrafDariParams();
+    app.lastJson = j;
+    await muatMesh({ fit: baru || !!(opsi && opsi.fit) });
+    const ms = performance.now() - t0;
+    updateMetrik(j, ms, resolusi, cepat);
+    app.lastRebuildMs = ms;
+    $('build-info').dataset.rebuildMs = ms.toFixed(0);
+    sukses = true;
+  } catch (e) {
+    showError(e);
+  } finally {
+    app.sibuk = false;
+    showBusy(false);
+    perbaruiStatusGraf();
+  }
+  return sukses;
+}
+
 function grafValidError(kode) {
   return !kode || kode.startsWith('# Graf kosong') || kode.includes('# ERROR');
 }
@@ -3093,6 +3072,7 @@ function generateAlirGraf() {
   }
   const btn = $('graph-download');
   if (btn) btn.disabled = grafValidError(GRAF.kode);
+  perbaruiStatusGraf();
 }
 function unduhAlirGraf() {
   if (!GRAF.kode) generateAlirGraf();
@@ -3192,6 +3172,7 @@ function pasangGrafTervalidasi(doc) {
   GRAF.seq = seq;
   renderGraf();
   generateAlirGraf();
+  jadwalkanTerapkanGraf();
   return bersih;
 }
 function imporTeksGraf(teks) {
@@ -3262,6 +3243,8 @@ function pasangGrafNode() {
   document.querySelectorAll('[data-add]').forEach((b) => {
     b.addEventListener('click', () => tambahNodeGraf(b.dataset.add));
   });
+  const terapkan = $('graph-apply');
+  if (terapkan) terapkan.addEventListener('click', () => terapkanGrafKeKanvas({ cepat: false }));
   const link = $('graph-link');
   if (link) link.addEventListener('click', () => {
     GRAF.connectMode = !GRAF.connectMode;
@@ -4302,6 +4285,8 @@ async function init() {
     buatKodeAlirGraf,
     imporTeksGraf,
     eksporGrafJson,
+    terapkanGrafKeKanvas,
+    sinkronGrafDariParams,
     pilihUnsur,
   };
 }

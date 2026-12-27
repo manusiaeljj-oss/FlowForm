@@ -39,6 +39,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "flowform_murni.h"
+
 #ifndef PATH_MAX
 #define PATH_MAX 4096
 #endif
@@ -1052,6 +1054,313 @@ static void api_pantau(int fd, const char *root_real, const char *query) {
     sb_free(&out);
 }
 
+/* ---------- /api/modul: registry modul Alir murni (ADR 0005) ---------- */
+
+static void api_modul(int fd, const char *root_real) {
+    char cand[PATH_MAX], dir_real[PATH_MAX];
+    if (snprintf(cand, sizeof(cand), "%s/modul", root_real) >= (int)sizeof(cand) ||
+        !realpath(cand, dir_real)) {
+        /* Folder modul/ belum ada -> registry kosong (bukan galat server). */
+        static const char kosong[] = "{\"ok\":true,\"modul\":[],\"ditolak\":[]}";
+        kirim_respons(fd, 200, "OK", "application/json; charset=utf-8", NULL,
+                      kosong, strlen(kosong));
+        return;
+    }
+    size_t rl = strlen(root_real);
+    if (strncmp(dir_real, root_real, rl) != 0 || (dir_real[rl] != '/' && dir_real[rl] != '\0')) {
+        kirim_json_galat(fd, 403, "Forbidden", "E_JALUR", "folder modul di luar folder proyek", "pakai folder modul/ di dalam proyek");
+        return;
+    }
+    struct stat dst;
+    if (stat(dir_real, &dst) != 0 || !S_ISDIR(dst.st_mode)) {
+        static const char kosong[] = "{\"ok\":true,\"modul\":[],\"ditolak\":[]}";
+        kirim_respons(fd, 200, "OK", "application/json; charset=utf-8", NULL,
+                      kosong, strlen(kosong));
+        return;
+    }
+    char nama[64][128];
+    int n = 0;
+    DIR *d = opendir(dir_real);
+    if (d) {
+        struct dirent *e;
+        while ((e = readdir(d)) != NULL && n < 64) {
+            if (e->d_name[0] == '.' || !berakhir_dengan(e->d_name, ".alir")) continue;
+            if (strlen(e->d_name) >= sizeof(nama[0])) continue;
+            salin_teks(nama[n++], sizeof(nama[0]), e->d_name);
+        }
+        closedir(d);
+    }
+    for (int i = 0; i < n; i++) {
+        for (int j = i + 1; j < n; j++) {
+            if (strcmp(nama[i], nama[j]) > 0) {
+                char tmpn[128];
+                memcpy(tmpn, nama[i], sizeof(tmpn));
+                memcpy(nama[i], nama[j], sizeof(tmpn));
+                memcpy(nama[j], tmpn, sizeof(tmpn));
+            }
+        }
+    }
+    sb_t out;
+    sb_init(&out);
+    sb_puts(&out, "{\"ok\":true,\"modul\":[");
+    int nmurni = 0;
+    sb_t ditolak;
+    sb_init(&ditolak);
+    sb_puts(&ditolak, "[");
+    int nditolak = 0;
+    for (int i = 0; i < n; i++) {
+        char path[PATH_MAX], rel[192];
+        if (snprintf(path, sizeof(path), "%s/%s", dir_real, nama[i]) >= (int)sizeof(path)) continue;
+        snprintf(rel, sizeof(rel), "modul/%s", nama[i]);
+        struct stat lst;
+        if (lstat(path, &lst) != 0 || !S_ISREG(lst.st_mode)) {
+            if (nditolak++) sb_puts(&ditolak, ",");
+            sb_puts(&ditolak, "{\"berkas\":");
+            sb_json_str(&ditolak, rel);
+            sb_puts(&ditolak, ",\"token\":null,\"baris\":0,\"alasan\":\"bukan berkas biasa (symlink/direktori ditolak)\"}");
+            continue;
+        }
+        size_t ukuran = 0;
+        char *src = baca_berkas_penuh(path, MAX_SUMBER, &ukuran);
+        if (!src) {
+            if (nditolak++) sb_puts(&ditolak, ",");
+            sb_puts(&ditolak, "{\"berkas\":");
+            sb_json_str(&ditolak, rel);
+            sb_puts(&ditolak, ",\"token\":null,\"baris\":0,\"alasan\":\"terlalu besar atau tidak terbaca\"}");
+            continue;
+        }
+        char tok[64] = "";
+        int baris_tok = 0;
+        if (flowform_modul_murni_periksa(src, tok, sizeof(tok), &baris_tok) != 0) {
+            if (nditolak++) sb_puts(&ditolak, ",");
+            sb_puts(&ditolak, "{\"berkas\":");
+            sb_json_str(&ditolak, rel);
+            sb_puts(&ditolak, ",\"token\":");
+            sb_json_str(&ditolak, tok);
+            sb_printf(&ditolak, ",\"baris\":%d,\"alasan\":\"token tidak murni\"}", baris_tok);
+            free(src);
+            continue;
+        }
+        if (nmurni++) sb_puts(&out, ",");
+        sb_puts(&out, "{\"berkas\":");
+        sb_json_str(&out, rel);
+        sb_puts(&out, ",\"nama\":");
+        size_t nl = strlen(nama[i]);
+        if (nl > 5) nl -= 5;
+        char id[128];
+        memcpy(id, nama[i], nl);
+        id[nl] = '\0';
+        sb_json_str(&out, id);
+        sb_printf(&out, ",\"ukuran\":%zu,\"murni\":true,\"hash\":\"", ukuran);
+        char hash[65];
+        flowform_sha256_hex(src, ukuran, hash);
+        sb_puts(&out, hash);
+        sb_puts(&out, "\"}");
+        free(src);
+    }
+    sb_puts(&out, "],\"ditolak\":");
+    sb_puts(&out, ditolak.buf);
+    sb_puts(&out, "]}");
+    kirim_respons(fd, 200, "OK", "application/json; charset=utf-8", NULL, out.buf, out.len);
+    sb_free(&ditolak);
+    sb_free(&out);
+}
+
+/* ---------- /api/graf: kanvas Graf Node (kode generator tervalidasi) ---------- */
+
+static int graf_ident_sah(const char *s, size_t n) {
+    if (n == 0 || n > 48) return 0;
+    if (!(isalpha((unsigned char)s[0]) || s[0] == '_')) return 0;
+    for (size_t i = 1; i < n; i++) {
+        if (!(isalnum((unsigned char)s[i]) || s[i] == '_')) return 0;
+    }
+    return 1;
+}
+
+static int graf_nama_ff_sdf(const char *s, size_t n) {
+    static const char *daftar[] = {
+        "ff_sdf_kotak", "ff_sdf_silinder", "ff_sdf_bola", "ff_sdf_geser",
+        "ff_sdf_ulang", "ff_sdf_gabung", "ff_sdf_kurang"
+    };
+    for (size_t i = 0; i < sizeof(daftar) / sizeof(daftar[0]); i++) {
+        if (strlen(daftar[i]) == n && strncmp(daftar[i], s, n) == 0) return 1;
+    }
+    return 0;
+}
+
+static int graf_literal_float(const char *s, size_t n) {
+    size_t i = 0;
+    if (i < n && (s[i] == '+' || s[i] == '-')) i++;
+    if (i >= n || !isdigit((unsigned char)s[i])) return 0;
+    while (i < n && isdigit((unsigned char)s[i])) i++;
+    if (i < n && s[i] == '.') {
+        i++;
+        if (i >= n || !isdigit((unsigned char)s[i])) return 0;
+        while (i < n && isdigit((unsigned char)s[i])) i++;
+    }
+    return i == n;
+}
+
+static int graf_literal_int(const char *s, size_t n) {
+    size_t i = 0;
+    if (i < n && (s[i] == '+' || s[i] == '-')) i++;
+    if (i >= n) return 0;
+    while (i < n && isdigit((unsigned char)s[i])) i++;
+    return i == n;
+}
+
+/* Hanya ungkapan SDF dari generator yang diterima: angka, operator, fungsi
+ * ff_sdf_*, dan state bernama n_*. Tidak ada string, kutip, atau panggilan lain. */
+static int graf_ekspresi_int_sah(const char *s, size_t n) {
+    size_t i = 0;
+    while (i < n) {
+        unsigned char c = (unsigned char)s[i];
+        if (c == ' ' || c == '\t') { i++; continue; }
+        if (isdigit(c)) {
+            while (i < n && isdigit((unsigned char)s[i])) i++;
+            if (i < n && s[i] == '.') {
+                i++;
+                while (i < n && isdigit((unsigned char)s[i])) i++;
+            }
+            continue;
+        }
+        if (isalpha(c) || c == '_') {
+            size_t awal = i;
+            while (i < n && (isalnum((unsigned char)s[i]) || s[i] == '_')) i++;
+            size_t ln = i - awal;
+            int state_n = (ln > 2 && s[awal] == 'n' && s[awal + 1] == '_' && graf_ident_sah(s + awal, ln));
+            if (!state_n && !graf_nama_ff_sdf(s + awal, ln)) return 0;
+            continue;
+        }
+        if (strchr("(),.+-*/", (int)c)) { i++; continue; }
+        return 0;
+    }
+    return n > 0;
+}
+
+static int graf_state_sah(const char *s) {
+    const char *p = s + 6; /* lewati "state " */
+    while (*p == ' ' || *p == '\t') p++;
+    const char *id = p;
+    while (isalnum((unsigned char)*p) || *p == '_') p++;
+    if (!graf_ident_sah(id, (size_t)(p - id))) return 0;
+    while (*p == ' ' || *p == '\t') p++;
+    if (*p != ':') return 0;
+    p++;
+    while (*p == ' ' || *p == '\t') p++;
+    int jenis = -1;
+    if (strncmp(p, "int", 3) == 0 && !isalnum((unsigned char)p[3]) && p[3] != '_') { jenis = 1; p += 3; }
+    else if (strncmp(p, "float", 5) == 0 && !isalnum((unsigned char)p[5]) && p[5] != '_') { jenis = 0; p += 5; }
+    else return 0;
+    while (*p == ' ' || *p == '\t') p++;
+    if (*p != '=') return 0;
+    p++;
+    while (*p == ' ' || *p == '\t') p++;
+    size_t rl = strlen(p);
+    if (rl < 2 || p[rl - 1] != ';') return 0;
+    rl--;
+    if (jenis == 0) return graf_literal_float(p, rl);
+    if (graf_literal_int(p, rl)) return 1;
+    return graf_ekspresi_int_sah(p, rl);
+}
+
+/* Validasi whitelist kode graf yang dihasilkan UI (bukan compiler Alir). */
+static int kode_graf_sah(const char *kode) {
+    size_t len = strlen(kode);
+    if (len == 0 || len > 48000) return 0;
+    size_t pos = 0;
+    while (pos <= len) {
+        const char *nl = (pos < len) ? memchr(kode + pos, '\n', len - pos) : NULL;
+        size_t ll = nl ? (size_t)(nl - (kode + pos)) : len - pos;
+        if (ll >= 1024) return 0;
+        char baris[1024];
+        memcpy(baris, kode + pos, ll);
+        baris[ll] = '\0';
+        while (ll > 0 && (baris[ll - 1] == '\r' || baris[ll - 1] == ' ' || baris[ll - 1] == '\t')) baris[--ll] = '\0';
+        const char *s = baris;
+        while (*s == ' ' || *s == '\t') s++;
+        if (*s == '\0' || *s == '#') {
+            /* komentar / anotasi @param aman (tidak dieksekusi) */
+        } else if (strcmp(s, "impor \"../lib/ff_alir.alir\";") == 0) {
+            /* impor pustaka inti tetap */
+        } else if (strcmp(s, "keluar(ff_cli_main());") == 0) {
+            /* penutup program */
+        } else if (strncmp(s, "ff_bahan(\"", 10) == 0) {
+            const char *q = s + 10;
+            size_t n = 0;
+            while (*q && *q != '"') {
+                if (!(isalnum((unsigned char)*q) || *q == ' ' || *q == '_' || *q == '-')) return 0;
+                q++; n++;
+                if (n > 32) return 0;
+            }
+            if (n == 0 || strcmp(q, "\");") != 0) return 0;
+        } else if (strncmp(s, "ff_bentuk(", 10) == 0) {
+            const char *q = s + 10;
+            const char *id = q;
+            while (isalnum((unsigned char)*q) || *q == '_') q++;
+            if (!graf_ident_sah(id, (size_t)(q - id)) || strcmp(q, ");") != 0) return 0;
+        } else if (strncmp(s, "state ", 6) == 0) {
+            if (!graf_state_sah(s)) return 0;
+        } else {
+            return 0;
+        }
+        if (!nl) break;
+        pos = (size_t)(nl - kode) + 1;
+    }
+    return 1;
+}
+
+static void api_graf_post(int fd, const char *root_real, const char *body) {
+    if (!body_tampak_objek(body)) {
+        kirim_json_galat(fd, 400, "Bad Request", "E_JSON", "body bukan objek JSON yang valid", "kirim {\"kode\":\"...\",\"resolusi\":48}");
+        return;
+    }
+    char kode[49152];
+    int kt = json_ambil_teks(body, "kode", kode, sizeof(kode));
+    if (kt != 1) {
+        kirim_json_galat(fd, 400, "Bad Request", "E_JSON", "field kode tidak ada, bukan string, atau terlalu panjang", "kirim kode hasil generator Graf Node (maks 48 KiB)");
+        return;
+    }
+    if (!kode_graf_sah(kode)) {
+        kirim_json_galat(fd, 400, "Bad Request", "E_GRAF", "kode graf tidak sesuai format generator (hanya SDF kotak/silinder/bola/geser/ulang/gabung/kurang)", "gunakan tombol Generate .alir di editor Graf Node");
+        return;
+    }
+    char resraw[32];
+    int ra = json_ambil_angka_mentah(body, "resolusi", resraw, sizeof(resraw));
+    if (ra < 0) {
+        kirim_json_galat(fd, 400, "Bad Request", "E_ARGUMEN", "resolusi bukan angka", "pakai bilangan bulat 8..160");
+        return;
+    }
+    if (ra == 0) strcpy(resraw, "48");
+    for (const char *c = resraw; *c; c++) {
+        if (!isdigit((unsigned char)*c)) {
+            kirim_json_galat(fd, 400, "Bad Request", "E_ARGUMEN", "resolusi harus bilangan bulat", "pakai bilangan bulat 8..160");
+            return;
+        }
+    }
+    long rv = strtol(resraw, NULL, 10);
+    if (rv < 8 || rv > 160) {
+        kirim_json_galat(fd, 400, "Bad Request", "E_RESOLUSI", "resolusi di luar rentang 8..160", "pakai --resolusi antara 8 dan 160");
+        return;
+    }
+    char dir[PATH_MAX], path[PATH_MAX];
+    if (snprintf(dir, sizeof(dir), "%s/.flowform", root_real) >= (int)sizeof(dir) || mkdir(dir, 0755) != 0) {
+        if (errno != EEXIST) {
+            kirim_json_galat(fd, 500, "Internal Server Error", "E_TULIS", "gagal menyiapkan folder .flowform", "periksa izin folder proyek");
+            return;
+        }
+    }
+    if (snprintf(path, sizeof(path), "%s/.flowform/graf.alir", root_real) >= (int)sizeof(path)) {
+        kirim_json_galat(fd, 500, "Internal Server Error", "E_TULIS", "jalur kanvas graf terlalu panjang", "perkecil folder proyek");
+        return;
+    }
+    if (tulis_berkas_atomik(path, kode, strlen(kode), 0644) != 0) {
+        kirim_json_galat(fd, 500, "Internal Server Error", "E_TULIS", "gagal menulis kanvas graf ke .flowform/graf.alir", "periksa izin tulis proyek");
+        return;
+    }
+    penangan_cli(fd, root_real, "bangun", ".flowform/graf.alir", resraw, NULL, ".flowform/ui/last");
+}
+
 static void api_cli_post(int fd, const char *root_real, const char *body, const char *perintah) {
     if (!body_tampak_objek(body)) {
         kirim_json_galat(fd, 400, "Bad Request", "E_JSON", "body bukan objek JSON yang valid", "kirim {\"desain\":\"...\",\"resolusi\":64}");
@@ -1503,6 +1812,10 @@ static void tangani_klien(int fd, const char *root_real, const char *ui_root_rea
         api_param_post(fd, root_real, body);
     } else if (strcmp(pathdec, "/api/pantau") == 0 && is_get) {
         api_pantau(fd, root_real, query);
+    } else if (strcmp(pathdec, "/api/modul") == 0 && is_get) {
+        api_modul(fd, root_real);
+    } else if (strcmp(pathdec, "/api/graf") == 0 && is_post) {
+        api_graf_post(fd, root_real, body);
     } else if (strcmp(pathdec, "/api/bangun") == 0 && is_post) {
         api_cli_post(fd, root_real, body, "bangun");
     } else if (strcmp(pathdec, "/api/ukur") == 0 && is_post) {

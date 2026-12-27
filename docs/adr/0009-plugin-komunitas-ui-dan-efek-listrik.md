@@ -60,7 +60,11 @@ menambah mode simulasi three.js, dan mengisi preset graf.
      dan memerlukan ADR terpisah (verifikasi integritas, isolasi, peninjauan
      kode) sebelum dipertimbangkan.
    - Mekanisme ini **tidak** memenuhi butir ADR 0005 tentang penyaring modul
-     murni untuk program `.alir`; butir tersebut tetap belum dikerjakan.
+     murni untuk program `.alir`. Butir tersebut kini diimplementasikan
+     terpisah untuk registry modul `.alir` (`GET /api/modul` +
+     `shell/flowform_murni.c`, lihat ADR 0005); kedua mekanisme berdampingan:
+     plugin UI = JS lokal tepercaya tanpa sandbox, modul Alir = penyaring
+     leksikal ADR 0005 (juga bukan sandbox OS).
 5. **Referensi barang.** Item referensi menyimpan spesifikasi ringkas,
    Disclaimer sumber (dimensi nominal umum, bukan reproduksi standar), dan
    graf SDF. Tombol **Tambah ke Graf** memvalidasi graf lewat validator yang
@@ -76,8 +80,10 @@ menambah mode simulasi three.js, dan mengisi preset graf.
 ## Bukti dan pengujian
 
 - `tests/ui_api.py` memeriksa `ui/data.json` (registry, jalur plugin, status
-  sumber data unsur) dan memastikan setiap modul plugin disajikan sebagai
-  JavaScript yang memuat `export default` + `aktifkan`.
+  sumber data unsur), memastikan setiap modul plugin disajikan sebagai
+  JavaScript yang memuat `export default` + `aktifkan`, dan memeriksa
+  `GET /api/modul` (modul Alir murni diterima, berkas dengan token terlarang
+  ditolak dengan token + baris).
 - Uji DOM lokal berbasis jsdom (alat bantu di luar repo, bukan dependensi
   runtime) menjalankan alur nyata: muat registry, toggle on/off, persistensi
   `localStorage`, mode simulasi plugin, spatial hash segitiga, busur SVG,
@@ -94,8 +100,9 @@ menambah mode simulasi three.js, dan mengisi preset graf.
 - **Registry daring dengan `fetch()` dan `import(url)` sembarang**: menambah
   risiko kode asing tanpa jaringan yang aman, verifikasi, atau sandbox.
 - **Menjalankan plugin sebagai program `.alir`**: tidak dapat menggambar SVG
-  atau mengatur three.js secara langsung, dan penyaring modul murni ADR 0005
-  belum ada.
+  atau mengatur three.js secara langsung; penyaring modul murni ADR 0005
+  adalah gerbang statis untuk modul `.alir` (kini tersedia terpisah lewat
+  `/api/modul`), bukan mekanisme plugin UI.
 - **Iframe sandbox per plugin**: lebih aman, tetapi menambah kompleksitas
   jembatan pesan untuk efek SVG, mode simulasi, dan referensi graf; ditunda
   sampai ada kebutuhan registry pihak ketiga.

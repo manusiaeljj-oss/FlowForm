@@ -406,3 +406,41 @@ berlapis dihapus. Yang berlaku sekarang:
   lisensi unsur), 8 preset referensi lolos `bin/flowform ukur`, dan uji DOM
   lokal jsdom + `MediaRecorder` tiruan untuk alur UI. Rendering WebGL dan
   perekaman nyata tetap perlu dicek di peramban.
+
+## Rev15 — Graf dua arah ke kanvas/Inspector, inti simulasi bersama, registry modul murni
+
+- **Graf Node ↔ kanvas/Parametric Inspector dua arah**: toolbar editor graf
+  mendapat status `#graph-kanvas-status` (`Kanvas: belum terhubung` /
+  `Kanvas: menyiapkan…` / `Kanvas: tersinkron`) dan tombol **Terapkan ke
+  Kanvas** (`#graph-apply`). Kode generator tervalidasi dikirim ke
+  `POST /api/graf`; server menolak kode di luar whitelist (`E_GRAF`), menulis
+  atomik `.flowform/graf.alir`, lalu membangun mesh lewat jalur CLI yang sama.
+  UI memuat ulang `@param` dari berkas scratch itu; setiap parameter node
+  ditulis sebagai `@param n_<id>_<kunci> ... grup=graf-<id>` sehingga
+  Parametric Inspector menampilkan label manusiawi (`Kotak Lebar`, grup
+  `Kotak · n1`) dan **semua parameter node** terlihat. Perubahan node/properti/
+  bypass/impor/referensi dijadwalkan otomatis (`jadwalkanTerapkanGraf`,
+  resolusi cepat 24³ saat sibuk) dan bila server masih sibuk diulang lewat
+  timer; slider kanvas menulis `@param` scratch lalu `sinkronGrafDariParams`
+  memperbarui node + kode graf. Berkas desain pengguna tidak disentuh.
+- **Inti simulasi bersama + benchmark**: `parseSTL`, grid spatial hash,
+  tumbukan segitiga, dan `langkahPartikel` dipindah ke modul murni
+  `ui/sim-inti.js` (tanpa three.js/DOM) yang diimpor `ui/app.js` dan diuji
+  Node (`tests/sim_inti.mjs`) serta diukur `scripts/bench-partikel.mjs` ->
+  `docs/BENCH.md`; `window.__flowform.sim` tetap mengekspos `SIM` (termasuk
+  `grid`, `stamp`, `stampVal`). Tidak ada dependensi runtime baru.
+- **Registry modul Alir murni**: `GET /api/modul` menampilkan modul
+  `modul/*.alir` yang lolos penyaring leksikal bersama ADR 0005
+  (`shell/flowform_murni.c`), menolak symlink/berkas kotor dengan token +
+  baris; bukan sandbox. Tidak ada perubahan visual panel Community (plugin JS
+  tetap lokal, tanpa registry daring).
+- **Batasan visual dipertahankan**: viewport `#16171A`, panel `#1D1F23`,
+  header/input `#25282E`, border `#2E323B`, aksen `#F4F5F7`; tanpa kartu di
+  dalam kartu, tanpa border menyala, tanpa overlay tengah layar (status sibuk
+  tetap di `#build-info`), dan semua 9 parameter `botol.alir` tampil saat
+  aktif.
+- **Bukti**: `tests/ui_api.py` (`/api/graf`, `/api/param`, `/api/mesh`,
+  `/api/modul`, penolakan kode graf asing), `tests/sim_inti.mjs`,
+  `node scripts/bench-partikel.mjs`, uji DOM lokal jsdom (auto-apply node →
+  scratch → inspector → mesh; slider → node). Verifikasi WebGL/dinamis di
+  peramban nyata tetap di luar lingkungan pengembangan ini.

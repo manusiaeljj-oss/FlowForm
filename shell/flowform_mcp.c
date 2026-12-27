@@ -35,6 +35,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "flowform_murni.h"
+
 #ifndef PATH_MAX
 #define PATH_MAX 4096
 #endif
@@ -1542,53 +1544,8 @@ static int alat_baca_skill(const char *root, const jval *args, sb_t *out, int *i
     return 0;
 }
 
-/* =====================================================================
- * penyaring "modul murni" (bukan sandbox — lihat docs/KEAMANAN.md)
- * ===================================================================== */
-static int modul_murni_periksa(const char *src, char *token, size_t tokcap, int *baris_ke) {
-    static const char *LARANG[] = {"ekstern", "unchecked", "baca_file", "tulis_file", "baca_stdin", "ambil_env", "ada_file", NULL};
-    const char *p = src;
-    int baris = 1;
-    while (*p) {
-        if (*p == '#') { while (*p && *p != '\n') p++; continue; }
-        if (p[0] == '/' && p[1] == '/') { while (*p && *p != '\n') p++; continue; }
-        if (p[0] == '/' && p[1] == '*') {
-            p += 2;
-            while (*p && !(p[0] == '*' && p[1] == '/')) { if (*p == '\n') baris++; p++; }
-            if (*p) p += 2;
-            continue;
-        }
-        if (*p == '"') {
-            p++;
-            while (*p && *p != '"') {
-                if (*p == '\\' && p[1]) p += 2;
-                else { if (*p == '\n') baris++; p++; }
-            }
-            if (*p) p++;
-            continue;
-        }
-        if (isalpha((unsigned char)*p) || *p == '_') {
-            const char *awal = p;
-            size_t n;
-            while (isalnum((unsigned char)*p) || *p == '_') p++;
-            n = (size_t)(p - awal);
-            for (int i = 0; LARANG[i]; i++) {
-                if (strlen(LARANG[i]) == n && strncmp(awal, LARANG[i], n) == 0) {
-                    if (token && tokcap) {
-                        size_t m = n < tokcap - 1 ? n : tokcap - 1;
-                        memcpy(token, awal, m); token[m] = '\0';
-                    }
-                    if (baris_ke) *baris_ke = baris;
-                    return -1;
-                }
-            }
-            continue;
-        }
-        if (*p == '\n') baris++;
-        p++;
-    }
-    return 0;
-}
+/* Penyaring "modul murni" (bukan sandbox — lihat docs/KEAMANAN.md dan
+ * shell/flowform_murni.c). */
 
 /* =====================================================================
  * parameter @param (logika sama dengan UI / ADR 0003)
@@ -1947,7 +1904,7 @@ static int terapkan_nilai_param(const char *root, const char *rel, const jval *n
     memcpy(baru + outpos, src + cur, ukuran - cur); outpos += ukuran - cur;
     baru[outpos] = '\0';
     char tok[64]; int baris_tok = 0;
-    if (modul_murni_periksa(baru, tok, sizeof(tok), &baris_tok) != 0) {
+    if (flowform_modul_murni_periksa(baru, tok, sizeof(tok), &baris_tok) != 0) {
         *kode = "modul_tidak_murni";
         snprintf(pesan, pcap, "penyaring modul murni menolak token '%s' di baris %d", tok, baris_tok);
         free(baru); free(ganti); free(src); return -1;
@@ -2171,7 +2128,7 @@ static int alat_cli_bersama(const char *root, const jval *args, const char *peri
     }
     {
         char tok[64]; int baris_tok = 0;
-        if (modul_murni_periksa(src, tok, sizeof(tok), &baris_tok) != 0) {
+        if (flowform_modul_murni_periksa(src, tok, sizeof(tok), &baris_tok) != 0) {
             free(src);
             snprintf(pesan, sizeof(pesan), "penyaring modul murni menolak token '%s' di baris %d", tok, baris_tok);
             galat_json(out, "modul_tidak_murni", pesan, "hapus ekstern/unchecked/builtin berkas-lingkungan; pakai ff_* murni", waktu_ms() - t0);
@@ -2308,7 +2265,7 @@ static int alat_tulis_berkas(const char *root, const jval *args, sb_t *out, int 
     }
     if (akhiran(rel, ".alir") || akhiran(rel, ".ffgraph.json")) {
         char tok[64]; int baris_tok = 0;
-        if (modul_murni_periksa(visi->str, tok, sizeof(tok), &baris_tok) != 0) {
+        if (flowform_modul_murni_periksa(visi->str, tok, sizeof(tok), &baris_tok) != 0) {
             snprintf(pesan, sizeof(pesan), "penyaring modul murni menolak token '%s' di baris %d", tok, baris_tok);
             galat_json(out, "modul_tidak_murni", pesan, "hapus ekstern/unchecked/builtin berkas-lingkungan dari berkas desain", waktu_ms() - t0);
             *is_error = 1; *durasi = waktu_ms() - t0; return 0;

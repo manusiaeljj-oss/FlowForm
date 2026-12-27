@@ -91,6 +91,20 @@ def ui_bench(env):
         shutil.rmtree(ROOT / ".flowform" / "bench-ui", ignore_errors=True)
 
 
+def partikel_bench():
+    """Ukur inti simulasi partikel ui/sim-inti.js (kode yang sama dengan peramban)."""
+    node = shutil.which("node")
+    if not node:
+        return None
+    p = subprocess.run(
+        [node, str(ROOT / "scripts" / "bench-partikel.mjs"), "--json", "--steps", "120"],
+        cwd=ROOT, env=dict(os.environ), capture_output=True, text=True, timeout=300,
+    )
+    if p.returncode != 0:
+        raise RuntimeError(f"bench-partikel gagal: {p.stderr[:500]}")
+    return json.loads(p.stdout.strip().splitlines()[-1])
+
+
 def first_line(cmd):
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout.strip()
@@ -158,10 +172,11 @@ def main():
     ui_rows = None
     if (ROOT / "build" / "flowformd").is_file():
         ui_rows = ui_bench(env)
+    partikel_rows = partikel_bench()
 
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     lines = []
-    lines.append("# BENCH — benchmark Fase 2 (v0.2: inti + UI)")
+    lines.append("# BENCH — benchmark inti, UI web (Fase 2), dan simulasi partikel (Fase 6)")
     lines.append("")
     lines.append("Dihasilkan oleh `make bench` (`scripts/bench.py`) pada " + now + ".")
     lines.append("Angka bergantung mesin; jalankan ulang untuk mesin Anda.")
@@ -175,6 +190,9 @@ def main():
     lines.append(f"- CC: `{first_line([os.environ.get('CC', 'cc'), '--version'])}`")
     lines.append(f"- Alir: `{alir_ver}` (`{first_line([alir_v3, '--versi'])}`)")
     lines.append(f"- Python: `{platform.python_version()}`")
+    node_ver = first_line([os.environ.get("NODE", "node"), "--version"])
+    if node_ver:
+        lines.append(f"- Node: `{node_ver}`")
     lines.append("")
     lines.append("## Perintah")
     lines.append("")
@@ -186,6 +204,7 @@ def main():
     lines.append("./bin/flowform ukur examples/botol.alir --resolusi 128")
     lines.append("./bin/flowform ukur examples/braket.alir --resolusi 48")
     lines.append("./bin/flowform ukur examples/braket.alir --resolusi 96")
+    lines.append("node scripts/bench-partikel.mjs --steps 120")
     lines.append("```")
     lines.append("")
     lines.append("## Waktu bangun mesh (kompilasi desain di-cache, tidak dihitung)")
@@ -221,6 +240,29 @@ def main():
         lines.append("Di mesin pengembangan kompilasi ulang desain mendominasi (belasan detik); di CI")
         lines.append("lebih cepat. Waktu aktual tiap run browser juga dicatat di artefak `ui-artefak`")
         lines.append("(`hasil-ui.json`).")
+        lines.append("")
+    if partikel_rows is not None:
+        mb = partikel_rows["mesh"]
+        lines.append("## Simulasi partikel UI (`ui/sim-inti.js`, kode yang sama dengan peramban)")
+        lines.append("")
+        lines.append(
+            f"Mesh `{mb['berkas']}` resolusi {mb['resolusi']}^3: {mb['segitiga']} segitiga, "
+            f"{mb['titik']} titik, {mb['sel_grid']} sel grid spatial hash "
+            f"(bangun grid {mb['waktu_bangun_grid_ms']:.2f} ms, radius partikel {partikel_rows['radius_mm']:.3f} mm)."
+        )
+        lines.append("")
+        lines.append("| Jumlah partikel | ms/langkah | Langkah/dtk | Pembaruan partikel/dtk | Tumbukan/langkah |")
+        lines.append("|---:|---:|---:|---:|---:|")
+        for h in partikel_rows["hasil"]:
+            lines.append(
+                f"| {h['partikel']} | {h['ms_per_langkah']:.3f} | {h['langkah_per_detik']:.1f} | "
+                f"{h['pembaruan_partikel_per_detik']:.0f} | {h['tumbukan_per_langkah']:.2f} |"
+            )
+        lines.append("")
+        lines.append("Catatan: benchmark CPU Node (`scripts/bench-partikel.mjs`) memanggil `langkahPartikel` dan")
+        lines.append("`buatTumbukan` dari `ui/sim-inti.js` — modul yang sama yang diimpor `ui/app.js` — tanpa render")
+        lines.append("WebGL. Angka ini mengukur fisika + tumbukan spatial hash, bukan FPS GPU/peramban. Seed acak")
+        lines.append("deterministik (tetap) agar hasil dapat dibandingkan antar run/mesin.")
         lines.append("")
     lines.append("## Interpretasi jujur")
     lines.append("")

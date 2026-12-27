@@ -43,12 +43,20 @@ tidak menggantung/menghabiskan sumber daya), dan hasil desain pengguna.
    tanpa shell; `PATH` diambil dari lingkungan server (bukan dari klien),
    `HOME`/`TMPDIR`/`FLOWFORM_CACHE` diarahkan ke dalam proyek.
 3. **Penyaring "modul murni" (bukan sandbox)** — sebelum `.alir` ditulis
-   atau dikompilasi, penyaring teks menolak token `ekstern`, `unchecked`,
-   `baca_file`, `tulis_file`, `baca_stdin`, `ambil_env`, `ada_file` di luar
-   komentar dan literal string, dengan kode `modul_tidak_murni`.
+   atau dikompilasi lewat MCP, penyaring teks (`shell/flowform_murni.c`,
+   fungsi `flowform_modul_murni_periksa`) menolak token `ekstern`,
+   `unchecked`, `baca_file`, `tulis_file`, `baca_stdin`, `ambil_env`,
+   `ada_file` di luar komentar `#`/`//`/blok dan literal string, dengan kode
+   `modul_tidak_murni`. Penyaring yang sama dipakai `GET /api/modul` untuk
+   registry modul Alir murni `modul/*.alir`: hanya berkas biasa (bukan
+   symlink) ≤ batas ukuran yang lolos yang masuk daftar `modul` beserta
+   SHA-256, sisanya masuk `ditolak` dengan token/baris. `/api/modul` hanya
+   membaca dan mengklasifikasi — tidak mengeksekusi atau mengimpor modul.
    **Keterbatasan jujur**: ini analisis leksikal sederhana, bukan sandbox
    bahasa. Penyaring bisa terlewati oleh trik komentar/escape/unicode,
    impor berkas lain, atau celah compiler; ia tidak menggantikan isolasi OS.
+   Impor `.alir` langsung oleh desain pengguna lewat CLI (`impor "..."`)
+   tetap kode pengguna tepercaya dan tidak diperiksa ulang oleh cangkang.
    Karena itu desain tetap dijalankan sebagai proses anak dengan:
    - `setrlimit`: CPU (`RLIMIT_CPU`), alamat memori (`RLIMIT_AS`), ukuran
      berkas (`RLIMIT_FSIZE`) bila platform mendukung;
@@ -79,6 +87,16 @@ tidak menggantung/menghabiskan sumber daya), dan hasil desain pengguna.
    DOM, `localStorage`, memanggil API lokal yang sama). Hanya aktifkan plugin
    yang dipercaya; belum ada registry daring, tanda tangan, atau isolasi
    iframe. Ini tidak mengubah larangan tulis MCP pada direktori `ui/`.
+9. **Endpoint graf kanvas `/api/graf` (Fase 4/UI web)** — menerima `kode`
+   + `resolusi` (8..160), memvalidasi kode dengan whitelist eksplisit
+   `kode_graf_sah` (bukan compiler Alir): hanya komentar/`@param`, impor
+   tetap `../lib/ff_alir.alir`, `ff_bahan("...")` disaring karakter,
+   `state` dengan literal/ekspresi aritmetika int/float yang di-whitelist,
+   dan `ff_bentuk(<ident>); keluar(ff_cli_main());`. Kode hanya ditulis
+   atomik ke `.flowform/graf.alir` (scratch di dalam proyek), lalu `bangun`
+   dipanggil lewat jalur proses anak yang sama dengan `/api/bangun`
+   (tanpa shell, batas waktu/resource, jalur relatif tervalidasi). Kode di
+   luar whitelist ditolak `E_GRAF`; tidak ada jalur tulis ke berkas pengguna.
 
 ## Di luar batas / risiko tersisa
 
@@ -102,9 +120,13 @@ tidak menggantung/menghabiskan sumber daya), dan hasil desain pengguna.
 `tests/mcp/keamanan.py` dan `tests/mcp/uji_*.py` menguji: traversal `../`,
 jalur absolut, symlink keluar (berkas, direktori, komponen terakhir), NUL,
 unicode aneh/terlalu panjang, >256 KiB, ekstensi terlarang, direktori
-terlarang, `.alir` dengan `ekstern`/`unchecked`/`baca_file`, `hash_diharapkan`
-tidak cocok, penulisan bersamaan, batas waktu/sumber daya, dan memastikan
-tidak ada berkas di luar proyek yang berubah.
+terlarang, ketujuh token terlarang `ekstern`/`unchecked`/`baca_file`/
+`tulis_file`/`baca_stdin`/`ambil_env`/`ada_file` (dan komentar/string yang
+menyebutnya tetap lolos), `hash_diharapkan` tidak cocok, penulisan
+bersamaan, batas waktu/sumber daya, dan memastikan tidak ada berkas di luar
+proyek yang berubah. `tests/ui_api.py` menguji `/api/graf` menolak kode di
+luar whitelist dan `GET /api/modul` memisahkan modul murni dari berkas
+kotor (token + baris).
 
 ## Catatan implementasi (F3.1–F3.7)
 
@@ -116,5 +138,8 @@ tidak ada berkas di luar proyek yang berubah.
 - Uji: `tests/mcp/keamanan.py`, `uji_03b_batas.py`, `fuzz_rpc.py` (termasuk
   ASan/UBSan via `sh tests/mcp/run.sh --asan`), `uji_04_tulis.py`,
   `uji_05_agen.py`, dan `tests/ui_agen_playwright.mjs`.
-- Batas yang diketahui: penyaring modul murni hanya leksikal; `bin/flowform`
-  tetap kompiler tepercaya; tidak ada otentikasi pada transport stdio lokal.
+- Batas yang diketahui: penyaring modul murni hanya leksikal (dibagi antara
+  MCP dan `/api/modul`, tetapi bukan sandbox dan tidak memeriksa impor CLI
+  langsung); `bin/flowform` tetap kompiler tepercaya; tidak ada otentikasi
+  pada transport stdio lokal; `/api/graf` memakai whitelist khusus generator
+  graf, bukan sandbox kompilasi.

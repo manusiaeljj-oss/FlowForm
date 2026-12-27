@@ -405,6 +405,8 @@
             <button type="button" class="btn btn-small" id="graph-import" aria-label="Impor graf dari JSON" title="Impor graf dari JSON">Impor</button>
             <input type="file" id="graph-file" class="hidden" accept=".json,application/json" aria-label="Berkas JSON graf">
             <span class="graph-spacer"></span>
+            <span class="graph-status" id="graph-kanvas-status" data-aktif="0" role="status" aria-live="polite" title="Status sinkronisasi graf dengan kanvas 3D">Kanvas: belum terhubung</span>
+            <button type="button" class="btn btn-small" id="graph-apply" disabled aria-label="Terapkan graf ke kanvas 3D" title="Tulis graf ke .flowform/graf.alir lalu bangun mesh di kanvas 3D">Terapkan ke Kanvas</button>
             <button type="button" class="btn btn-small btn-primary" id="graph-generate" aria-label="Generate kode Alir dari graf" title="Generate kode .alir dari graf">Generate .alir</button>
             <button type="button" class="btn btn-small" id="graph-download" disabled aria-label="Unduh berkas Alir hasil graf" title="Unduh berkas .alir">Unduh</button>
           </div>

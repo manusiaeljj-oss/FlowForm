@@ -10,6 +10,12 @@ make -s ui-data >/dev/null
 python3 scripts/cek-kontras.py
 python3 tests/ui_api.py
 
+if command -v node >/dev/null 2>&1; then
+    node tests/sim_inti.mjs
+else
+    echo "ui: Node tidak terpasang; uji inti simulasi partikel dilewati."
+fi
+
 if node -e "require.resolve('playwright')" >/dev/null 2>&1; then
     node tests/ui_playwright.mjs
 else
