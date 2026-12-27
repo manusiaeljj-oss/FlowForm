@@ -1040,14 +1040,56 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
 
 /* Inspector */
 .inspector-head {
-  height: 34px;
-  padding: 0 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 2px;
+  height: auto;
+  min-height: 0;
+  padding: 6px 12px 5px;
   background: #1D1F23;
   border-bottom: 1px solid #2E323B;
 }
-.inspector-head h2 { color: var(--text-primary); font-size: 12px; letter-spacing: 0; text-transform: none; }
-.inspector-actions { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.inspector-actions .count { display: inline-flex; }
+.inspector-head-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 22px;
+}
+.inspector-head h2 {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.inspector-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inspector-summary {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 14px;
+}
+.inspector-summary .count {
+  display: inline-flex;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 14px;
+}
+.inspector-actions { display: flex; align-items: center; flex: none; gap: 5px; min-width: 0; }
 .inspector-actions .btn-small {
   height: 22px;
   padding: 0 6px;
@@ -1060,7 +1102,7 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
 .inspector-actions .btn-small:hover:not(:disabled) { background: #25282E; border-color: transparent; color: var(--text-primary); }
 .inspector-actions .btn-small:disabled { opacity: 0.45; }
 
-#params { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0; }
+#params { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 0 0; }
 #params > p.muted { padding: 12px; }
 .param-group { margin: 0; }
 .param-group + .param-group { margin-top: 0; border-top: 1px solid #2E323B; }
@@ -1520,7 +1562,7 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
   .panel-right .section-grow { flex: 1 1 auto; min-height: 0; overflow: hidden; }
   #params { overflow-y: auto; }
   .param-foot { white-space: nowrap; }
-  .inspector-head { height: 34px; }
+  .inspector-head { height: auto; }
   .param-number { height: 24px; line-height: 22px; }
   .export-section { padding: 8px 10px 10px !important; }
 

@@ -349,12 +349,19 @@
       <aside class="panel panel-right" id="panel-right" aria-label="Inspector properti">
         <section class="section section-grow inspector">
           <header class="section-head inspector-head">
-            <h2><svg class="icon section-icon"><use href="#i-sliders"/></svg>Parametric Inspector</h2>
-            <div class="inspector-actions">
-              <span id="param-count" class="count"></span>
-              <button type="button" class="btn btn-ghost btn-small" id="reset-semua" disabled title="Kembalikan semua parameter ke nilai awal" aria-label="Reset semua parameter ke nilai awal">
-                <svg class="icon"><use href="#i-undo"/></svg><span>Reset</span>
-              </button>
+            <div class="inspector-head-main">
+              <h2 title="Parametric Inspector">
+                <svg class="icon section-icon" aria-hidden="true"><use href="#i-sliders"/></svg>
+                <span class="inspector-title-text">Parametric Inspector</span>
+              </h2>
+              <div class="inspector-actions">
+                <button type="button" class="btn btn-ghost btn-small" id="reset-semua" disabled title="Kembalikan semua parameter ke nilai awal" aria-label="Reset semua parameter ke nilai awal">
+                  <svg class="icon"><use href="#i-undo"/></svg><span>Reset</span>
+                </button>
+              </div>
+            </div>
+            <div class="inspector-summary">
+              <span id="param-count" class="count" aria-live="polite"></span>
             </div>
           </header>
           <div id="agen-banner" class="agen-banner hidden" role="status" aria-live="polite">
