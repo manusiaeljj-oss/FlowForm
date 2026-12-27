@@ -118,11 +118,29 @@ Nilai parameter disimpan sebagai integer fixed-point **mili-mm**
   `gambar_garis_1px`, `gambar_teks`, `cek_interaksi_rect`, tema, layout,
   slider, format angka tanpa alokasi di loop frame) + `native/app.alir`.
 - `native/build.sh` (Alir -> C -> bridge; `pkg-config` SDL2/GLES3/EGL) dan
-  `native/tests/unit_ui.alir` (46 cek) + `native/tests/smoke.sh`.
+  `native/tests/unit_ui.alir` (55 cek) + `native/tests/smoke.sh`.
 - Bukti lokal (Termux aarch64, SDL2 2.32.10, Mesa 26.3.3, Xvfb):
   `FLOWFORM_XVFB=1 sh native/tests/smoke.sh` lulus - headless 3 frame
-  (`kotak=534, garis=396, teks=327, tris=2016, font=true`), 46 cek unit UI
+  (`kotak=429, garis=567, teks=492, tris=4480, font=true`), 55 cek unit UI
   lulus, dan render GLES3 nyata 2 frame menghasilkan
   `artifacts/native/frame-1280x800.png`.
 - Job CI `native` menjalankan langkah yang sama di Ubuntu + Xvfb dan
   mengunggah artefak `native-screens`.
+
+## Catatan implementasi Rev16 (2026-12-27)
+
+- Tema native diselaraskan ke **Rich Obsidian Slate / CAD Studio**: kanvas
+  `#16171A`, panel `#1D1F23`, header/tab aktif `#25282E`, separator
+  `#2E323B`; state aktif Ribbon/toolbar kamera/tab `#A3A3A3` → `#FFFFFF`
+  dengan indikator datar 2px.
+- Ribbon native bertambah tab **Modul Murni** (4 item navigasi) dengan panel
+  registry `modul/alat-ukur.alir` + `modul/profil.alir` (status MURNI, path,
+  ukuran, SHA-256, catatan ADR 0005) — snapshot data nyata di Alir murni.
+- Pipeline 3D bridge ditingkatkan: normal verteks dinormalisasi (setara
+  `computeVertexNormals`), material mengkilap `roughness 0.22` /
+  `clearcoat 0.80` dengan warna bahan aktif dari Alir, shader tiga titik +
+  rim light, grid lantai dua lapis minor 2mm `#24272E` / mayor 10mm `#353942`
+  dan sumbu X `#EF4444` / Z `#3B82F6`; background clear `#16171A`.
+- Font Inter/JetBrains Mono tetap lokal di `native/assets/fonts/` (stb_truetype).
+  Uji `unit_ui.alir` menjadi 55 cek; render GLES3 nyata via Xvfb menghasilkan
+  `artifacts/native/frame-1280x800.png`.

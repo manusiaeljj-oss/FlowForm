@@ -54,6 +54,9 @@ fungsi utama() -> int {
     cek("status_y = 800 - 24 = 776", ui_status_y() == 776);
     cek("TABBAR_H 36 / CRUMB_H 28 / STATUS_H 24", TABBAR_H == 36 && CRUMB_H == 28 && STATUS_H == 24);
     cek("INSPECTOR_W 260 / RIBBON_W 40", INSPECTOR_W == 260 && RIBBON_W == 40);
+    cek("palet Rich Obsidian Slate", WARNA_KANVAS == 1447706 && WARNA_PANEL == 1908515 && WARNA_HOVER == 2435118 && WARNA_BORDER == 3027515);
+    cek("state aktif #FFFFFF / istirahat #A3A3A3", WARNA_AKTIF == 16777215 && WARNA_IKON == 10724259);
+    cek("material render PET default", ui_bahan_aktif() == "PET" && ui_warna_render_aktif() == 14477554);
 
     # ---- format angka murni Alir ----
     cek("desimal 36500 -> 36,5", ui_format_desimal(36500, 3) == "36,5");
@@ -96,6 +99,21 @@ fungsi utama() -> int {
     lepas();
     frame();
 
+    # ---- ribbon: panel Modul Alir murni ----
+    ffios_uji_set_mouse(20, 142 + 16, 1, 1);
+    frame();
+    cek("klik ribbon Modul -> tampilan_kiri=3", tampilan_kiri == 3);
+    cek("registry 2 modul murni", ui_jumlah_modul() == 2 && ui_nama_modul(0) == "alat-ukur" && ui_nama_modul(1) == "profil");
+    cek("path + ukuran modul", ui_path_modul(0) == "modul/alat-ukur.alir" && ui_ukuran_modul_kbx10(0) == 11 && ui_path_modul(1) == "modul/profil.alir" && ui_ukuran_modul_kbx10(1) == 9);
+    cek("hash SHA-256 modul lengkap", ui_hash_modul_a(0) == "25f7737ddad7473abae0c0e28e22829e" && ui_hash_modul_b(0) == "93323845c8d11d755c73186379bb6462" && ui_hash_modul_a(1) == "b0a73f59116e1599df367dceb331a802" && ui_hash_modul_b(1) == "1b409fa0fe3202e1621eb3ce9470fe37");
+    lepas();
+    frame();
+    ffios_uji_set_mouse(20, 40 + 16, 1, 1);
+    frame();
+    cek("kembali ke Explorer", tampilan_kiri == 0);
+    lepas();
+    frame();
+
     # ---- lipat / buka sidebar ----
     ffios_uji_set_mouse(20, 20, 1, 1);
     frame();
@@ -115,6 +133,7 @@ fungsi utama() -> int {
     frame();
     cek("klik tab braket.alir -> berkas_aktif=1", berkas_aktif == 1);
     cek("nama berkas = braket.alir", ui_nama_berkas() == "braket.alir");
+    cek("bahan braket aluminium + warna render", ui_bahan_aktif() == "aluminium" && ui_warna_render_aktif() == 14080478);
     lepas();
     frame();
     ffios_uji_set_mouse(400, 18, 1, 1);

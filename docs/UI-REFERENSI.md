@@ -483,3 +483,29 @@ berlapis dihapus. Yang berlaku sekarang:
   untuk `ui/fonts/*`, dan tidak adanya Google Fonts; `sh tests/ui.sh`,
   `node tests/sim_inti.mjs`, uji DOM jsdom lokal (termasuk panel modul)
   dijalankan ulang. Verifikasi WebGL/Playwright tetap perlu peramban nyata.
+
+## Rev17 — Port native Alir murni (Rich Obsidian Slate + CAD Studio)
+
+- Aplikasi native `native/` menyelaraskan tema: kanvas `#16171A`, panel
+  `#1D1F23`, header/tab aktif `#25282E`, separator `#2E323B`; state aktif
+  Ribbon/toolbar kamera/tab `#A3A3A3` → `#FFFFFF` dengan indikator datar 2px;
+  tanpa glow/gradien neon.
+- Ribbon native bertambah tab **Modul Murni** (Explorer, Materials, AI
+  Skills, Modul Murni) dengan panel registry `modul/alat-ukur.alir` dan
+  `modul/profil.alir` (status MURNI, path, ukuran KB, SHA-256 2 baris,
+  catatan penyaring ADR 0005). Ini snapshot data nyata di Alir murni; panel
+  web tetap memakai `GET /api/modul` dinamis.
+- Pipeline 3D bridge: normal verteks dinormalisasi (setara
+  `computeVertexNormals()`), material mengkilap `roughness 0.22` /
+  `clearcoat 0.80` dengan warna bahan aktif dari Alir (PET `#DCE8F2`,
+  aluminium `#D6D9DE`), shader 3-point + rim light, grid lantai dua lapis
+  2mm `#24272E` / 10mm `#353942`, sumbu X `#EF4444` / Z `#3B82F6`, clear
+  `#16171A`.
+- Font tetap lokal di `native/assets/fonts/` (Inter + JetBrains Mono OFL).
+  Status bar: label Inter, nilai angka/berkas JetBrains Mono; tanpa overlay
+  loading tengah layar.
+- Bukti: `FLOWFORM_XVFB=1 sh native/tests/smoke.sh` — build, headless 3
+  frame, 55 cek `unit_ui.alir`, render OpenGL ES 3.0 nyata
+  `artifacts/native/frame-1280x800.png`. Batasan: tab native masih
+  `botol.alir`/`braket.alir` dengan 9 parameter placeholder; `graf.alir`,
+  `/api/modul` langsung, dan mesh STL inti belum ada di native.

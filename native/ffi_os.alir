@@ -45,6 +45,8 @@ ekstern fungsi ffios_3d_param(idx: int, nilai: int) -> int;
 ekstern fungsi ffios_3d_kamera(theta_mdeg: int, phi_mdeg: int, zoom_milli: int) -> int;
 # mode: 0 solid, 1 wireframe, 2 solid + garis tepi.
 ekstern fungsi ffios_3d_mode(mode: int) -> int;
+# warna material aktif (0xRRGGBB): PET #DCE8F2 / aluminium #D6D9DE.
+ekstern fungsi ffios_3d_material(warna: int) -> int;
 
 # ---------- konstanta ----------
 state K_RATA_KIRI: int = 0;

@@ -42,7 +42,7 @@
 #define VERT_KAP 65536
 #define V3_KAP 8192
 #define I3_KAP 49152
-#define GRID_KAP 2048
+#define GRID_KAP 4096
 
 /* =====================================================================
  * Status global
@@ -380,11 +380,14 @@ static uint16_t g_mesh_l[I3_KAP];
 static int g_mesh_nv = 0, g_mesh_ni = 0, g_mesh_nl = 0;
 static V3 g_grid_v[GRID_KAP];
 static int g_grid_nv = 0;
+static int g_grid_minor_n = 0;   /* [0, minor) = grid minor 2mm */
+static int g_grid_major_end = 0; /* [minor, major_end) = grid mayor 10mm; lalu 4 vertex sumbu */
 
 static int g_3d_aktif = 0;
 static int g_3d_x = 0, g_3d_y = 0, g_3d_w = 0, g_3d_h = 0;
 static int g_3d_param[9];
 static int g_3d_theta = 30000, g_3d_phi = 14000, g_3d_zoom = 1000, g_3d_mode = 0;
+static int g_3d_material_rgb = 0xDCE8F2; /* PET; diganti Alir sesuai bahan aktif */
 
 static int v3_tambah(float x, float y, float z, float nx, float ny, float nz) {
     V3 *v;
@@ -556,7 +559,7 @@ static void bangun_mesh_3d(void) {
     pr[n] = 0.0f; py[n] = inner_y; n++;
 
     g_mesh_nv = 0; g_mesh_ni = 0; g_mesh_nl = 0;
-    lathe_tambah(pr, py, n, 56);
+    lathe_tambah(pr, py, n, 64);
     if (tu > 0.05f) {
         cincin_y_tambah(h + hb + hn * 0.34f, rn + tu * 0.12f, tu * 0.42f, 28, 10);
         cincin_y_tambah(h + hb + hn * 0.68f, rn + tu * 0.12f, tu * 0.42f, 28, 10);
@@ -567,36 +570,66 @@ static void bangun_mesh_3d(void) {
         if (rt > R * 0.6f) rt = R * 0.6f;
         torus_xy_tambah(r + R * 0.55f, h * 0.47f, R, rt, 40, 18);
     }
+    /* Setara computeVertexNormals(): pastikan semua normal verteks ternormalisasi
+     * sehingga shading permukaan halus dan tidak bergerigi. */
+    {
+        int i;
+        for (i = 0; i < g_mesh_nv; i++) {
+            float nx = g_mesh_v[i].nx, ny = g_mesh_v[i].ny, nz = g_mesh_v[i].nz;
+            float len = sqrtf(nx * nx + ny * ny + nz * nz);
+            if (len > 1e-6f) {
+                g_mesh_v[i].nx = nx / len;
+                g_mesh_v[i].ny = ny / len;
+                g_mesh_v[i].nz = nz / len;
+            } else {
+                g_mesh_v[i].nx = 0.0f; g_mesh_v[i].ny = 1.0f; g_mesh_v[i].nz = 0.0f;
+            }
+        }
+    }
 }
 
+static void grid_tambah_garis(float x1, float z1, float x2, float z2, float y) {
+    if (g_grid_nv + 2 > GRID_KAP) return;
+    g_grid_v[g_grid_nv++] = (V3){x1, y, z1, 0.0f, 1.0f, 0.0f};
+    g_grid_v[g_grid_nv++] = (V3){x2, y, z2, 0.0f, 1.0f, 0.0f};
+}
+
+/* Grid lantai dua lapis: minor 2mm (#24272E), mayor 10mm (#353942),
+ * lalu sumbu X (#EF4444) dan Z (#3B82F6) presisi di bidang XZ. */
 static void bangun_grid_3d(void) {
     float r = (float)g_3d_param[0] / 1000.0f;
     float h = (float)g_3d_param[1] / 1000.0f;
     float ext = (h > r * 2.0f ? h : r * 2.0f) * 1.25f;
-    float step = 10.0f;
     int n, i;
-    float start;
+    float start, len;
     if (ext < 20.0f) ext = 20.0f;
-    n = (int)(ext / step);
-    if (n > 12) n = 12;
-    start = -(float)n * step;
     g_grid_nv = 0;
+
+    n = (int)(ext / 2.0f);
+    if (n > 140) n = 140;
+    if (n < 10) n = 10;
+    start = -(float)n * 2.0f;
     for (i = -n; i <= n; i++) {
-        float p = (float)i * step;
-        float a = start, b = -start;
-        if (g_grid_nv + 4 <= GRID_KAP) {
-            g_grid_v[g_grid_nv++] = (V3){p, 0.0f, a, 0, 1, 0};
-            g_grid_v[g_grid_nv++] = (V3){p, 0.0f, b, 0, 1, 0};
-            g_grid_v[g_grid_nv++] = (V3){a, 0.0f, p, 0, 1, 0};
-            g_grid_v[g_grid_nv++] = (V3){b, 0.0f, p, 0, 1, 0};
-        }
+        float p = (float)i * 2.0f;
+        grid_tambah_garis(p, start, p, -start, 0.0f);
+        grid_tambah_garis(start, p, -start, p, 0.0f);
     }
-    if (g_grid_nv + 4 <= GRID_KAP) {
-        g_grid_v[g_grid_nv++] = (V3){start, 0.0f, 0.0f, 0, 1, 0};
-        g_grid_v[g_grid_nv++] = (V3){-start, 0.0f, 0.0f, 0, 1, 0};
-        g_grid_v[g_grid_nv++] = (V3){0.0f, 0.0f, start, 0, 1, 0};
-        g_grid_v[g_grid_nv++] = (V3){0.0f, 0.0f, -start, 0, 1, 0};
+    g_grid_minor_n = g_grid_nv;
+
+    n = (int)(ext / 10.0f);
+    if (n > 28) n = 28;
+    if (n < 2) n = 2;
+    start = -(float)n * 10.0f;
+    for (i = -n; i <= n; i++) {
+        float p = (float)i * 10.0f;
+        grid_tambah_garis(p, start, p, -start, 0.02f);
+        grid_tambah_garis(start, p, -start, p, 0.02f);
     }
+    g_grid_major_end = g_grid_nv;
+
+    len = (float)n * 10.0f;
+    grid_tambah_garis(-len, 0.0f, len, 0.0f, 0.04f);
+    grid_tambah_garis(0.0f, -len, 0.0f, len, 0.04f);
 }
 
 /* =====================================================================
@@ -662,6 +695,7 @@ static GLuint g_vao3d = 0, g_vbo3d = 0, g_ebo3d = 0;
 static GLuint g_vaoShadow = 0, g_vboShadow = 0;
 static GLint g_u2d_view = -1, g_u2d_tex = -1;
 static GLint g_u3d_mvp = -1, g_u3d_warna = -1, g_u3d_terang = -1, g_u3d_bias = -1;
+static GLint g_u3d_rough = -1, g_u3d_clearcoat = -1;
 static GLint g_us_mvp = -1, g_us_pusat = -1, g_us_radius = -1;
 
 static const char *VS2D =
@@ -707,20 +741,28 @@ static const char *FS3D =
     "in vec3 v_n;\n"
     "uniform vec3 u_warna;\n"
     "uniform float u_terang;\n"
+    "uniform float u_rough;\n"
+    "uniform float u_clearcoat;\n"
     "out vec4 o;\n"
     "void main() {\n"
     "  vec3 n = normalize(v_n);\n"
-    "  vec3 l1 = normalize(vec3(0.45, 0.80, 0.55));\n"
-    "  vec3 l2 = normalize(vec3(-0.55, 0.30, 0.45));\n"
-    "  float d1 = max(dot(n, l1), 0.0);\n"
-    "  float d2 = max(dot(n, l2), 0.0);\n"
-    "  float m = 1.0 - u_terang;\n"
-    "  vec3 v = normalize(vec3(0.0, 0.35, 1.0));\n"
-    "  vec3 h = normalize(l1 + v);\n"
-    "  float sp = pow(max(dot(n, h), 0.0), 56.0) * 0.22 * m;\n"
-    "  float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.10 * m;\n"
-    "  vec3 c = u_warna * (u_terang + m * (0.76 * d1 + 0.28 * d2)) + vec3(sp + fr);\n"
-    "  o = vec4(c, 1.0);\n"
+    "  if (u_terang > 0.99) { o = vec4(u_warna, 1.0); return; }\n"
+    "  vec3 V = normalize(vec3(0.0, 0.35, 1.0));\n"
+    "  vec3 key = normalize(vec3(0.60, 0.80, 0.45));\n"
+    "  vec3 fill = normalize(vec3(-0.65, 0.32, 0.45));\n"
+    "  vec3 rim = normalize(vec3(-0.55, 0.45, -0.80));\n"
+    "  float dk = max(dot(n, key), 0.0);\n"
+    "  float df = max(dot(n, fill), 0.0);\n"
+    "  float dr = max(dot(n, rim), 0.0);\n"
+    "  float rough = clamp(u_rough, 0.04, 1.0);\n"
+    "  float shin = mix(180.0, 18.0, rough);\n"
+    "  float spec = pow(max(dot(n, normalize(key + V)), 0.0), shin) * (1.0 - rough * 0.5);\n"
+    "  float coat_shin = mix(260.0, 60.0, rough);\n"
+    "  float coat = pow(max(dot(n, normalize(key + V)), 0.0), coat_shin) * u_clearcoat;\n"
+    "  float fres = pow(1.0 - max(dot(n, V), 0.0), 4.0) * (0.18 + 0.55 * u_clearcoat);\n"
+    "  vec3 base = u_warna * (0.13 + 0.80 * dk + 0.30 * df + 0.24 * dr);\n"
+    "  base += vec3(1.0) * (spec * 0.40 + coat * 0.65 + fres * 0.20);\n"
+    "  o = vec4(base, 1.0);\n"
     "}\n";
 
 static const char *VS_SHADOW =
@@ -798,6 +840,8 @@ static int siapkan_gl(void) {
     g_u3d_warna = glGetUniformLocation(g_prog3d, "u_warna");
     g_u3d_terang = glGetUniformLocation(g_prog3d, "u_terang");
     g_u3d_bias = glGetUniformLocation(g_prog3d, "u_bias");
+    g_u3d_rough = glGetUniformLocation(g_prog3d, "u_rough");
+    g_u3d_clearcoat = glGetUniformLocation(g_prog3d, "u_clearcoat");
     g_us_mvp = glGetUniformLocation(g_progShadow, "u_mvp");
     g_us_pusat = glGetUniformLocation(g_progShadow, "u_pusat");
     g_us_radius = glGetUniformLocation(g_progShadow, "u_radius");
@@ -948,18 +992,28 @@ static void gambar_3d(void) {
 
     glUseProgram(g_prog3d);
     glUniformMatrix4fv(g_u3d_mvp, 1, GL_FALSE, mvp);
+    /* Material fisik CAD: roughness 0.22, clearcoat 0.80 (sesuai web). */
+    glUniform1f(g_u3d_rough, 0.22f);
+    glUniform1f(g_u3d_clearcoat, 0.80f);
     glBindVertexArray(g_vao3d);
     glBindBuffer(GL_ARRAY_BUFFER, g_vbo3d);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g_ebo3d);
 
-    /* grid lantai (tidak kena cahaya) */
+    /* grid lantai dua lapis + sumbu X/Z presisi (tidak kena cahaya) */
     glLineWidth(1.0f);
-    glUniform3f(g_u3d_warna, 0.155f, 0.163f, 0.173f);
     glUniform1f(g_u3d_terang, 1.0f);
     glUniform1f(g_u3d_bias, 0.0f);
-    DBG("3d: grid draw n=%d\n", g_grid_nv);
+    DBG("3d: grid draw n=%d minor=%d major=%d\n", g_grid_nv, g_grid_minor_n, g_grid_major_end - g_grid_minor_n);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)g_grid_nv * sizeof(V3)), g_grid_v, GL_STREAM_DRAW);
-    glDrawArrays(GL_LINES, 0, g_grid_nv);
+    glUniform3f(g_u3d_warna, 0x24 / 255.0f, 0x27 / 255.0f, 0x2E / 255.0f);
+    glDrawArrays(GL_LINES, 0, g_grid_minor_n);
+    glUniform3f(g_u3d_warna, 0x35 / 255.0f, 0x39 / 255.0f, 0x42 / 255.0f);
+    glDrawArrays(GL_LINES, g_grid_minor_n, g_grid_major_end - g_grid_minor_n);
+    glUniform3f(g_u3d_warna, 0xEF / 255.0f, 0x44 / 255.0f, 0x44 / 255.0f);
+    glDrawArrays(GL_LINES, g_grid_major_end, 2);
+    glUniform3f(g_u3d_warna, 0x3B / 255.0f, 0x82 / 255.0f, 0xF6 / 255.0f);
+    glDrawArrays(GL_LINES, g_grid_major_end + 2, 2);
+    glUniform3f(g_u3d_warna, 0.56f, 0.60f, 0.66f);
     DBG("3d: grid ok err=%d\n", (int)glGetError());
 
     /* bayangan kontak lembut di lantai */
@@ -996,7 +1050,10 @@ static void gambar_3d(void) {
             glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)g_mesh_nl * sizeof(uint16_t)), g_mesh_l, GL_STREAM_DRAW);
             glDrawElements(GL_LINES, g_mesh_nl, GL_UNSIGNED_SHORT, (const void *)0);
         } else {
-            glUniform3f(g_u3d_warna, 0.56f, 0.60f, 0.66f);
+            float mr = (float)((g_3d_material_rgb >> 16) & 255) / 255.0f;
+            float mg = (float)((g_3d_material_rgb >> 8) & 255) / 255.0f;
+            float mb = (float)(g_3d_material_rgb & 255) / 255.0f;
+            glUniform3f(g_u3d_warna, mr, mg, mb);
             glUniform1f(g_u3d_terang, 0.20f);
             glUniform1f(g_u3d_bias, 0.0f);
             glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)g_mesh_ni * sizeof(uint16_t)), g_mesh_i, GL_STREAM_DRAW);
@@ -1046,7 +1103,7 @@ static void render_frame(void) {
     glViewport(0, 0, g_fb_w, g_fb_h);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_DEPTH_TEST);
-    glClearColor(0x1E / 255.0f, 0x1E / 255.0f, 0x1E / 255.0f, 1.0f);
+    glClearColor(0x16 / 255.0f, 0x17 / 255.0f, 0x1A / 255.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     DBG("render 3d=%d vn=%d\n", g_3d_aktif, g_vn);
     if (g_3d_aktif) gambar_3d();
@@ -1386,6 +1443,11 @@ int64_t ffios_3d_kamera(int64_t theta_mdeg, int64_t phi_mdeg, int64_t zoom_milli
 
 int64_t ffios_3d_mode(int64_t mode) {
     g_3d_mode = (int)mode;
+    return 0;
+}
+
+int64_t ffios_3d_material(int64_t warna) {
+    g_3d_material_rgb = (int)(warna & 0xFFFFFF);
     return 0;
 }
 
