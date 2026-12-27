@@ -44,7 +44,7 @@ library plugin komunitas bergaya Obsidian, dan registry modul Alir murni
 | Skill inti + pemasang OpenCode/Claude Code | **Tersedia** | `skills/install.sh`, `tests/skills.sh` |
 | Determinisme STL/OBJ/GLB GCC vs Clang | **Tersedia** | `scripts/hash-contoh.sh`, job CI `determinisme` |
 | Fuzz berkas desain (0 crash) | **Tersedia** | `tests/fuzz.py` |
-| Cangkang HTTP lokal C + API `/api/bangun|ukur|ekspor|param|mesh|pantau|graf|modul` | **Tersedia** (Fase 2–7; 127.0.0.1, batas jalur proyek; `/api/graf` whitelist generator, `/api/modul` registry modul Alir murni) | `tests/ui_api.py`, ADR 0005/0006 |
+| Cangkang HTTP lokal C + API `/api/bangun|ukur|ekspor|param|bahan|mesh|pantau|graf|modul` | **Tersedia** (Fase 2–7; 127.0.0.1, batas jalur proyek; `/api/graf` whitelist generator, `/api/modul` registry modul Alir murni) | `tests/ui_api.py`, ADR 0005/0006 |
 | Viewport 3D (three.js lokal), orbit/zoom, overlay massa/volume/status, panel ala Obsidian | **Tersedia** (Fase 2; chat BYOK di tab Asisten AI) | `tests/ui_playwright.mjs`, artefak CI `ui-artefak` |
 | Aplikasi native CAD (Alir murni + FFI C minimalis SDL2/GLES3/stb_truetype, engine UI Rich Obsidian Slate) | **Tersedia (tahap awal/kerangka)** — build & uji headless/Xvfb; tema Rich Obsidian Slate, font lokal, panel Modul Alir Murni (snapshot `modul/*.alir`), grid 2 lapis + material fisik/rim light; mesh 3D masih placeholder | `native/README.md`, `docs/adr/0007-native-cad-sdl.md`, CI `native` |
 | Sinkron slider ↔ `@param` di sumber + Graf Node ↔ kanvas/Inspector | **Tersedia** (Fase 2, 4) — slider menulis literal `@param` lalu bangun ulang; `/api/graf` menulis kode graf tervalidasi ke `.flowform/graf.alir`, node ↔ slider sinkron lewat `@param n_<id>_<kunci>` (label/group dihumanisasi), auto-apply dengan antrean saat sibuk | `tests/ui_api.py`, `tests/ui_playwright.mjs`, uji DOM lokal jsdom |
@@ -53,7 +53,7 @@ library plugin komunitas bergaya Obsidian, dan registry modul Alir murni
 | Server MCP lokal (stdio, 10 perangkat) + log aktivitas | **Tersedia** (Fase 3) | `tests/mcp/*`, CI `mcp`; ADR 0008 |
 | Panel Aktivitas Agen di UI (status, pasang, umpan, Urungkan; tanpa chat) | **Tersedia** (Fase 3) | `tests/ui_agen_playwright.mjs` |
 | Deteksi & pemasangan agen (`flowform agen status / pasang / hapus`) | **Tersedia** (Fase 3) | `tests/mcp/uji_05_agen.py` |
-| Chat agen / BYOK (klien LLM di UI) | **Tersedia (BYOK chat di UI web)** — tab **Asisten AI**: konfigurasi endpoint OpenAI-compatible + model + API key tersimpan di `localStorage` (tidak dikirim ke server Flowform), kirim pesan via `fetch` langsung dari peramban, konteks desain aktif (berkas/bahan/mode/parameter) disertakan opsional, tombol Stop + Bersihkan. **Bukan agen otonom** (tanpa tool-calling/edit berkas; provider harus mengizinkan CORS); agen MCP/OpenCode tetap jalur otonom | uji DOM lokal jsdom dengan `fetch` tiruan (simpan config, Bearer, body + konteks, jawaban, error HTTP, hapus kunci, bersihkan) |
+| Chat agen / BYOK (klien LLM di UI) | **Tersedia (BYOK chat + aksi desain di UI web)** — tab **Asisten AI** gaya Obsidian/Cursor: popover Provider tersembunyi default (endpoint OpenAI-compatible + model + API key di `localStorage`, tidak dikirim ke server Flowform), composer vertikal + quick prompts, blok chat datar berpemisah `#2A2C30`. Model dapat mengeluarkan blok `{"actions":[...]}` yang dieksekusi frontend: `set_param` (tulis `/api/param`), `set_material` (tulis `ff_bahan` via `/api/bahan`), `set_mode`, lalu **Generate Mesh** otomatis + badge konfirmasi `✓`. **Bukan agen otonom bebas** (tanpa tool-calling/shell/edit bebas; provider harus mengizinkan CORS); agen MCP/OpenCode tetap jalur otonom | uji DOM lokal jsdom dengan `fetch` tiruan: config, Bearer, konteks + instruksi aksi, eksekusi `set_param` + `set_material` + Generate Mesh nyata di salinan desain, badge konfirmasi, error 401, quick prompt; `tests/ui_api.py` (`/api/bahan`) |
 | Graf node ala Houdini + bypass | **Tersedia, dua arah** (Fase 4, UI web) — editor node kotak/silinder/bola/geser/ulang/gabung/kurang, hubungkan, drag, properti, bypass, ekspor/impor JSON, generate & unduh `.alir`; **Terapkan ke Kanvas** menulis `.flowform/graf.alir` lewat `/api/graf` (whitelist kode generator) lalu membangun mesh + metrik; perubahan node/slider tersinkron otomatis | `ui/app.js`, `ui/index.html`, `shell/flowformd.c`; `tests/ui_api.py`; 8 preset referensi lolos `bin/flowform ukur` |
 | Mode Real Physics vs Artistic, unsur periodik | **Tersedia sebagian** (Fase 5, UI web) — Fisika/Artistik mengubah material, pencahayaan, palet, dan gaya partikel (bukan solver fisika kontinu baru); tabel periodik 118 unsur + detail | `tests/ui_api.py` (data 118 unsur), `scripts/audit-lisensi.sh`, `ui/app.js` |
 | Simulasi partikel/tumbukan, ekspor video, benchmark | **Tersedia** (Fase 6, UI web) — partikel real-time, tumbukan permukaan mesh via spatial hash segitiga (cadangan AABB), busur listrik 3D pada mode plugin; inti fisika/STL/tumbukan dipisah ke `ui/sim-inti.js` dan diuji + dibenchmark Node tanpa browser (`scripts/bench-partikel.mjs`, hasil di `docs/BENCH.md`); rekam kanvas 4 dtk via `MediaRecorder` + `captureStream` → WebM/MP4 sesuai dukungan peramban (tanpa encoder ffmpeg; fallback pesan bila tidak didukung) | `ui/sim-inti.js`, `tests/sim_inti.mjs`, `scripts/bench-partikel.mjs`, `docs/BENCH.md`; uji DOM lokal (jsdom) dengan `MediaRecorder` tiruan |
@@ -200,12 +200,21 @@ provider **OpenAI-compatible** dari peramban tanpa dependensi baru:
    `Authorization: Bearer <key>` bila diisi, menyertakan konteks desain
    aktif (berkas, bahan, mode, parameter) jika checkbox dicentang.
 
-Batasan jujur: ini **chat BYOK**, bukan agen otonom — model tidak dapat
-mengubah berkas/mesh secara langsung (sarankan perubahan parameter/langkah
-kepada pengguna), tidak ada streaming/tool-calling, dan provider harus
-mengizinkan **CORS** dari peramban. Untuk agen yang bisa membaca/menulis
-berkas dan menjalankan `bangun`/`ukur`/`ekspor`, pasang OpenCode/Claude Code
-lewat MCP seperti bagian di atas.
+Aksi desain: system prompt meminta model mengeluarkan blok terstruktur
+`{"actions":[...]}` untuk `set_param`, `set_material` (`ff_bahan` ditulis
+lewat `POST /api/bahan`), dan `set_mode` (`fisika`/`artistik`). Frontend
+memvalidasi, menulis perubahan ke berkas desain aktif, memicu **Generate
+Mesh** sekali bila perlu, dan menampilkan badge konfirmasi di pesan AI
+(mis. `✓ tinggi_badan → 150 mm`, `✓ bahan → aluminium`). Panel memakai
+popover Provider yang tertutup default, composer vertikal dengan checkbox
+Konteks + tombol ikon Kirim, daftar blok datar, dan quick prompts saat chat
+kosong.
+
+Batasan jujur: ini **chat BYOK dengan aksi terstruktur**, bukan agen otonom
+bebas — tidak ada tool-calling arbitrer, akses shell, atau edit berkas bebas;
+tidak ada streaming SSE; provider harus mengizinkan **CORS** dari peramban.
+Untuk agen yang bisa membaca/menulis berkas bebas dan menjalankan `bangun`/
+`ukur`/`ekspor`, pasang OpenCode/Claude Code lewat MCP seperti bagian di atas.
 
 ## Aplikasi native CAD (tahap awal)
 

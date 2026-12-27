@@ -263,9 +263,14 @@
             <div class="chat-panel">
               <div class="chat-config-bar">
                 <span class="chat-badge">OpenAI-compatible</span>
-                <button type="button" class="btn btn-ghost btn-small" id="chat-config-toggle" aria-expanded="false" aria-controls="chat-config" aria-label="Atur provider dan API key" title="Atur provider dan API key">
-                  <svg class="icon"><use href="#i-settings"/></svg><span>Provider</span>
-                </button>
+                <div class="chat-config-bar-actions">
+                  <button type="button" class="btn btn-ghost btn-small chat-icon-btn" id="chat-bersihkan" aria-label="Bersihkan riwayat percakapan" title="Bersihkan riwayat percakapan">
+                    <svg class="icon"><use href="#i-trash"/></svg>
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-small" id="chat-config-toggle" aria-expanded="false" aria-controls="chat-config" aria-label="Atur provider dan API key" title="Atur provider dan API key">
+                    <svg class="icon"><use href="#i-settings"/></svg><span>Provider</span>
+                  </button>
+                </div>
               </div>
               <form id="chat-config" class="chat-config hidden" autocomplete="off" aria-label="Konfigurasi provider BYOK">
                 <label class="chat-field" for="chat-endpoint">
@@ -281,21 +286,29 @@
                   <input type="password" id="chat-api-key" placeholder="sk-…" autocomplete="new-password" spellcheck="false" aria-label="API key provider">
                 </label>
                 <div class="chat-config-actions">
-                  <button type="submit" class="btn btn-small" id="chat-simpan" aria-label="Simpan konfigurasi BYOK">Simpan</button>
+                  <button type="submit" class="btn btn-small btn-primary" id="chat-simpan" aria-label="Simpan konfigurasi BYOK">Simpan</button>
                   <button type="button" class="btn btn-ghost btn-small" id="chat-hapus-kunci" aria-label="Hapus API key tersimpan">Hapus kunci</button>
                 </div>
                 <p id="chat-config-info" class="chat-config-info">Kunci disimpan lokal di peramban ini dan tidak dikirim ke server Flowform. Provider harus mengizinkan CORS dari peramban.</p>
                 <p id="chat-config-galat" class="chat-config-galat hidden" role="alert"></p>
               </form>
               <div id="chat-messages" class="chat-messages" role="log" aria-live="polite" aria-label="Percakapan asisten"></div>
-              <form id="chat-form" class="chat-composer" aria-label="Kirim pesan ke asisten">
-                <textarea id="chat-input" rows="1" placeholder="Tanya tentang desain aktif…" aria-label="Pesan untuk asisten"></textarea>
-                <button type="submit" class="btn btn-primary btn-small" id="chat-kirim" aria-label="Kirim pesan" title="Kirim pesan (Enter)">Kirim</button>
-              </form>
-              <div class="chat-foot">
-                <label class="chat-konteks" for="chat-konteks"><input type="checkbox" id="chat-konteks" checked> Sertakan konteks desain</label>
-                <button type="button" class="btn btn-ghost btn-small" id="chat-bersihkan" aria-label="Bersihkan riwayat percakapan" title="Bersihkan riwayat percakapan">Bersihkan</button>
+              <div id="chat-quick" class="chat-quick" role="group" aria-label="Perintah cepat asisten">
+                <button type="button" class="chat-chip" data-prompt="Perbesar botol 20%" aria-label="Perintah cepat: Perbesar botol 20%">Perbesar botol 20%</button>
+                <button type="button" class="chat-chip" data-prompt="Tipiskan dinding jadi 2mm" aria-label="Perintah cepat: Tipiskan dinding jadi 2mm">Tipiskan dinding jadi 2mm</button>
+                <button type="button" class="chat-chip" data-prompt="Cek kekuatan bahan" aria-label="Perintah cepat: Cek kekuatan bahan">Cek kekuatan bahan</button>
               </div>
+              <form id="chat-form" class="chat-composer" aria-label="Kirim pesan ke asisten">
+                <textarea id="chat-input" rows="3" placeholder="Minta ubah ukuran atau tanya desain..." aria-label="Pesan untuk asisten"></textarea>
+                <div class="chat-composer-bar">
+                  <label class="chat-konteks" for="chat-konteks"><input type="checkbox" id="chat-konteks" checked> Konteks</label>
+                  <div class="chat-composer-actions">
+                    <button type="submit" class="btn btn-primary btn-small chat-send" id="chat-kirim" aria-label="Kirim pesan" title="Kirim pesan (Enter)">
+                      <svg class="icon"><use href="#i-send"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </form>
             </div>
           </section>
         </div>

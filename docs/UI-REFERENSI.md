@@ -597,3 +597,33 @@ berlapis dihapus. Yang berlaku sekarang:
   Bearer, body + konteks `botol.alir`/`radius_badan=36,5 mm`, jawaban tampil,
   error HTTP 401 tampil, hapus kunci, bersihkan riwayat) lulus; `sh tests/ui.sh`
   lulus (Playwright tetap dilewati bila tidak tersedia).
+
+## Rev21 — Panel Asisten AI gaya Obsidian + eksekusi aksi desain
+
+- **Tata letak**: panel memakai flex penuh tinggi sidebar; form
+  `ENDPOINT / MODEL / API KEY` menjadi popover `.chat-config` yang
+  tersembunyi default (dibuka tombol Provider, otomatis tertutup setelah
+  Simpan, klik luar/Escape menutup) sehingga ruang percakapan maksimal.
+- **Composer vertikal**: textarea penuh lebar panel 3 baris
+  (`placeholder="Minta ubah ukuran atau tanya desain..."`, auto-grow 52–112px)
+  di atas baris kontrol berisi checkbox `Konteks` dan tombol ikon Kirim/Stop
+  di kanan; tombol Bersihkan berupa ikon di bar atas.
+- **Blok chat datar ala Obsidian/Cursor**: tanpa bubble berwarna; setiap
+  pesan dipisah `border-bottom: 1px solid #2A2C30`, metadata mono tabular,
+  badge konfirmasi aksi `✓`/`✗` di bawah jawaban AI. Quick prompts
+  (`Perbesar botol 20%`, `Tipiskan dinding jadi 2mm`, `Cek kekuatan bahan`)
+  tampil hanya saat chat kosong.
+- **Aksi nyata via JSON terstruktur**: system prompt memuat daftar parameter
+  (nilai/min/maks/langkah), bahan aktif/tersedia, mode, dan format
+  `{"actions":[...]}` untuk `set_param`, `set_material`, `set_mode`. Parser
+  `parseAksiChat` mencabut blok aksi dari teks (fenced/raw/embedded JSON),
+  `eksekusiAksiChat` memvalidasi lalu memanggil `/api/param` dan endpoint baru
+  `POST /api/bahan` (menulis literal `ff_bahan("...")` secara atomik dengan
+  validasi 9 bahan inti + `hash_diharapkan`), menerapkan mode, lalu memicu
+  Generate Mesh sekali dan menampilkan badge `✓ tinggi_badan → 150 mm`,
+  `✓ bahan → aluminium`, `✓ Generate Mesh`.
+- **Bukti**: uji DOM jsdom lokal dengan `fetch` tiruan dan server nyata pada
+  salinan `.flowform/ui-test/chat-botol.alir`: aksi mengubah berkas
+  (`tinggi_badan = 150.0`, `ff_bahan("aluminium")`), membangun ulang mesh,
+  memperbarui status bar, dan menampilkan badge; `tests/ui_api.py` menguji
+  `/api/bahan`; `sh tests/ui.sh` lulus.

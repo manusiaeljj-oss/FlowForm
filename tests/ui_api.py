@@ -107,6 +107,7 @@ def main():
         assert st == 200 and b"three.module.min.js" in raw and b"/api/graf" in raw
         assert b"./sim-inti.js" in raw and b"langkahPartikel" in raw, "app.js harus memakai ui/sim-inti.js"
         assert b"flowform.byok.v1" in raw and b"/chat/completions" in raw, "klien BYOK chat hilang dari app.js"
+        assert b"/api/bahan" in raw and b"parseAksiChat" in raw and b"eksekusiAksiChat" in raw, "eksekusi aksi desain chat hilang dari app.js"
         st, hdr, raw = req(base, "GET", "/sim-inti.js")
         assert st == 200 and b"export function langkahPartikel" in raw and "javascript" in hdr.get("Content-Type", "").lower(), (st, hdr)
         assert b'id="graph-apply"' in req(base, "GET", "/")[2], "tombol Terapkan ke Kanvas hilang"
@@ -201,6 +202,20 @@ def main():
         req_json(base, "POST", "/api/param", {"desain": DESAIN, "nama": "tebal", "nilai": 6})
         assert DESAIN_ABS.read_text(encoding="utf-8") == asli, "berkas uji tidak kembali identik"
         print("ui-api: /api/param POST (tulis ulang literal + validasi) OK")
+
+        # 4b) bahan POST tulis ulang literal ff_bahan("...") (dipakai aksi chat BYOK)
+        rb = req_json(base, "POST", "/api/bahan", {"desain": DESAIN, "bahan": "PET"})
+        assert rb["ok"] and rb["bahan"] == "PET" and len(rb["hash"]) == 64, rb
+        assert 'ff_bahan("PET");' in DESAIN_ABS.read_text(encoding="utf-8")
+        st, hdr, raw = req(base, "POST", "/api/bahan", {"desain": DESAIN, "bahan": "PET", "hash_diharapkan": "0" * 64})
+        assert st == 409 and json.loads(raw)["galat"]["kode"] == "E_KONFLIK", (st, raw)
+        st, hdr, raw = req(base, "POST", "/api/bahan", {"desain": DESAIN, "bahan": "plastik-asing"})
+        assert st == 400 and json.loads(raw)["galat"]["kode"] == "E_BAHAN", (st, raw)
+        rb2 = req_json(base, "POST", "/api/bahan", {"desain": DESAIN, "bahan": "aluminium", "hash_diharapkan": rb["hash"]})
+        assert rb2["ok"] and rb2["bahan"] == "aluminium", rb2
+        assert 'ff_bahan("aluminium");' in DESAIN_ABS.read_text(encoding="utf-8")
+        assert DESAIN_ABS.read_text(encoding="utf-8") == asli, "berkas uji tidak kembali identik setelah /api/bahan"
+        print("ui-api: /api/bahan POST (ganti bahan kanonik + validasi) OK")
 
         # 5) pantau
         pn = req_json(base, "GET", "/api/pantau?desain=" + urllib.parse.quote(DESAIN))

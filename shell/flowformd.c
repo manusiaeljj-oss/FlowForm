@@ -1017,6 +1017,147 @@ static void api_param_post(int fd, const char *root_real, const char *body) {
     free(src);
 }
 
+/* Ganti literal ff_bahan("...") pada berkas desain. Daftar bahan mengikuti
+ * lib/unsur/material.alir (9 bahan inti); nama dinormalkan ke ejaan kanonik. */
+static int bahan_kanonik(const char *in, char *out, size_t cap) {
+    static const char *SAH[9] = {"PET", "ABS", "PLA", "PETG", "aluminium", "baja", "titanium", "air", "kaca"};
+    int i;
+    for (i = 0; i < 9; i++) {
+        if (strcasecmp(in, SAH[i]) == 0) {
+            snprintf(out, cap, "%s", SAH[i]);
+            return 0;
+        }
+    }
+    return -1;
+}
+
+static void api_bahan_post(int fd, const char *root_real, const char *body) {
+    if (!body_tampak_objek(body)) {
+        kirim_json_galat(fd, 400, "Bad Request", "E_JSON", "body bukan objek JSON yang valid", "kirim {\"desain\":\"...\",\"bahan\":\"aluminium\"}");
+        return;
+    }
+    char desain[512], bahan_in[64], bahan[64];
+    if (json_ambil_teks(body, "desain", desain, sizeof(desain)) != 1 ||
+        json_ambil_teks(body, "bahan", bahan_in, sizeof(bahan_in)) != 1) {
+        kirim_json_galat(fd, 400, "Bad Request", "E_JSON", "field desain/bahan tidak lengkap atau salah tipe", "kirim {\"desain\":\"...\",\"bahan\":\"aluminium\"}");
+        return;
+    }
+    if (bahan_kanonik(bahan_in, bahan, sizeof(bahan)) != 0) {
+        kirim_json_galat(fd, 400, "Bad Request", "E_BAHAN", "bahan tidak dikenal", "pakai salah satu bahan inti: PET, ABS, PLA, PETG, aluminium, baja, titanium, air, kaca");
+        return;
+    }
+    char path[PATH_MAX];
+    int r = jalur_proyek_berkas(root_real, desain, path, sizeof(path), 1);
+    if (r == -1) {
+        kirim_json_galat(fd, 403, "Forbidden", "E_JALUR", "jalur desain di luar folder proyek atau bukan .alir", "pakai jalur relatif di dalam proyek");
+        return;
+    }
+    if (r == -2) {
+        kirim_json_galat(fd, 404, "Not Found", "E_DESAIN_TIDAK_ADA", "berkas desain tidak ditemukan", "periksa nama berkas");
+        return;
+    }
+    size_t ukuran = 0;
+    char *src = baca_berkas_penuh(path, MAX_SUMBER, &ukuran);
+    if (!src) {
+        kirim_json_galat(fd, 413, "Payload Too Large", "E_BERKAS_BESAR", "berkas desain melebihi 1 MiB atau tidak dapat dibaca", "perkecil berkas desain");
+        return;
+    }
+    {
+        char hash_harap[96];
+        int hq = json_ambil_teks(body, "hash_diharapkan", hash_harap, sizeof(hash_harap));
+        if (hq == 1) {
+            char hash_now[65];
+            flowform_sha256_hex(src, ukuran, hash_now);
+            if (strcmp(hash_now, hash_harap) != 0) {
+                free(src);
+                kirim_json_galat(fd, 409, "Conflict", "E_KONFLIK", "berkas berubah di luar UI sejak terakhir dimuat (hash tidak cocok)", "muat ulang berkas sebelum menyimpan perubahan");
+                return;
+            }
+        } else if (hq < 0) {
+            free(src);
+            kirim_json_galat(fd, 400, "Bad Request", "E_JSON", "hash_diharapkan bukan string yang valid", "sertakan hash dari GET /api/param");
+            return;
+        }
+    }
+    size_t gstart = 0, gend = 0;
+    int ketemu = 0;
+    size_t pos = 0;
+    while (pos < ukuran) {
+        size_t ls = pos, le = ls;
+        while (le < ukuran && src[le] != '\n') le++;
+        size_t t = ls;
+        while (t < le && (src[t] == ' ' || src[t] == '\t' || src[t] == '\r')) t++;
+        if (t < le && src[t] != '#' && le - t >= 10 && memcmp(src + t, "ff_bahan(\"", 10) == 0) {
+            size_t q = t + 10, e = q;
+            while (e < le && src[e] != '"') e++;
+            if (e < le) {
+                if (ketemu) {
+                    free(src);
+                    kirim_json_galat(fd, 400, "Bad Request", "E_BAHAN_GANDA", "berkas punya lebih dari satu ff_bahan(...)", "sisakan satu pemanggilan ff_bahan");
+                    return;
+                }
+                ketemu = 1;
+                gstart = q;
+                gend = e;
+            }
+        }
+        if (le >= ukuran) break;
+        pos = le + 1;
+    }
+    if (!ketemu) {
+        free(src);
+        kirim_json_galat(fd, 404, "Not Found", "E_BAHAN_TIDAK_ADA", "berkas desain tidak punya pemanggilan ff_bahan(\"...\")", "tambahkan ff_bahan(\"PET\"); di berkas desain");
+        return;
+    }
+    size_t blen = strlen(bahan);
+    size_t oldlen = gend - gstart;
+    size_t newlen = ukuran - oldlen + blen;
+    char *baru = (char *)malloc(newlen + 1);
+    if (!baru) {
+        free(src);
+        kirim_json_galat(fd, 500, "Internal Server Error", "E_INTERNAL", "alokasi memori gagal", "coba lagi");
+        return;
+    }
+    memcpy(baru, src, gstart);
+    memcpy(baru + gstart, bahan, blen);
+    memcpy(baru + gstart + blen, src + gend, ukuran - gend);
+    baru[newlen] = '\0';
+    struct stat st;
+    int mode = (stat(path, &st) == 0) ? (int)(st.st_mode & 0777) : 0644;
+    if (tulis_berkas_atomik(path, baru, newlen, mode) != 0) {
+        free(baru); free(src);
+        kirim_json_galat(fd, 500, "Internal Server Error", "E_TULIS", "gagal menulis berkas desain", "periksa izin tulis berkas");
+        return;
+    }
+    long long mtime_ms = 0;
+    if (stat(path, &st) == 0) {
+#ifdef __APPLE__
+        mtime_ms = (long long)st.st_mtimespec.tv_sec * 1000 + st.st_mtimespec.tv_nsec / 1000000;
+#else
+        mtime_ms = (long long)st.st_mtim.tv_sec * 1000 + st.st_mtim.tv_nsec / 1000000;
+#endif
+    }
+    sb_t out;
+    sb_init(&out);
+    sb_puts(&out, "{\"ok\":true,\"desain\":");
+    sb_json_str(&out, desain);
+    sb_puts(&out, ",\"bahan\":");
+    sb_json_str(&out, bahan);
+    sb_printf(&out, ",\"ukuran\":%zu,\"mtime\":%lld,\"hash\":", newlen, mtime_ms);
+    {
+        char hash[65];
+        flowform_sha256_hex(baru, newlen, hash);
+        sb_json_str(&out, hash);
+    }
+    sb_puts(&out, ",\"sumber\":");
+    sb_json_str(&out, baru);
+    sb_puts(&out, "}");
+    kirim_respons(fd, 200, "OK", "application/json; charset=utf-8", NULL, out.buf, out.len);
+    sb_free(&out);
+    free(baru);
+    free(src);
+}
+
 static void api_pantau(int fd, const char *root_real, const char *query) {
     char desain[512];
     int q = query_get(query, "desain", desain, sizeof(desain));
@@ -1813,6 +1954,8 @@ static void tangani_klien(int fd, const char *root_real, const char *ui_root_rea
         api_param_get(fd, root_real, query);
     } else if (strcmp(pathdec, "/api/param") == 0 && is_post) {
         api_param_post(fd, root_real, body);
+    } else if (strcmp(pathdec, "/api/bahan") == 0 && is_post) {
+        api_bahan_post(fd, root_real, body);
     } else if (strcmp(pathdec, "/api/pantau") == 0 && is_get) {
         api_pantau(fd, root_real, query);
     } else if (strcmp(pathdec, "/api/modul") == 0 && is_get) {

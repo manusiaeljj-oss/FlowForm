@@ -37,6 +37,7 @@ const app = {
   peringatanVoxel: '',
   waktuBangunTerakhir: null,
   mode: 'fisika',
+  materials: [],
 };
 
 const LAYOUT_KEY = 'flowform.layout.v1';
@@ -1494,6 +1495,7 @@ const WARNA_BAHAN = {
 };
 
 function renderMaterials(materials) {
+  app.materials = Array.isArray(materials) ? materials : [];
   const ul = $('material-list');
   ul.innerHTML = '';
   for (const m of materials) {
@@ -4410,7 +4412,7 @@ function muatByok() {
   if (key) key.value = CHAT.apiKey;
   if (konteks) konteks.checked = CHAT.konteks;
   aturStatusChat();
-  aturPanelKonfigChat(!CHAT.tersimpan, false);
+  aturPanelKonfigChat(false, false);
   renderChatPesan();
 }
 
@@ -4437,6 +4439,8 @@ function simpanByok() {
     if (info) info.textContent = 'Konfigurasi tersimpan di peramban ini. Kunci tidak dikirim ke server Flowform.';
     aturStatusChat();
     aturPanelKonfigChat(false);
+    const toggle = $('chat-config-toggle');
+    if (toggle) toggle.focus();
   } catch (e) {
     tampilkanGalatKonfig(e && e.message ? e.message : String(e));
   }
@@ -4456,7 +4460,7 @@ function aturTinggiChatInput() {
   const input = $('chat-input');
   if (!input) return;
   input.style.height = 'auto';
-  const tinggi = Math.min(96, Math.max(26, input.scrollHeight || 26));
+  const tinggi = Math.min(112, Math.max(52, input.scrollHeight || 52));
   input.style.height = `${tinggi}px`;
 }
 
@@ -4467,6 +4471,8 @@ function gulirChat() {
 
 function renderChatPesan() {
   const box = $('chat-messages');
+  const quick = $('chat-quick');
+  if (quick) quick.classList.toggle('hidden', CHAT.pesan.length > 0);
   if (!box) return;
   box.innerHTML = '';
   if (!CHAT.pesan.length) {
@@ -4474,9 +4480,9 @@ function renderChatPesan() {
     kosong.className = 'chat-empty';
     kosong.appendChild(buatIkon('i-spark'));
     const judul = document.createElement('strong');
-    judul.textContent = 'Tanya tentang desain aktif';
+    judul.textContent = 'Asisten desain Flowform';
     const isi = document.createElement('span');
-    isi.textContent = 'Atur provider OpenAI-compatible dan API key lewat tombol Provider. Kunci disimpan lokal di peramban ini.';
+    isi.textContent = 'Minta perubahan parameter, bahan, atau mode lewat chat. Atur provider OpenAI-compatible lewat tombol Provider; API key disimpan lokal di peramban ini.';
     kosong.append(judul, isi);
     box.appendChild(kosong);
     return;
@@ -4495,6 +4501,17 @@ function renderChatPesan() {
     isi.className = 'chat-msg-body';
     isi.textContent = m.isi || '';
     el.append(meta, isi);
+    if (Array.isArray(m.aksi) && m.aksi.length) {
+      const aksiBox = document.createElement('div');
+      aksiBox.className = 'chat-actions';
+      for (const a of m.aksi) {
+        const badge = document.createElement('span');
+        badge.className = 'chat-action-badge' + (a.ok ? '' : ' gagal');
+        badge.textContent = String(a.teks || (a.ok ? '✓ aksi diterapkan' : '✗ aksi gagal'));
+        aksiBox.appendChild(badge);
+      }
+      el.appendChild(aksiBox);
+    }
     box.appendChild(el);
   }
   box.scrollTop = box.scrollHeight;
@@ -4509,22 +4526,41 @@ function tambahPesanChat(role, isi, opsi) {
 
 function konteksDesainAktif() {
   if (!app || !Array.isArray(app.params) || !app.params.length) return '';
-  const daftar = app.params.map((p) => `${p.nama}=${teksNilaiInput(p, p.nilai)}${p.satuan ? ' ' + p.satuan : ''}`).join(', ');
+  const daftar = app.params.map((p) => {
+    const batas = [];
+    if (p.min !== undefined) batas.push(`min=${p.min}`);
+    if (p.maks !== undefined) batas.push(`maks=${p.maks}`);
+    if (p.langkah !== undefined) batas.push(`langkah=${p.langkah}`);
+    return `- ${p.nama}=${teksNilaiInput(p, p.nilai)}${p.satuan ? ' ' + p.satuan : ''}${batas.length ? ` (${batas.join(', ')})` : ''}`;
+  }).join('\n');
   const bahan = (app.lastJson && app.lastJson.bahan) || '—';
-  return [
+  const daftarBahan = (Array.isArray(app.materials) ? app.materials : []).map((m) => m.nama).filter(Boolean);
+  const baris = [
     'Konteks desain aktif Flowform (hanya baca):',
     `- Berkas: ${app.desain || '—'}`,
-    `- Bahan: ${bahan}`,
+    `- Bahan aktif: ${bahan}`,
+    `- Bahan tersedia: ${daftarBahan.length ? daftarBahan.join(', ') : 'PET, ABS, PLA, PETG, aluminium, baja, titanium, air, kaca'}`,
     `- Mode: ${app.mode || 'fisika'}`,
-    `- Parameter: ${daftar}`,
-  ].join('\n');
+    '- Parameter aktif:',
+    daftar,
+  ];
+  return baris.join('\n');
 }
 
 function bangunSistemChat() {
   const baris = [
-    'Anda adalah asisten di Flowform, studio CAD parametrik lokal.',
+    'Anda adalah asisten desain CAD di Flowform, studio CAD parametrik lokal.',
     'Jawab ringkas dan praktis dalam bahasa yang dipakai pengguna.',
-    'Jangan mengklaim telah mengubah berkas, membangun mesh, atau menjalankan aksi apa pun; sarankan perubahan parameter atau langkah konkret untuk dilakukan pengguna di UI.',
+    'Anda dapat mengusulkan aksi desain terstruktur yang dieksekusi oleh frontend Flowform.',
+    'Aksi yang didukung (HANYA tipe berikut):',
+    '- {"type":"set_param","name":"<nama_param>","value":<angka>} untuk mengubah parameter @param yang ada di konteks; nilai harus dalam rentang min/maks.',
+    '- {"type":"set_material","value":"<nama_bahan>"} untuk mengganti bahan aktif; gunakan nama dari daftar bahan tersedia.',
+    '- {"type":"set_mode","value":"fisika"|"artistik"} untuk mengganti mode tampilan.',
+    'Jika pengguna meminta mengubah ukuran/bahan/mode, tulis penjelasan singkat lalu SATU blok kode berpagar ```json berisi {"actions":[...]} di akhir jawaban.',
+    'Jika pengguna hanya bertanya atau meminta saran, JANGAN sertakan blok aksi.',
+    'Jangan mengklaim sudah mengubah apa pun; frontend yang menerapkan aksi dan menampilkan badge konfirmasi.',
+    'Untuk permintaan relatif (misalnya "perbesar 20%"), hitung nilai absolut dari nilai sekarang, patuhi langkah, dan pastikan masih dalam rentang min/maks.',
+    'Untuk analisis kekuatan bahan, gunakan pengetahuan umum dan parameter/ bahan aktif; jangan mengarang hasil simulasi numerik yang tidak tersedia.',
   ];
   if (CHAT.konteks) {
     const ctx = konteksDesainAktif();
@@ -4541,10 +4577,163 @@ function ekstrakTeksJawaban(data) {
   return c.trim();
 }
 
+function batasObjekJson(teks, mulai) {
+  let dalamTeks = false;
+  let escape = false;
+  let kedalaman = 0;
+  for (let i = mulai; i < teks.length; i++) {
+    const c = teks[i];
+    if (dalamTeks) {
+      if (escape) escape = false;
+      else if (c === '\\') escape = true;
+      else if (c === '"') dalamTeks = false;
+      continue;
+    }
+    if (c === '"') dalamTeks = true;
+    else if (c === '{') kedalaman++;
+    else if (c === '}') {
+      kedalaman--;
+      if (kedalaman === 0) return i;
+    }
+  }
+  return -1;
+}
+
+function parseAksiChat(teks) {
+  const mentah = String(teks || '');
+  const re = /```(?:json)?\s*([\s\S]*?)```/gi;
+  let m;
+  while ((m = re.exec(mentah)) !== null) {
+    try {
+      const j = JSON.parse(m[1].trim());
+      if (j && Array.isArray(j.actions)) {
+        const sisa = (mentah.slice(0, m.index) + mentah.slice(m.index + m[0].length)).replace(/\n{3,}/g, '\n\n').trim();
+        return { teks: sisa, actions: j.actions };
+      }
+    } catch (_) { /* coba blok berikutnya */ }
+  }
+  const trims = mentah.trim();
+  if (trims.startsWith('{')) {
+    try {
+      const j = JSON.parse(trims);
+      if (j && Array.isArray(j.actions)) return { teks: '', actions: j.actions };
+    } catch (_) { /* lanjut scan */ }
+  }
+  for (let i = 0; i < mentah.length; i++) {
+    if (mentah[i] !== '{') continue;
+    const akhir = batasObjekJson(mentah, i);
+    if (akhir < 0) continue;
+    try {
+      const j = JSON.parse(mentah.slice(i, akhir + 1));
+      if (j && Array.isArray(j.actions)) {
+        const sisa = (mentah.slice(0, i) + mentah.slice(akhir + 1)).trim();
+        return { teks: sisa, actions: j.actions };
+      }
+    } catch (_) { /* lanjut */ }
+  }
+  return { teks: mentah.trim(), actions: [] };
+}
+
+async function tungguAppSiap(batasMs) {
+  const t0 = Date.now();
+  while (app.sibuk) {
+    if (Date.now() - t0 > (batasMs || 30000)) throw new Error('Aplikasi masih sibuk; coba lagi sebentar.');
+    await new Promise((r) => setTimeout(r, 60));
+  }
+}
+
+async function eksekusiAksiChat(actions) {
+  const hasil = [];
+  const daftar = Array.isArray(actions) ? actions.slice(0, 16) : [];
+  if (!daftar.length) return hasil;
+  let perluRebuild = false;
+  let paramBerubah = false;
+  for (const a of daftar) {
+    try {
+      if (!a || typeof a !== 'object') throw new Error('format aksi tidak valid');
+      const tipe = String(a.type || '').toLowerCase();
+      if (tipe === 'set_param') {
+        await tungguAppSiap();
+        if (!app.desain || !Array.isArray(app.params) || !app.params.length) throw new Error('tidak ada desain aktif');
+        const namaRaw = String(a.name || '').trim();
+        const normal = namaRaw.toLowerCase().replace(/[\s-]+/g, '_');
+        const p = app.params.find((x) => x.nama === namaRaw) ||
+          app.params.find((x) => x.nama.toLowerCase() === normal) ||
+          app.params.find((x) => x.nama.toLowerCase() === namaRaw.toLowerCase());
+        if (!p) throw new Error(`parameter "${namaRaw}" tidak ditemukan`);
+        const angka = Number(typeof a.value === 'string' ? a.value.replace(',', '.') : a.value);
+        if (!Number.isFinite(angka)) throw new Error('nilai bukan angka');
+        const pesan = pesanValidasiParam(p, String(angka));
+        if (pesan) throw new Error(pesan);
+        const saved = pastikanOk(await apiPost('/api/param', {
+          desain: app.desain, nama: p.nama, nilai: angka, hash_diharapkan: app.hash,
+        }));
+        app.params = saved.params || app.params;
+        app.sumber = saved.sumber || app.sumber;
+        app.mtime = saved.mtime;
+        app.ukuran = saved.ukuran;
+        app.hash = saved.hash || app.hash;
+        const baru = app.params.find((x) => x.nama === p.nama) || p;
+        hasil.push({ ok: true, teks: `✓ ${p.nama} → ${teksNilaiInput(baru, baru.nilai)}${baru.satuan ? ' ' + baru.satuan : ''}` });
+        perluRebuild = true;
+        paramBerubah = true;
+      } else if (tipe === 'set_material') {
+        await tungguAppSiap();
+        if (!app.desain) throw new Error('tidak ada desain aktif');
+        if (app.desain === GRAF_DESAIN) throw new Error('bahan kanvas graf dikelola generator graf');
+        const diminta = String(a.value || '').trim().toLowerCase();
+        const daftarBahan = Array.isArray(app.materials) ? app.materials : [];
+        const m = daftarBahan.find((x) => String(x.nama).toLowerCase() === diminta);
+        if (!m) throw new Error(`bahan "${a.value}" tidak dikenal`);
+        const saved = pastikanOk(await apiPost('/api/bahan', {
+          desain: app.desain, bahan: m.nama, hash_diharapkan: app.hash,
+        }));
+        app.sumber = saved.sumber || app.sumber;
+        app.mtime = saved.mtime;
+        app.ukuran = saved.ukuran;
+        app.hash = saved.hash || app.hash;
+        hasil.push({ ok: true, teks: `✓ bahan → ${m.nama}` });
+        perluRebuild = true;
+      } else if (tipe === 'set_mode') {
+        const diminta = String(a.value || '').trim().toLowerCase();
+        const mode = (diminta === 'artistik' || diminta === 'artistic') ? 'artistik'
+          : ((diminta === 'fisika' || diminta === 'physics') ? 'fisika' : '');
+        if (!mode) throw new Error('mode harus "fisika" atau "artistik"');
+        terapkanModeTampilan(mode, { simpan: true });
+        hasil.push({ ok: true, teks: `✓ mode → ${mode === 'artistik' ? 'Artistik' : 'Fisika'}` });
+      } else {
+        throw new Error(`tipe aksi "${a.type}" tidak didukung`);
+      }
+    } catch (e) {
+      const pesan = e && (e.pesan || e.message) ? (e.pesan || e.message) : String(e);
+      hasil.push({ ok: false, teks: `✗ ${a && a.type ? a.type : 'aksi'}: ${pesan}` });
+    }
+  }
+  if (paramBerubah) {
+    sinkronGrafDariParams();
+    bersihkanTandaAgen();
+    renderParams();
+    syncOutputParam();
+  }
+  if (perluRebuild) {
+    try {
+      const j = await aksiGenerate();
+      if (j && j.ok) hasil.push({ ok: true, teks: '✓ Generate Mesh' });
+      else hasil.push({ ok: false, teks: '✗ Generate Mesh gagal' });
+    } catch (e) {
+      const pesan = e && (e.pesan || e.message) ? (e.pesan || e.message) : String(e);
+      hasil.push({ ok: false, teks: `✗ Generate Mesh: ${pesan}` });
+    }
+  }
+  return hasil;
+}
+
 function aturTombolChat() {
   const btn = $('chat-kirim');
   if (!btn) return;
-  btn.textContent = CHAT.sibuk ? 'Stop' : 'Kirim';
+  const use = btn.querySelector('use');
+  if (use) use.setAttribute('href', CHAT.sibuk ? '#i-x' : '#i-send');
+  btn.classList.toggle('is-stop', CHAT.sibuk);
   btn.setAttribute('aria-label', CHAT.sibuk ? 'Hentikan permintaan' : 'Kirim pesan');
   btn.title = CHAT.sibuk ? 'Hentikan permintaan' : 'Kirim pesan (Enter)';
 }
@@ -4603,8 +4792,16 @@ async function kirimChat() {
       throw new Error(`Provider mengembalikan HTTP ${res.status}${pesan ? ': ' + pesan : ''}`);
     }
     const data = await res.json();
-    const jawaban = ekstrakTeksJawaban(data);
-    placeholder.isi = jawaban;
+    const mentah = ekstrakTeksJawaban(data);
+    const terurai = parseAksiChat(mentah);
+    if (terurai.actions.length) {
+      placeholder.isi = 'Menerapkan aksi desain…';
+      renderChatPesan();
+      placeholder.aksi = await eksekusiAksiChat(terurai.actions);
+      placeholder.isi = terurai.teks || 'Aksi desain diterapkan.';
+    } else {
+      placeholder.isi = terurai.teks || mentah;
+    }
     placeholder.loading = false;
     renderChatPesan();
   } catch (e) {
@@ -4655,6 +4852,28 @@ function pasangChatUI() {
   });
   const bersih = $('chat-bersihkan');
   if (bersih) bersih.addEventListener('click', bersihkanChat);
+  document.querySelectorAll('.chat-chip').forEach((b) => {
+    b.addEventListener('click', () => {
+      const input = $('chat-input');
+      if (!input) return;
+      input.value = b.dataset.prompt || b.textContent || '';
+      aturTinggiChatInput();
+      if (input.value.trim()) kirimChat();
+    });
+  });
+  document.addEventListener('click', (e) => {
+    const box = $('chat-config');
+    if (!box || box.classList.contains('hidden')) return;
+    const toggle = $('chat-config-toggle');
+    if (box.contains(e.target) || (toggle && toggle.contains(e.target))) return;
+    aturPanelKonfigChat(false, false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const box = $('chat-config');
+    if (box && !box.classList.contains('hidden')) aturPanelKonfigChat(false, false);
+  });
+  aturTinggiChatInput();
 }
 
 function pasangKomunitasUI() {

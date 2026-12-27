@@ -9,7 +9,8 @@
 - **Konfigurasi agen global (`--global`)** — saat ini `agen pasang` menulis
   konfigurasi proyek (`opencode.jsonc`, `.mcp.json`) agar aman dan mudah
   dibatalkan.
-- **Tool-calling/agen otonom di chat BYOK** — chat BYOK dasar sudah tersedia
-  di tab Asisten AI; langkah berikutnya streaming SSE dan tool-calling aman
-  (tanpa memberi model akses bebas ke berkas/shell). Agen baca/tulis penuh
-  tetap lewat MCP/OpenCode.
+- **Streaming SSE & tool-calling lanjutan di chat BYOK** — chat BYOK + aksi
+  terstruktur (`set_param`/`set_material`/`set_mode` + Generate Mesh) sudah
+  tersedia; langkah berikutnya streaming SSE dan aksi tambahan yang tetap
+  dibatasi whitelist (tanpa memberi model akses bebas ke berkas/shell). Agen
+  baca/tulis penuh tetap lewat MCP/OpenCode.
