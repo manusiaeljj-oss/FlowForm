@@ -124,8 +124,8 @@ fungsi utama() -> int {
     frame();
 
     # ---- slider presisi radius_badan ----
-    # inspector ix=1020; baris radius_badan y=56..84; slider sx=1130..1174
-    ffios_uji_set_mouse(1173, 70, 1, 1);
+    # inspector ix=1020; baris radius_badan y=56..84; slider sx=1128..1176
+    ffios_uji_set_mouse(1175, 70, 1, 1);
     frame();
     cek("klik ujung kanan slider -> 55000 (maks)", P_NILAI[0] == 55000);
     lepas();
