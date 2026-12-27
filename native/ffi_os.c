@@ -384,7 +384,7 @@ static int g_grid_nv = 0;
 static int g_3d_aktif = 0;
 static int g_3d_x = 0, g_3d_y = 0, g_3d_w = 0, g_3d_h = 0;
 static int g_3d_param[9];
-static int g_3d_theta = 32000, g_3d_phi = 18000, g_3d_zoom = 1000, g_3d_mode = 0;
+static int g_3d_theta = 30000, g_3d_phi = 14000, g_3d_zoom = 1000, g_3d_mode = 0;
 
 static int v3_tambah(float x, float y, float z, float nx, float ny, float nz) {
     V3 *v;
@@ -407,32 +407,48 @@ static void i3_tri(uint16_t a, uint16_t b, uint16_t c) {
     }
 }
 
-/* Profil lathe di bidang XY (radius r, tinggi y) diputar mengelilingi sumbu Y. */
+/* Profil lathe di bidang XY (radius r, tinggi y) diputar mengelilingi sumbu Y.
+ * Normal dihitung halus per titik profil (rata-rata segmen bersebelahan). */
 static void lathe_tambah(const float *pr, const float *py, int n, int seg) {
-    int s, j;
+    float sr[32], sy[32], nr[32], ny[32];
+    int s, j, i;
+    if (n < 2 || n > 32) return;
     for (s = 0; s + 1 < n; s++) {
         float dr = pr[s + 1] - pr[s];
         float dy = py[s + 1] - py[s];
         float len = sqrtf(dr * dr + dy * dy);
-        float nr, ny;
+        if (len < 1e-6f) { sr[s] = 0.0f; sy[s] = 1.0f; }
+        else { sr[s] = dy / len; sy[s] = -dr / len; }
+    }
+    for (i = 0; i < n; i++) {
+        float ar, ay, len;
+        if (i == 0) { ar = sr[0]; ay = sy[0]; }
+        else if (i == n - 1) { ar = sr[n - 2]; ay = sy[n - 2]; }
+        else { ar = sr[i - 1] + sr[i]; ay = sy[i - 1] + sy[i]; }
+        len = sqrtf(ar * ar + ay * ay);
+        if (len < 1e-5f) { int k = (i < n - 1) ? i : n - 2; ar = sr[k]; ay = sy[k]; len = 1.0f; }
+        nr[i] = ar / len;
+        ny[i] = ay / len;
+    }
+    if (g_mesh_nv + n * (seg + 1) > V3_KAP) return;
+    {
         int base = g_mesh_nv;
-        if (len < 1e-6f) continue;
-        nr = dy / len;
-        ny = -dr / len;
-        if (g_mesh_nv + (seg + 1) * 2 > V3_KAP) return;
-        for (j = 0; j <= seg; j++) {
-            float a = (float)j * 2.0f * (float)M_PI / (float)seg;
-            float c = cosf(a), sn = sinf(a);
-            v3_tambah(pr[s] * c, py[s], pr[s] * sn, nr * c, ny, nr * sn);
-            v3_tambah(pr[s + 1] * c, py[s + 1], pr[s + 1] * sn, nr * c, ny, nr * sn);
+        for (i = 0; i < n; i++) {
+            for (j = 0; j <= seg; j++) {
+                float a = (float)j * 2.0f * (float)M_PI / (float)seg;
+                float c = cosf(a), sn = sinf(a);
+                v3_tambah(pr[i] * c, py[i], pr[i] * sn, nr[i] * c, ny[i], nr[i] * sn);
+            }
         }
-        for (j = 0; j < seg; j++) {
-            uint16_t a0 = (uint16_t)(base + j * 2);
-            uint16_t a1 = (uint16_t)(base + j * 2 + 1);
-            uint16_t b0 = (uint16_t)(base + (j + 1) * 2);
-            uint16_t b1 = (uint16_t)(base + (j + 1) * 2 + 1);
-            i3_tri(a0, a1, b1);
-            i3_tri(a0, b1, b0);
+        for (i = 0; i + 1 < n; i++) {
+            for (j = 0; j < seg; j++) {
+                uint16_t a0 = (uint16_t)(base + i * (seg + 1) + j);
+                uint16_t a1 = (uint16_t)(base + i * (seg + 1) + j + 1);
+                uint16_t b0 = (uint16_t)(base + (i + 1) * (seg + 1) + j);
+                uint16_t b1 = (uint16_t)(base + (i + 1) * (seg + 1) + j + 1);
+                i3_tri(a0, a1, b1);
+                i3_tri(a0, b1, b0);
+            }
         }
     }
 }
@@ -493,43 +509,64 @@ static void cincin_y_tambah(float y0, float R, float r, int su, int sv) {
     }
 }
 
-/* Bangun mesh placeholder dari 9 parameter (mili-mm). */
+/* Bangun mesh placeholder dari 9 parameter (mili-mm): botol lathe berongga
+ * dengan bahu membulat, bibir leher, ulir, dan pegangan torus. */
 static void bangun_mesh_3d(void) {
     float r = (float)g_3d_param[0] / 1000.0f;
     float h = (float)g_3d_param[1] / 1000.0f;
+    float tw = (float)g_3d_param[2] / 1000.0f;
     float rn = (float)g_3d_param[3] / 1000.0f;
     float hn = (float)g_3d_param[4] / 1000.0f;
     float hb = (float)g_3d_param[5] / 1000.0f;
     float lp = (float)g_3d_param[6] / 1000.0f;
     float tp = (float)g_3d_param[7] / 1000.0f;
     float tu = (float)g_3d_param[8] / 1000.0f;
-    float pr[8], py[8];
+    float pr[24], py[24];
     int n = 0;
-    float top;
-    if (r < 1.0f) r = 1.0f;
-    if (h < 1.0f) h = 1.0f;
-    if (rn < 0.5f) rn = 0.5f;
-    if (hn < 0.5f) hn = 0.5f;
-    if (hb < 0.5f) hb = 0.5f;
-    pr[n] = 0.0f; py[n] = 0.0f; n++;
-    pr[n] = r; py[n] = 0.0f; n++;
-    pr[n] = r; py[n] = h; n++;
-    pr[n] = rn; py[n] = h + hb; n++;
-    pr[n] = rn; py[n] = h + hb + hn; n++;
-    pr[n] = 0.0f; py[n] = h + hb + hn; n++;
+    float top, inner_r, inner_y;
+    if (r < 4.0f) r = 4.0f;
+    if (h < 4.0f) h = 4.0f;
+    if (rn < 1.5f) rn = 1.5f;
+    if (hn < 2.0f) hn = 2.0f;
+    if (hb < 1.0f) hb = 1.0f;
+    if (tw < 0.8f) tw = 0.8f;
+    if (tw > rn * 0.32f) tw = rn * 0.32f;
+    if (tw > r * 0.30f) tw = r * 0.30f;
+    if (tw < 0.6f) tw = 0.6f;
     top = h + hb + hn;
+    inner_r = r - tw;
+    if (inner_r < 1.0f) inner_r = 1.0f;
+    inner_y = tw + 1.6f;
+
+    pr[n] = 0.0f; py[n] = 0.0f; n++;
+    pr[n] = r - 3.2f; py[n] = 0.0f; n++;
+    pr[n] = r; py[n] = 3.0f; n++;
+    pr[n] = r; py[n] = h; n++;
+    pr[n] = r * 0.84f + rn * 0.16f; py[n] = h + hb * 0.40f; n++;
+    pr[n] = r * 0.45f + rn * 0.55f; py[n] = h + hb * 0.80f; n++;
+    pr[n] = rn; py[n] = h + hb; n++;
+    pr[n] = rn; py[n] = top - 2.8f; n++;
+    pr[n] = rn + 1.1f; py[n] = top - 1.1f; n++;
+    pr[n] = rn + 1.1f; py[n] = top; n++;
+    pr[n] = rn + 1.1f - tw; py[n] = top; n++;
+    pr[n] = rn + 1.1f - tw; py[n] = top - 6.5f; n++;
+    pr[n] = rn - tw * 0.55f; py[n] = h + hb + 2.6f; n++;
+    pr[n] = inner_r; py[n] = h + 1.6f; n++;
+    pr[n] = inner_r; py[n] = inner_y; n++;
+    pr[n] = 0.0f; py[n] = inner_y; n++;
+
     g_mesh_nv = 0; g_mesh_ni = 0; g_mesh_nl = 0;
-    lathe_tambah(pr, py, n, 48);
+    lathe_tambah(pr, py, n, 56);
     if (tu > 0.05f) {
-        cincin_y_tambah(h + hb + hn * 0.32f, rn + tu * 0.15f, tu * 0.45f, 20, 8);
-        cincin_y_tambah(h + hb + hn * 0.68f, rn + tu * 0.15f, tu * 0.45f, 20, 8);
+        cincin_y_tambah(h + hb + hn * 0.34f, rn + tu * 0.12f, tu * 0.42f, 28, 10);
+        cincin_y_tambah(h + hb + hn * 0.68f, rn + tu * 0.12f, tu * 0.42f, 28, 10);
     }
     if (lp > 0.5f && tp > 0.1f) {
-        float R = lp * 0.55f;
-        float rt = tp * 0.5f;
-        torus_xy_tambah(r + R * 0.52f, h * 0.44f, R, rt, 32, 14);
+        float R = lp * 0.58f;
+        float rt = tp * 0.52f;
+        if (rt > R * 0.6f) rt = R * 0.6f;
+        torus_xy_tambah(r + R * 0.55f, h * 0.47f, R, rt, 40, 18);
     }
-    (void)top;
 }
 
 static void bangun_grid_3d(void) {
@@ -541,7 +578,7 @@ static void bangun_grid_3d(void) {
     float start;
     if (ext < 20.0f) ext = 20.0f;
     n = (int)(ext / step);
-    if (n > 18) n = 18;
+    if (n > 12) n = 12;
     start = -(float)n * step;
     g_grid_nv = 0;
     for (i = -n; i <= n; i++) {
@@ -619,11 +656,13 @@ static void mat4_mul(float o[16], const float a[16], const float b[16]) {
 /* =====================================================================
  * OpenGL ES 3.0
  * ===================================================================== */
-static GLuint g_prog2d = 0, g_prog3d = 0;
+static GLuint g_prog2d = 0, g_prog3d = 0, g_progShadow = 0;
 static GLuint g_vao2d = 0, g_vbo2d = 0, g_tex = 0;
 static GLuint g_vao3d = 0, g_vbo3d = 0, g_ebo3d = 0;
+static GLuint g_vaoShadow = 0, g_vboShadow = 0;
 static GLint g_u2d_view = -1, g_u2d_tex = -1;
 static GLint g_u3d_mvp = -1, g_u3d_warna = -1, g_u3d_terang = -1, g_u3d_bias = -1;
+static GLint g_us_mvp = -1, g_us_pusat = -1, g_us_radius = -1;
 
 static const char *VS2D =
     "#version 300 es\n"
@@ -671,11 +710,42 @@ static const char *FS3D =
     "out vec4 o;\n"
     "void main() {\n"
     "  vec3 n = normalize(v_n);\n"
-    "  if (!gl_FrontFacing) n = -n;\n"
-    "  vec3 l = normalize(vec3(0.45, 0.80, 0.55));\n"
-    "  float d = max(dot(n, l), 0.0);\n"
-    "  float c = u_terang + (1.0 - u_terang) * d;\n"
-    "  o = vec4(u_warna * c, 1.0);\n"
+    "  vec3 l1 = normalize(vec3(0.45, 0.80, 0.55));\n"
+    "  vec3 l2 = normalize(vec3(-0.55, 0.30, 0.45));\n"
+    "  float d1 = max(dot(n, l1), 0.0);\n"
+    "  float d2 = max(dot(n, l2), 0.0);\n"
+    "  float m = 1.0 - u_terang;\n"
+    "  vec3 v = normalize(vec3(0.0, 0.35, 1.0));\n"
+    "  vec3 h = normalize(l1 + v);\n"
+    "  float sp = pow(max(dot(n, h), 0.0), 56.0) * 0.22 * m;\n"
+    "  float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.10 * m;\n"
+    "  vec3 c = u_warna * (u_terang + m * (0.76 * d1 + 0.28 * d2)) + vec3(sp + fr);\n"
+    "  o = vec4(c, 1.0);\n"
+    "}\n";
+
+static const char *VS_SHADOW =
+    "#version 300 es\n"
+    "layout(location=0) in vec2 a_uv;\n"
+    "uniform mat4 u_mvp;\n"
+    "uniform vec3 u_pusat;\n"
+    "uniform float u_radius;\n"
+    "out vec2 v_uv;\n"
+    "void main() {\n"
+    "  vec3 wp = vec3(u_pusat.x + a_uv.x * u_radius, u_pusat.y, u_pusat.z + a_uv.y * u_radius);\n"
+    "  gl_Position = u_mvp * vec4(wp, 1.0);\n"
+    "  v_uv = a_uv;\n"
+    "}\n";
+
+static const char *FS_SHADOW =
+    "#version 300 es\n"
+    "precision mediump float;\n"
+    "in vec2 v_uv;\n"
+    "out vec4 o;\n"
+    "void main() {\n"
+    "  float d = length(v_uv);\n"
+    "  float a = smoothstep(1.0, 0.0, d);\n"
+    "  a = a * a * 0.62;\n"
+    "  o = vec4(0.03, 0.035, 0.045, a);\n"
     "}\n";
 
 static GLuint kompilasi(GLenum jenis, const char *src) {
@@ -720,13 +790,17 @@ static GLuint buat_program(const char *vs, const char *fs) {
 static int siapkan_gl(void) {
     g_prog2d = buat_program(VS2D, FS2D);
     g_prog3d = buat_program(VS3D, FS3D);
-    if (!g_prog2d || !g_prog3d) return -1;
+    g_progShadow = buat_program(VS_SHADOW, FS_SHADOW);
+    if (!g_prog2d || !g_prog3d || !g_progShadow) return -1;
     g_u2d_view = glGetUniformLocation(g_prog2d, "u_view");
     g_u2d_tex = glGetUniformLocation(g_prog2d, "u_tex");
     g_u3d_mvp = glGetUniformLocation(g_prog3d, "u_mvp");
     g_u3d_warna = glGetUniformLocation(g_prog3d, "u_warna");
     g_u3d_terang = glGetUniformLocation(g_prog3d, "u_terang");
     g_u3d_bias = glGetUniformLocation(g_prog3d, "u_bias");
+    g_us_mvp = glGetUniformLocation(g_progShadow, "u_mvp");
+    g_us_pusat = glGetUniformLocation(g_progShadow, "u_pusat");
+    g_us_radius = glGetUniformLocation(g_progShadow, "u_radius");
 
     glGenVertexArrays(1, &g_vao2d);
     glGenBuffers(1, &g_vbo2d);
@@ -752,6 +826,20 @@ static int siapkan_gl(void) {
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(V3), (const void *)(uintptr_t)12);
     glBindVertexArray(0);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+
+    /* quad bayangan kontak (2D unit quad di bidang XZ) */
+    {
+        static const float quad[12] = {-1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f,
+                                       -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f};
+        glGenVertexArrays(1, &g_vaoShadow);
+        glGenBuffers(1, &g_vboShadow);
+        glBindVertexArray(g_vaoShadow);
+        glBindBuffer(GL_ARRAY_BUFFER, g_vboShadow);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STATIC_DRAW);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (const void *)0);
+        glBindVertexArray(0);
+    }
 
     DBG("gl setup done, textures...\n");
     glGenTextures(1, &g_tex);
@@ -782,8 +870,12 @@ static void hancurkan_gl(void) {
     if (g_tex) glDeleteTextures(1, &g_tex);
     if (g_prog2d) glDeleteProgram(g_prog2d);
     if (g_prog3d) glDeleteProgram(g_prog3d);
+    if (g_progShadow) glDeleteProgram(g_progShadow);
+    if (g_vaoShadow) glDeleteVertexArrays(1, &g_vaoShadow);
+    if (g_vboShadow) glDeleteBuffers(1, &g_vboShadow);
     g_vao2d = g_vbo2d = g_vao3d = g_vbo3d = g_ebo3d = g_tex = 0;
-    g_prog2d = g_prog3d = 0;
+    g_vaoShadow = g_vboShadow = 0;
+    g_prog2d = g_prog3d = g_progShadow = 0;
     g_gl_aktif = 0;
 }
 
@@ -862,7 +954,7 @@ static void gambar_3d(void) {
 
     /* grid lantai (tidak kena cahaya) */
     glLineWidth(1.0f);
-    glUniform3f(g_u3d_warna, 0.19f, 0.20f, 0.21f);
+    glUniform3f(g_u3d_warna, 0.155f, 0.163f, 0.173f);
     glUniform1f(g_u3d_terang, 1.0f);
     glUniform1f(g_u3d_bias, 0.0f);
     DBG("3d: grid draw n=%d\n", g_grid_nv);
@@ -870,20 +962,42 @@ static void gambar_3d(void) {
     glDrawArrays(GL_LINES, 0, g_grid_nv);
     DBG("3d: grid ok err=%d\n", (int)glGetError());
 
+    /* bayangan kontak lembut di lantai */
+    {
+        float r0 = (float)g_3d_param[0] / 1000.0f;
+        float rad = r0 * 1.55f + 6.0f;
+        if (rad < 12.0f) rad = 12.0f;
+        glUseProgram(g_progShadow);
+        glUniformMatrix4fv(g_us_mvp, 1, GL_FALSE, mvp);
+        glUniform3f(g_us_pusat, 0.0f, 0.15f, 0.0f);
+        glUniform1f(g_us_radius, rad);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+        glBindVertexArray(g_vaoShadow);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glDepthMask(GL_TRUE);
+        glDisable(GL_BLEND);
+        glUseProgram(g_prog3d);
+        glBindVertexArray(g_vao3d);
+        glBindBuffer(GL_ARRAY_BUFFER, g_vbo3d);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g_ebo3d);
+    }
+
     /* mesh */
     if (g_mesh_nv > 0) {
         glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)g_mesh_nv * sizeof(V3)), g_mesh_v, GL_STREAM_DRAW);
         DBG("3d: mesh draw mode=%d\n", g_3d_mode);
         if (g_3d_mode == 1) {
             glLineWidth(1.0f);
-            glUniform3f(g_u3d_warna, 0.82f, 0.84f, 0.88f);
+            glUniform3f(g_u3d_warna, 0.80f, 0.83f, 0.88f);
             glUniform1f(g_u3d_terang, 1.0f);
             glUniform1f(g_u3d_bias, 0.0004f);
             glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)g_mesh_nl * sizeof(uint16_t)), g_mesh_l, GL_STREAM_DRAW);
             glDrawElements(GL_LINES, g_mesh_nl, GL_UNSIGNED_SHORT, (const void *)0);
         } else {
-            glUniform3f(g_u3d_warna, 0.60f, 0.63f, 0.67f);
-            glUniform1f(g_u3d_terang, 0.22f);
+            glUniform3f(g_u3d_warna, 0.56f, 0.60f, 0.66f);
+            glUniform1f(g_u3d_terang, 0.20f);
             glUniform1f(g_u3d_bias, 0.0f);
             glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)g_mesh_ni * sizeof(uint16_t)), g_mesh_i, GL_STREAM_DRAW);
             glDrawElements(GL_TRIANGLES, g_mesh_ni, GL_UNSIGNED_SHORT, (const void *)0);

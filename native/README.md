@@ -59,9 +59,14 @@ Alir murni (seed v0.2)                    C bridge (ffi_os.c)
   Materials dengan swatch + densitas monospace; view AI Skills.
 - Document Tab Bar `36px` + breadcrumb/kontrol `28px`: mode, resolusi
   (klik untuk siklus `24³..96³`), Generate Mesh.
-- Viewport 3D di tengah (kanvas `#1E1E1E`): grid lantai + mesh lathe
-  placeholder yang mengikuti 9 parameter; drag orbit, roda zoom, tombol
-  `Depan/Atas/Kanan/Iso/Fit`, wireframe, edges, putar otomatis.
+- Viewport 3D di tengah (kanvas `#1E1E1E`): grid lantai + mesh lathe berongga
+  (bahu membulat, bibir/ulir leher, pegangan torus, normal halus, bayangan
+  kontak lembut, material satin) yang mengikuti 9 parameter; drag orbit, roda
+  zoom, tombol `Depan/Atas/Kanan/Iso/Fit`, wireframe, edges, putar otomatis.
+- Explorer menampilkan pohon folder (`examples/lib/skills/docs`), ringkasan
+  berkas (parameter, grup, bahan, resolusi, segitiga, volume, massa), dan
+  daftar 9 parameter; Inspector menambah seksi `METRIK MESH` dan `TAMPILAN`
+  (toggle Wireframe / Garis tepi / Putar otomatis).
 - Right Parametric Inspector `260px`: header + grup `BADAN`, `LEHER`,
   `PEGANGAN` (11px/600/0.06em `#8E929B`), baris 28px
   `label Inter 13px | slider mini | angka JetBrains Mono | mm redup | reset`,
