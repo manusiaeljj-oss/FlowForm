@@ -857,7 +857,7 @@ void flowform_sha256_hex(const void *data, size_t n, char out[65]) {
 static const char *DIR_TERLARANG[] = {
     ".git", ".github", ".flowform", ".toolchain", ".cache", "bin", "build", "docs",
     "lib", "native", "scripts", "shell", "skills", "src", "tests", "third_party",
-    "node_modules", "ui", NULL
+    "node_modules", "web", NULL
 };
 static const char *FILE_TERLARANG[] = {
     "Makefile", "ALIR_VERSION", "LICENSE", "package.json", "package-lock.json", "README.md", NULL

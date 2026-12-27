@@ -19,7 +19,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 SERVER = ROOT / "build" / "flowformd"
 WORK = ROOT / ".flowform" / "ui-test"
 DESAIN = ".flowform/ui-test/braket.alir"

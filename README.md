@@ -3,22 +3,30 @@
 [![CI](https://github.com/manusiaeljj-oss/FlowForm/actions/workflows/ci.yml/badge.svg)](https://github.com/manusiaeljj-oss/FlowForm/actions/workflows/ci.yml)
 [![Lisensi: Apache-2.0](https://img.shields.io/badge/lisensi-Apache--2.0-blue.svg)](LICENSE)
 [![Bahasa: Alir 3.7.1](https://img.shields.io/badge/bahasa-Alir%203.7.1-orange.svg)](https://github.com/manusiaeljj-oss/alir/releases/tag/v3.7.1)
-[![Fase: v0.2 inti + UI](https://img.shields.io/badge/fase-v0.2%20inti%20%2B%20UI-yellow.svg)](docs/KELAYAKAN.md)
+[![Fase: 3 inti + web + MCP](https://img.shields.io/badge/fase-3%20inti%20%2B%20web%20%2B%20MCP-yellow.svg)](docs/KELAYAKAN.md)
 
 Aplikasi desain 3D parametrik ramah-AI dengan **desain = kode `.alir`**.
 Inti domain ditulis dalam [Alir 3.7.1](https://github.com/manusiaeljj-oss/alir)
-dan berjalan sebagai CLI batch JSON. Fase 1 (v0.1) mengirim inti tanpa
-antarmuka; **Fase 2 (v0.2)** menambah cangkang HTTP lokal C tipis
-(`build/flowformd`) dan UI web three.js lokal: viewport 3D, pohon desain,
-Parametric Inspector (`@param`), peringatan dinding tipis, Generate Mesh,
-dan Export.
+dan berjalan sebagai CLI batch JSON. Di atas inti ada tiga lapisan yang
+terpisah:
 
-> Status jujur: **belum ada server MCP, chat agen, mode fisika/Artistic
-> sungguhan, simulasi dinamis, graf node, atau registry komunitas.**
-> Tombol yang belum ada tampil nonaktif berlabel "Rencana". Rencana per fase
-> ada di [`docs/KELAYAKAN.md`](docs/KELAYAKAN.md). Gambar
-> [`docs/ui-konsep.jpg`](docs/ui-konsep.jpg) adalah konsep hasil generator;
-> tata letaknya menjadi acuan UI, teks di dalamnya bukan spesifikasi.
+| Bagian | Folder | Isi | Dokumen |
+|---|---|---|---|
+| **Inti** | `lib/`, `bin/`, `examples/`, `skills/` | geometri SDF, ukur/periksa, ekspor, CLI JSON | README ini |
+| **Cangkang** | `shell/` | server HTTP lokal + server MCP (`build/flowformd`), C tipis tanpa logika domain | [ADR 0006](docs/adr/0006-cangkang-http-dan-ui.md), [ADR 0008](docs/adr/0008-server-mcp.md) |
+| **Web** | `web/` | UI web three.js (viewport, slider `@param`, panel agen) | [`web/README.md`](web/README.md) |
+| **Native** | `native/` | aplikasi native eksperimental (SDL2 + OpenGL ES, Alir murni) | [`native/README.md`](native/README.md) |
+
+Web dan native adalah dua antarmuka yang **tidak berbagi kode**; keduanya hanya
+memakai inti (web lewat cangkang, native baru tahap kerangka).
+
+> Status jujur: **belum ada chat agen di dalam UI/BYOK, mode fisika/Artistic
+> sungguhan, simulasi dinamis, graf node, atau registry komunitas.** Tombol
+> yang belum ada tampil nonaktif berlabel "Rencana". Rencana per fase ada di
+> [`docs/KELAYAKAN.md`](docs/KELAYAKAN.md) dan [`ROADMAP.md`](ROADMAP.md).
+> Gambar [`docs/ui-konsep.jpg`](docs/ui-konsep.jpg) adalah konsep hasil
+> generator; tata letaknya menjadi acuan UI, teks di dalamnya bukan
+> spesifikasi.
 
 ## Status fitur
 
@@ -33,13 +41,16 @@ dan Export.
 | Skill inti + pemasang OpenCode/Claude Code | **Tersedia** | `skills/install.sh`, `tests/skills.sh` |
 | Determinisme STL/OBJ/GLB GCC vs Clang | **Tersedia** | `scripts/hash-contoh.sh`, job CI `determinisme` |
 | Fuzz berkas desain (0 crash) | **Tersedia** | `tests/fuzz.py` |
-| Cangkang HTTP lokal C + API `/api/bangun|ukur|ekspor|param|mesh|pantau` | **Tersedia** (Fase 2; 127.0.0.1, batas jalur proyek) | `tests/ui_api.py`, ADR 0006 |
-| Viewport 3D (three.js lokal), orbit/zoom, overlay massa/volume/status, panel ala Obsidian | **Tersedia** (Fase 2; tanpa chat agen) | `tests/ui_playwright.mjs`, artefak CI `ui-artefak` |
-| Aplikasi native CAD (Alir murni + FFI C minimalis SDL2/GLES3/stb_truetype, engine UI Obsidian) | **Tersedia (tahap awal/kerangka)** — build & uji headless/Xvfb; mesh 3D masih placeholder | `native/README.md`, `docs/adr/0007-native-cad-sdl.md`, CI `native` |
-| Sinkron slider ↔ `@param` di sumber (tulis ulang literal + bangun ulang) | **Tersedia** (Fase 2; dua arah penuh dari graf node ditunda ke Fase 4) | `tests/ui_api.py`, `tests/ui_playwright.mjs` |
-| Peringatan dinding tipis di UI + mode bangun cepat saat slider | **Tersedia** (ambang 2 dtk; resolusi cepat 24³) | ADR 0006, `ui/app.js` |
-| Ekspor dari UI (STL/STL ASCII/OBJ/GLB) + unduh | **Tersedia** (Fase 2) | `tests/ui_playwright.mjs` |
-| Server MCP lokal + panel agen (chat) | **Rencana** (Fase 3; tombol nonaktif di UI) | — |
+| Cangkang HTTP lokal C + API `/api/bangun|ukur|ekspor|param|mesh|pantau` | **Tersedia** (Fase 2; 127.0.0.1, batas jalur proyek) | `tests/web/api.py`, ADR 0006 |
+| Viewport 3D (three.js lokal), orbit/zoom, overlay massa/volume/status, panel ala Obsidian | **Tersedia** (Fase 2; tanpa chat agen) | `tests/web/playwright.mjs`, artefak CI `ui-artefak` |
+| Aplikasi native CAD (Alir murni + FFI C minimalis SDL2/GLES3/stb_truetype, engine UI Obsidian) | **Eksperimen (kerangka)** — build & uji headless/Xvfb; mesh 3D masih placeholder, belum memanggil inti | `native/README.md`, ADR 0007, workflow `native` |
+| Sinkron slider ↔ `@param` di sumber (tulis ulang literal + bangun ulang) | **Tersedia** (Fase 2; dua arah penuh dari graf node ditunda ke Fase 4) | `tests/web/api.py`, `tests/web/playwright.mjs` |
+| Peringatan dinding tipis di UI + mode bangun cepat saat slider | **Tersedia** (ambang 2 dtk; resolusi cepat 24³) | ADR 0006, `web/app.js` |
+| Ekspor dari UI (STL/STL ASCII/OBJ/GLB) + unduh | **Tersedia** (Fase 2) | `tests/web/playwright.mjs` |
+| Server MCP lokal (stdio, `flowform mcp`) dengan perangkat baca/tulis/bangun/ukur/periksa/ekspor, batas jalur dan penyaring modul murni | **Tersedia** (Fase 3) | `tests/mcp/run.sh`, ADR 0008, `docs/KEAMANAN.md` |
+| Deteksi OpenCode/Claude Code + pasang/hapus skill dan entri MCP (`flowform agen`) | **Tersedia** (Fase 3; proyek-lokal, bercadangan, `--dry-run`) | `tests/mcp/uji_05_agen.py` |
+| Panel Aktivitas Agen di UI web (umpan panggilan, muat ulang otomatis, Urungkan) | **Tersedia** (Fase 3; tanpa chat) | `tests/web/playwright_agen.mjs` |
+| Chat agen di dalam UI | **Rencana** (sengaja tanpa klien LLM di Fase 3) | — |
 | Graf node ala Houdini + bypass | **Rencana** (Fase 4) | — |
 | Mode Real Physics vs Artistic, unsur periodik | **Rencana** (Fase 5) | — |
 | Simulasi partikel/tumbukan, ekspor video | **Rencana** (Fase 6, tergantung benchmark) | — |
@@ -50,9 +61,11 @@ dan Export.
 
 Prasyarat: POSIX sh, `make`, `cc` (GCC/Clang), `curl`, `sha256sum`, Python 3
 (untuk uji/pembaca validasi). Toolchain Alir 3.7.1 diunduh dari rilis resmi
-dan SHA-256-nya diverifikasi (`ALIR_VERSION=3.7.1`).
+dan SHA-256-nya diverifikasi (`ALIR_VERSION=3.7.1`). `make help` menampilkan
+semua target, dikelompokkan per bagian.
 
 ```sh
+# --- Inti (CLI JSON)
 make toolchain                      # unduh + verifikasi + bangun Alir 3.7.1
 ./bin/flowform --versi
 ./bin/flowform ukur  examples/braket.alir --resolusi 48
@@ -60,23 +73,18 @@ make toolchain                      # unduh + verifikasi + bangun Alir 3.7.1
 ./bin/flowform bangun examples/braket.alir --resolusi 48 --keluar out/
 ./bin/flowform ekspor examples/braket.alir --resolusi 48 --format glb --keluar out/
 
-make shell ui-data                  # bangun build/flowformd + ui/data.json
-./build/flowformd --root . --port 8765
-# buka http://127.0.0.1:8765/ di peramban (atau tanpa --port untuk port acak;
-# server mencetak FLOWFORM_URL=http://127.0.0.1:<port>/)
-
-make test                           # unit + e2e + skills + UI API
+make test                           # unit + e2e + skills + web API
 make test-fuzz                      # fuzz berkas desain
-make test-ui                        # UI API + Playwright bila terpasang
+make test-mcp                       # uji server MCP
 make bench                          # tulis docs/BENCH.md
 make audit-lisensi
-```
 
-Untuk uji browser headless secara lokal: `npm install` lalu
-`npx playwright install chromium` (hanya dependensi pengembangan, tidak
-dibundel ke aplikasi), kemudian `node tests/ui_playwright.mjs`. CI
-menjalankannya di job `ui-browser` dan mengunggah tangkapan layar +
-`hasil-ui.json` sebagai artefak `ui-artefak`.
+# --- Web (lihat web/README.md)
+make web && ./build/flowformd --root . --port 8765     # http://127.0.0.1:8765/
+
+# --- Native, eksperimental (lihat native/README.md; butuh SDL2 + GLES3/EGL)
+make test-native
+```
 
 Keluaran perintah CLI adalah satu baris JSON di stdout, misalnya:
 
@@ -89,23 +97,9 @@ Keluaran perintah CLI adalah satu baris JSON di stdout, misalnya:
  "peringatan":[]}
 ```
 
-API UI (semua `127.0.0.1`, JSON):
-
-| Endpoint | Fungsi |
-|---|---|
-| `GET /api/proyek` | daftar contoh `.alir` di `examples/` |
-| `GET /api/param?desain=...` | sumber + metadata `@param` (nilai, min, maks, langkah, satuan) |
-| `POST /api/param` | tulis ulang literal nilai `@param` di sumber (validasi jenis/rentang) |
-| `POST /api/ukur` | teruskan ke `flowform ukur` |
-| `POST /api/bangun` | teruskan ke `flowform bangun` (menulis `.flowform/ui/last/mesh.stl`) |
-| `GET /api/mesh` | STL terakhir untuk viewport |
-| `POST /api/ekspor` | teruskan ke `flowform ekspor` (format `stl|stl-ascii|obj|glb`) |
-| `GET /api/unduh?format=...` | unduh berkas hasil ekspor |
-| `GET /api/pantau?desain=...` | `mtime` + `ukuran` untuk pengawas berkas (polling UI) |
-
-Kode galat, kode keluar, dan kode galat API:
-[`docs/KODE-GALAT.md`](docs/KODE-GALAT.md). Desain cangkang & batas jalur:
-[`docs/adr/0006-cangkang-http-dan-ui.md`](docs/adr/0006-cangkang-http-dan-ui.md).
+API HTTP untuk UI web dan perintah MCP/agen: lihat [`web/README.md`](web/README.md)
+dan [`docs/adr/0008-server-mcp.md`](docs/adr/0008-server-mcp.md). Kode galat dan
+kode keluar: [`docs/KODE-GALAT.md`](docs/KODE-GALAT.md).
 
 ## Menulis desain
 
@@ -133,32 +127,18 @@ keluar(ff_cli_main());
   `.flowform/cache/<sha256>/app`, lalu menjalankan biner dengan argumen
   perintah. Kompilasi pertama butuh beberapa detik; lihat `docs/BENCH.md`.
 
-## Aplikasi native CAD (tahap awal)
+## Aplikasi native (eksperimen)
 
-Di samping UI web, repo ini menyiapkan kerangka aplikasi native yang ditulis
-dalam **Alir murni** tanpa ImGui/Raygui/Web: `native/ffi_os.alir`,
-`native/ui_obsidian.alir` (engine UI immediate-mode + tema Obsidian Dark
-Matte), `native/app.alir`, dan bridge C tipis `native/ffi_os.c` yang hanya
-menyentuh SDL2 (jendela/input), OpenGL ES 3.0 (2D/3D), dan `stb_truetype.h`
-(font Inter & JetBrains Mono).
-
-```sh
-# Termux: pkg install sdl2 mesa-dev xorg-server-xvfb
-# Debian: sudo apt-get install libsdl2-dev libgles2-mesa-dev libegl1-mesa-dev xvfb
-make toolchain
-make test-native                         # build + headless + 46 cek unit UI (+ Xvfb)
-FLOWFORM_FONTS="$PWD/native/assets/fonts" ./build/native/flowform-native
-```
-
-Temuan penting: compiler Alir 3.7.1 native **belum punya FFI pengguna**
-(`ekstern` hanya didukung seed v0.2 yang ikut toolchain). Karena itu lapisan
-UI native memakai seed v0.2 (integer fixed-point, tanpa float), sedangkan
-inti geometri/CLI tetap Alir 3.7.1. Detail analisis, tata letak 40/230/36/
-28/260/24 px, kontrol, uji, dan langkah porting Android NDK ada di
-[`native/README.md`](native/README.md) dan
-[ADR 0007](docs/adr/0007-native-cad-sdl.md).
+Kerangka aplikasi native (Alir murni + bridge C tipis ke SDL2/OpenGL ES 3.0)
+hidup terpisah di [`native/`](native/README.md). Mesh 3D di dalamnya masih
+placeholder dan belum memanggil inti, jadi **UI web tetap antarmuka utama**.
+Alasan memakai seed Alir v0.2 untuk lapisan UI (compiler 3.7.1 belum punya FFI
+pengguna) ada di [ADR 0007](docs/adr/0007-native-cad-sdl.md) dan
+[`docs/ALIR-FEEDBACK.md`](docs/ALIR-FEEDBACK.md).
 
 ## Struktur repo
+
+**Inti**
 
 | Path | Isi |
 |---|---|
@@ -166,18 +146,28 @@ inti geometri/CLI tetap Alir 3.7.1. Detail analisis, tata letak 40/230/36/
 | `lib/ff_alir.alir` | modul inti tunggal **dibangkitkan** oleh `scripts/gabung-inti.sh` (jangan edit manual) |
 | `lib/json/` | salinan pustaka JSON Alir v3.7.1 (MIT, `lib/json/LICENSE`) |
 | `lib/unsur/material.alir` | data material bersumber (diikutkan dalam gabungan inti) |
-| `bin/flowform` | peluncur CLI POSIX sh tipis |
-| `shell/flowformd.c` | cangkang HTTP lokal C11 (Fase 2) — dibangun ke `build/flowformd` |
-| `ui/` | UI web `index.html`, `style.css`, `app.js`, `data.json` (dibangkitkan), `vendor/three.module.min.js` (three.js r170, MIT) |
-| `native/` | aplikasi native CAD: `ffi_os.alir`, `ui_obsidian.alir`, `app.alir`, bridge `ffi_os.c`, font Inter & JetBrains Mono (OFL-1.1), `build.sh`, `tests/` |
+| `bin/flowform` | peluncur CLI POSIX sh tipis (`bangun`, `ukur`, `periksa`, `ekspor`, `mcp`, `agen`) |
 | `examples/` | `botol.alir`, `braket.alir` |
 | `skills/core/` | skill `geometri-sdf`, `material`, `desain-cetak` (CC0-1.0) + `skills/install.sh` |
-| `tests/` | unit core, e2e, fuzz, skills, `ui_api.py`, `ui_playwright.mjs`, `fixtures/` |
-| `scripts/` | gabung inti, audit lisensi, hash determinisme, bench, pembaca validasi ekspor, generator tabel MC, `gen-ui-data.py`, `bench.py` |
-| `docs/` | ADR 0001–0007, `KELAYAKAN.md`, `BENCH.md`, `KODE-GALAT.md`, `TOLERANSI.md`, `KETEBALAN.md`, `KELUARAN.md`, `ALIR-FEEDBACK.md`, `UI-REFERENSI.md`, `ui-konsep.jpg` |
 | `third_party/marching_cubes/` | sumber tabel MC (Cory Bloyd, domain publik) |
-| `third_party/stb/` | `stb_truetype.h` (Sean Barrett, MIT/Public Domain) |
-| `package.json` | dependensi pengembangan uji browser (Playwright), tidak dibundel |
+
+**Cangkang, web, native**
+
+| Path | Isi |
+|---|---|
+| `shell/` | `flowformd.c` (HTTP lokal) + `flowform_mcp.c` (MCP/agen), dibangun ke `build/flowformd` |
+| `web/` | UI web; lihat [`web/README.md`](web/README.md) |
+| `native/` | aplikasi native eksperimental; lihat [`native/README.md`](native/README.md) |
+
+**Uji, skrip, dokumen**
+
+| Path | Isi |
+|---|---|
+| `tests/` | `unit.sh`, `e2e.sh`, `fuzz.*`, `skills.sh`, `fixtures/` (inti); `tests/mcp/` (MCP/agen); `tests/web/` (UI web) |
+| `scripts/` | gabung inti, audit lisensi, hash determinisme, bench, pembaca validasi ekspor, generator tabel MC, `gen-web-data.py`, `cek-kontras.py` |
+| `docs/` | ADR 0001–0008, `KELAYAKAN.md`, `BENCH.md`, `KODE-GALAT.md`, `TOLERANSI.md`, `KETEBALAN.md`, `KELUARAN.md`, `KEAMANAN.md`, `ALIR-FEEDBACK.md`; indeks di [`docs/README.md`](docs/README.md) |
+| `.github/workflows/` | `ci.yml` (inti, web, MCP, bench) dan `native.yml` (hanya jalan bila `native/` berubah) |
+| `package.json` | dependensi pengembangan uji browser web (Playwright), tidak dibundel |
 
 ### Catatan arsitektur: mengapa inti satu berkas?
 
@@ -203,10 +193,10 @@ dikunci).
 
 - Kode aplikasi: **Apache-2.0** (`LICENSE`).
 - `lib/json/` dari Alir v3.7.1: **MIT** (`lib/json/LICENSE`, `lib/json/NOTICE`).
-- `ui/vendor/three.module.min.js` (three.js r170): **MIT** (`ui/vendor/LICENSE-three.txt`), disertakan lokal tanpa CDN.
+- `web/vendor/three.module.min.js` (three.js r170): **MIT** (`web/vendor/LICENSE-three.txt`), disertakan lokal tanpa CDN.
 - `third_party/marching_cubes/`: **domain publik** (Cory Bloyd; lihat berkas `LICENSE` di dalamnya).
-- `third_party/stb/stb_truetype.h`: **MIT / Public Domain** (Sean Barrett; `third_party/stb/LICENSE`).
-- `native/assets/fonts/`: **Inter** (Rasmus Andersson) & **JetBrains Mono** (JetBrains) — **SIL OFL-1.1** (`OFL-Inter.txt`, `OFL-JetBrainsMono.txt`).
+- `native/third_party/stb/stb_truetype.h`: **MIT / Public Domain** (Sean Barrett; `native/third_party/stb/LICENSE`).
+- `web/vendor/fonts/` dan `native/assets/fonts/`: **Inter** (Rasmus Andersson) & **JetBrains Mono** (JetBrains) — **SIL OFL-1.1** (`OFL-Inter.txt`, `OFL-JetBrainsMono.txt`), disertakan lokal di masing-masing aplikasi.
 - Data material: fakta numerik dengan sumber & lisensi per baris (CC-BY-SA-4.0, atribusi Wikipedia).
 - Skill `skills/core/`: **CC0-1.0**.
 - Audit otomatis: `make audit-lisensi` (ADR 0004).

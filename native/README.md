@@ -1,4 +1,11 @@
-# Flowform Native CAD (tahap awal)
+# Flowform Native CAD (eksperimen, tahap awal)
+
+> **Status:** kerangka eksperimental. Mesh 3D masih placeholder (lathe/torus di
+> bridge) dan belum memanggil inti Flowform; edit angka via keyboard dan ekspor
+> berkas belum ada. Antarmuka yang dipakai sehari-hari adalah UI web
+> ([`web/`](../web/README.md)). Folder ini mandiri: tidak berbagi kode, font,
+> maupun `third_party` dengan `web/`, dan CI-nya terpisah
+> (`.github/workflows/native.yml`, hanya jalan bila `native/` berubah).
 
 Aplikasi native CAD Flowform yang ditulis dalam **Alir murni** (`.alir`)
 dengan antarmuka **Obsidian CAD Workstation**. Tidak memakai ImGui, Raygui,
@@ -25,7 +32,7 @@ tetap memakai Alir 3.7.1.
 | `native/build.sh` | kompilasi Alir → C + bridge + link SDL2/GLES3/EGL |
 | `native/tests/unit_ui.alir` | 46 cek logika UI murni + input sintetis via headless |
 | `native/tests/smoke.sh` | build + headless + unit + render GL nyata via Xvfb (bila ada) |
-| `third_party/stb/` | `stb_truetype.h` (MIT/Public Domain) |
+| `native/third_party/stb/` | `stb_truetype.h` (MIT/Public Domain) |
 
 ## Arsitektur
 

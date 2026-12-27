@@ -18,9 +18,9 @@
      Copyright (c) 2026 manusiaeljj-oss); lisensi disertakan di
      `lib/json/LICENSE`. **[S]**
    - Tidak ada dependensi runtime lain di luar libc dan compiler Alir.
-   - `ui/vendor/three.module.min.js` — three.js r170 (MIT, Copyright
+   - `web/vendor/three.module.min.js` — three.js r170 (MIT, Copyright
      2010-2024 Three.js Authors), disertakan lokal tanpa CDN; lisensi di
-     `ui/vendor/LICENSE-three.txt` (dengan baris SPDX). **[S]**
+     `web/vendor/LICENSE-three.txt` (dengan baris SPDX). **[S]**
    - Playwright (Apache-2.0) hanya dependensi pengembangan untuk uji browser
      (`package.json`, `node_modules/` tidak di-commit dan tidak dibundel ke
      aplikasi).
@@ -49,3 +49,11 @@
 - Alir 3.7.1 sendiri berlisensi MIT dan diunduh sebagai toolchain build
   terpisah (tidak di-vendor ke repo ini) dengan SHA-256 terverifikasi.
 - Skill di `skills/core/` berlisensi CC0-1.0 (lihat `skills/core/LICENSE`).
+
+## Catatan 2026-12-27
+
+- `ui/` menjadi `web/`; `third_party/stb/` pindah ke `native/third_party/stb/`.
+- Font Inter dan JetBrains Mono (SIL OFL-1.1) disertakan lokal di
+  `web/vendor/fonts/` dan `native/assets/fonts/`. OFL hanya berlaku untuk
+  berkas font; `scripts/audit-lisensi.sh` memeriksa berkas `OFL-*.txt` di kedua
+  folder dan tetap menolak GPL/LGPL/AGPL.

@@ -96,3 +96,14 @@ disajikan cangkang C tipis.
 - Server single-threaded: satu permintaan berat pada satu waktu; UI
   menonaktifkan aksi saat sibuk.
 - Fase 3 (MCP) akan memakai batas jalur dan pola endpoint yang sama.
+
+## Catatan 2026-12-27 (pemisahan web/native)
+
+- Direktori `ui/` dipindah menjadi `web/`; tes web dipindah ke `tests/web/`
+  (`run.sh`, `api.py`, `playwright.mjs`, `playwright_agen.mjs`); generator data
+  menjadi `scripts/gen-web-data.py` (target `make web-data`).
+- `flowformd` memakai `--web DIR` (bawaan `<root>/web`); `--ui` tetap diterima
+  sebagai nama lama.
+- Font Inter dan JetBrains Mono disertakan lokal di `web/vendor/fonts/`
+  (SIL OFL-1.1); tautan Google Fonts dihapus. Direktori runtime
+  `.flowform/ui/` tidak berubah.

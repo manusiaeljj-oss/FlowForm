@@ -5,6 +5,28 @@
    tombol utama Generate Mesh. Semua pasangan teks/latar utama memenuhi
    WCAG AA (>= 4.5:1). */
 
+/* Font disertakan lokal (SIL OFL-1.1, lihat vendor/fonts/OFL-*.txt); tanpa CDN. */
+@font-face {
+  font-family: "Inter"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("./vendor/fonts/Inter-Regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Inter"; font-style: normal; font-weight: 500; font-display: swap;
+  src: url("./vendor/fonts/Inter-Medium.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Inter"; font-style: normal; font-weight: 600 700; font-display: swap;
+  src: url("./vendor/fonts/Inter-SemiBold.ttf") format("truetype");
+}
+@font-face {
+  font-family: "JetBrains Mono"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("./vendor/fonts/JetBrainsMono-Regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "JetBrains Mono"; font-style: normal; font-weight: 500 700; font-display: swap;
+  src: url("./vendor/fonts/JetBrainsMono-Medium.ttf") format("truetype");
+}
+
 :root {
   color-scheme: dark;
 

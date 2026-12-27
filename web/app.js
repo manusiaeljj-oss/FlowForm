@@ -2123,7 +2123,7 @@ async function muatDataStatis() {
     renderSkills(d.skill || []);
     renderMaterials(d.material || []);
   } catch (e) {
-    showError({ kode: 'E_DATA', pesan: 'Gagal memuat data.json', saran: 'Jalankan make ui-data.' });
+    showError({ kode: 'E_DATA', pesan: 'Gagal memuat data.json', saran: 'Jalankan make web-data.' });
   }
 }
 

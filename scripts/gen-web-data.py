@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bangkitkan ui/data.json dari data material + skill inti (Fase 2).
+"""Bangkitkan web/data.json dari data material + skill inti (Fase 2).
 
 Sumber:
 - lib/unsur/material.alir (baris data {"nama", kerapatan, "sumber", "lisensi"})
@@ -57,10 +57,10 @@ def main():
         "registry_status": "Rencana (Fase 7)",
     }
     if len(data["material"]) < 8 or len(data["skill"]) < 3:
-        raise SystemExit("gen-ui-data: data material/skill terlalu sedikit")
+        raise SystemExit("gen-web-data: data material/skill terlalu sedikit")
     teks = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
-    (ROOT / "ui" / "data.json").write_text(teks, encoding="utf-8")
-    print(f"gen-ui-data: tulis ui/data.json ({len(data['material'])} material, {len(data['skill'])} skill)")
+    (ROOT / "web" / "data.json").write_text(teks, encoding="utf-8")
+    print(f"gen-web-data: tulis web/data.json ({len(data['material'])} material, {len(data['skill'])} skill)")
 
 
 if __name__ == "__main__":

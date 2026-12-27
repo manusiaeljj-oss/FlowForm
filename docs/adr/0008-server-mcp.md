@@ -132,7 +132,7 @@ Rincian ada di `docs/KEAMANAN.md`; ringkas:
    yang tidak diawali direktori terlarang). Direktori terlarang:
    `.git`, `.github`, `.flowform`, `.toolchain`, `.cache`, `bin`, `build`,
    `docs`, `lib`, `native`, `scripts`, `shell`, `skills`, `src`, `tests`,
-   `third_party`, `node_modules`, `ui`; berkas akar terlarang: `Makefile`,
+   `third_party`, `node_modules`, `web`; berkas akar terlarang: `Makefile`,
    `ALIR_VERSION`, `LICENSE`, `package.json`, `package-lock.json`, `README.md`.
    `.flowform/` hanya ditulis server (log/riwayat/temp), tidak pernah oleh
    perangkat.

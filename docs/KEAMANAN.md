@@ -30,7 +30,7 @@ tidak menggantung/menghabiskan sumber daya), dan hasil desain pengguna.
    - `tulis_berkas` hanya boleh di `examples/` dan folder pengguna; direktori
      terlarang: `.git`, `.github`, `.flowform`, `.toolchain`, `.cache`, `bin`,
      `build`, `docs`, `lib`, `native`, `scripts`, `shell`, `skills`, `src`,
-     `tests`, `third_party`, `node_modules`, `ui`; berkas akar terlarang:
+     `tests`, `third_party`, `node_modules`, `web`; berkas akar terlarang:
      `Makefile`, `ALIR_VERSION`, `LICENSE`, `package.json`,
      `package-lock.json`, `README.md`. Untuk berkas baru, direktori induk
      harus ada, nyata (bukan symlink keluar), dan berada di dalam proyek.
