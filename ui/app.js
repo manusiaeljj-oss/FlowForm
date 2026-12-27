@@ -500,6 +500,9 @@ const PLUGIN = {
 // Registry modul Alir murni dari GET /api/modul (ADR 0005).
 const MODUL_MURNI = { data: null, galat: '' };
 
+// Filter panel Community plugins gaya Obsidian.
+const KOMUNITAS = { cari: '', filter: 'semua' };
+
 // Data unsur periodik (118 unsur, PubChem / NIH, domain publik).
 const UNSUR = { data: [], meta: null, peta: new Map(), terpilih: null, siap: false };
 
@@ -4081,37 +4084,91 @@ async function ubahStatusPlugin(id, aktifkan) {
     renderKomunitasUI();
   }
 }
+function ikonPlugin(p) {
+  const id = String((p && p.id) || '').toLowerCase();
+  const kat = (Array.isArray(p && p.kategori) ? p.kategori : []).map((k) => String(k).toLowerCase());
+  if (kat.includes('efek') || id.includes('listrik')) return 'i-zap';
+  if (kat.includes('simulasi') || id.includes('vortex')) return 'i-sim';
+  if (kat.includes('referensi') || id.includes('referensi')) return 'i-layers';
+  return 'i-community';
+}
+
+function pluginCocokCari(p, q) {
+  if (!q) return true;
+  const teks = [p.nama, p.id, p.penulis, p.deskripsi, ...(Array.isArray(p.kategori) ? p.kategori : []), ...(Array.isArray(p.izin) ? p.izin : [])]
+    .filter(Boolean).join(' ').toLowerCase();
+  return q.split(/\s+/).filter(Boolean).every((tok) => teks.includes(tok));
+}
+
 function renderKomunitasUI() {
   const ul = $('plugin-list');
   const daftar = registryDaftar();
+  const q = KOMUNITAS.cari.trim().toLowerCase();
+  const cocokCari = (p) => pluginCocokCari(p, q);
+  const nSemua = daftar.filter(cocokCari).length;
+  const nAktif = daftar.filter((p) => cocokCari(p) && pluginAktif(p.id)).length;
+  const nNon = nSemua - nAktif;
+  const nSemuaEl = $('plugin-filter-semua');
+  const nAktifEl = $('plugin-filter-aktif');
+  const nNonEl = $('plugin-filter-nonaktif');
+  if (nSemuaEl) nSemuaEl.textContent = String(nSemua);
+  if (nAktifEl) nAktifEl.textContent = String(nAktif);
+  if (nNonEl) nNonEl.textContent = String(nNon);
+  document.querySelectorAll('.komunitas-filter').forEach((b) => {
+    const aktif = (b.dataset.filter || 'semua') === KOMUNITAS.filter;
+    b.classList.toggle('aktif', aktif);
+    b.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+  });
+  const daftarTampil = daftar.filter((p) => {
+    if (!cocokCari(p)) return false;
+    const aktif = pluginAktif(p.id);
+    if (KOMUNITAS.filter === 'aktif') return aktif;
+    if (KOMUNITAS.filter === 'nonaktif') return !aktif;
+    return true;
+  });
+  const listCount = $('plugin-list-count');
+  if (listCount) listCount.textContent = `${daftarTampil.length}/${daftar.length}`;
   if (ul) {
     ul.innerHTML = '';
     if (!daftar.length) {
       const li = document.createElement('li');
-      li.className = 'referensi-kosong';
+      li.className = 'plugin-empty';
       li.textContent = 'Registry plugin belum tersedia. Jalankan make ui-data.';
       ul.appendChild(li);
+    } else if (!daftarTampil.length) {
+      const li = document.createElement('li');
+      li.className = 'plugin-empty';
+      li.textContent = q || KOMUNITAS.filter !== 'semua'
+        ? 'Tidak ada plugin yang cocok dengan pencarian/filter.'
+        : 'Belum ada plugin terpasang.';
+      ul.appendChild(li);
     }
-    for (const p of daftar) {
+    for (const p of daftarTampil) {
       const aktif = pluginAktif(p.id);
       const sibuk = !!PLUGIN.sibuk[p.id];
       const li = document.createElement('li');
       li.className = 'plugin-item' + (aktif ? ' on' : '');
+      li.dataset.pluginId = p.id || '';
+
+      const ikon = document.createElement('span');
+      ikon.className = 'plugin-icon' + (ikonPlugin(p) === 'i-zap' ? ' efek' : '');
+      ikon.appendChild(buatIkon(ikonPlugin(p)));
+
+      const utama = document.createElement('div');
+      utama.className = 'plugin-main';
       const head = document.createElement('div');
       head.className = 'plugin-head';
-      const kiri = document.createElement('div');
+      const idWrap = document.createElement('div');
+      idWrap.className = 'plugin-id';
       const nama = document.createElement('span');
       nama.className = 'plugin-name';
       nama.textContent = p.nama || p.id;
+      nama.title = p.nama || p.id;
       const meta = document.createElement('span');
       meta.className = 'plugin-meta';
-      const nSim = PLUGIN.simulasi.filter((x) => x.pluginId === p.id).length;
-      const nRef = PLUGIN.referensi.filter((x) => x.pluginId === p.id).length;
-      const nEfek = PLUGIN.efek.filter((x) => x.pluginId === p.id).length;
-      let teksMeta = `${p.versi || '—'} · ${p.penulis || '—'}`;
-      if (aktif) teksMeta += ` · ${nSim} simulasi · ${nRef} referensi · ${nEfek} efek`;
-      meta.textContent = teksMeta;
-      kiri.append(nama, meta);
+      meta.textContent = `${p.versi || '—'} · ${p.penulis || '—'}`;
+      idWrap.append(nama, meta);
+
       const tombol = document.createElement('button');
       tombol.type = 'button';
       tombol.className = 'plugin-toggle';
@@ -4122,27 +4179,50 @@ function renderKomunitasUI() {
       tombol.disabled = sibuk;
       if (sibuk) tombol.setAttribute('aria-busy', 'true');
       tombol.addEventListener('click', () => { ubahStatusPlugin(p.id, !pluginAktif(p.id)); });
-      head.append(kiri, tombol);
-      li.appendChild(head);
+      head.append(idWrap, tombol);
+      utama.appendChild(head);
+
+      const desc = document.createElement('p');
+      desc.className = 'plugin-desc';
+      desc.textContent = p.deskripsi || '';
+      utama.appendChild(desc);
+
+      const foot = document.createElement('div');
+      foot.className = 'plugin-foot';
       const badges = document.createElement('div');
       badges.className = 'plugin-badges';
       for (const kat of Array.isArray(p.kategori) ? p.kategori : []) {
         const b = document.createElement('span');
-        b.className = 'plugin-badge' + (String(kat).toLowerCase() === 'efek' ? ' listrik' : '');
+        const slug = String(kat).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        b.className = 'plugin-badge' + (slug ? ' ' + slug : '');
         b.textContent = String(kat);
         badges.appendChild(b);
       }
-      li.appendChild(badges);
-      const desc = document.createElement('p');
-      desc.className = 'plugin-desc';
-      desc.textContent = p.deskripsi || '';
-      li.appendChild(desc);
+      foot.appendChild(badges);
+      if (aktif) {
+        const nSim = PLUGIN.simulasi.filter((x) => x.pluginId === p.id).length;
+        const nRef = PLUGIN.referensi.filter((x) => x.pluginId === p.id).length;
+        const nEfek = PLUGIN.efek.filter((x) => x.pluginId === p.id).length;
+        const bagian = [];
+        if (nSim) bagian.push(`${nSim} simulasi`);
+        if (nRef) bagian.push(`${nRef} referensi`);
+        if (nEfek) bagian.push(`${nEfek} efek`);
+        if (bagian.length) {
+          const stats = document.createElement('span');
+          stats.className = 'plugin-stats';
+          stats.textContent = bagian.join(' · ');
+          foot.appendChild(stats);
+        }
+      }
+      utama.appendChild(foot);
+
       if (PLUGIN.galat[p.id]) {
         const err = document.createElement('p');
         err.className = 'plugin-error';
         err.textContent = `Gagal dimuat: ${PLUGIN.galat[p.id]}`;
-        li.appendChild(err);
+        utama.appendChild(err);
       }
+      li.append(ikon, utama);
       ul.appendChild(li);
     }
   }
@@ -4205,6 +4285,23 @@ function renderKomunitasUI() {
     }
   }
 }
+
+function pasangKomunitasUI() {
+  const cari = $('plugin-search');
+  if (cari) {
+    cari.addEventListener('input', () => {
+      KOMUNITAS.cari = cari.value || '';
+      renderKomunitasUI();
+    });
+  }
+  document.querySelectorAll('.komunitas-filter').forEach((b) => {
+    b.addEventListener('click', () => {
+      KOMUNITAS.filter = b.dataset.filter || 'semua';
+      renderKomunitasUI();
+    });
+  });
+}
+
 function ukuranModulRingkas(n) {
   const v = Number(n);
   if (!Number.isFinite(v) || v < 0) return '—';
@@ -4348,6 +4445,7 @@ async function init() {
   pasangTabKiri();
   pasangTabSeluler();
   pasangModeTampilan();
+  pasangKomunitasUI();
   pasangGrafNode();
   pasangSimulasiUI();
   pasangUnsurUI();

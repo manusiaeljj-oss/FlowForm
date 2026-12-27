@@ -188,12 +188,30 @@
 
           <section class="left-pane" id="pane-komunitas" role="tabpanel" aria-labelledby="tab-komunitas" hidden>
             <header class="pane-head">
-              <span class="pane-title"><svg class="icon pane-icon"><use href="#i-community"/></svg>Community</span>
+              <span class="pane-title"><svg class="icon pane-icon"><use href="#i-community"/></svg>Community plugins</span>
               <span id="komunitas-count" class="count"></span>
             </header>
             <div class="komunitas-panel">
-              <p class="panel-copy">Library plugin ala Obsidian. Plugin bisa menambah simulasi, referensi barang, dan efek graf. Kode komunitas berjalan di peramban — aktifkan hanya yang Anda percaya.</p>
-              <ul id="plugin-list" class="plugin-list"></ul>
+              <div class="komunitas-trust" role="note">
+                <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+                <span>Plugin berjalan lokal di peramban tanpa sandbox. Aktifkan hanya yang Anda percaya.</span>
+              </div>
+              <div class="komunitas-toolbar">
+                <label class="komunitas-search" for="plugin-search">
+                  <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+                  <input type="search" id="plugin-search" placeholder="Cari plugin…" autocomplete="off" aria-label="Cari plugin komunitas">
+                </label>
+                <div class="komunitas-filters" role="group" aria-label="Filter plugin komunitas">
+                  <button type="button" class="komunitas-filter aktif" data-filter="semua" aria-pressed="true" aria-label="Tampilkan semua plugin">Semua <span class="filter-n" id="plugin-filter-semua">0</span></button>
+                  <button type="button" class="komunitas-filter" data-filter="aktif" aria-pressed="false" aria-label="Tampilkan plugin aktif">Aktif <span class="filter-n" id="plugin-filter-aktif">0</span></button>
+                  <button type="button" class="komunitas-filter" data-filter="nonaktif" aria-pressed="false" aria-label="Tampilkan plugin nonaktif">Nonaktif <span class="filter-n" id="plugin-filter-nonaktif">0</span></button>
+                </div>
+              </div>
+              <div class="komunitas-subhead komunitas-subhead-first">
+                <span>Plugin Terpasang</span>
+                <span id="plugin-list-count" class="count"></span>
+              </div>
+              <ul id="plugin-list" class="plugin-list" aria-label="Daftar plugin komunitas"></ul>
               <div class="komunitas-subhead">
                 <span>Modul Alir Murni</span>
                 <span id="modul-count" class="count"></span>

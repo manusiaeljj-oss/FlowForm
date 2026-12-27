@@ -509,3 +509,23 @@ berlapis dihapus. Yang berlaku sekarang:
   `artifacts/native/frame-1280x800.png`. Batasan: tab native masih
   `botol.alir`/`braket.alir` dengan 9 parameter placeholder; `graf.alir`,
   `/api/modul` langsung, dan mesh STL inti belum ada di native.
+
+## Rev18 — Panel Community plugins gaya Obsidian
+
+- Panel Community (`#pane-komunitas`) dirombak mengikuti halaman Community
+  plugins Obsidian dalam batas Rich Obsidian Slate:
+  - Judul `Community plugins` + penghitung `2/4 aktif`.
+  - Notice kepercayaan berikon gembok: plugin lokal berjalan di peramban
+    tanpa sandbox.
+  - Toolbar pencarian `#plugin-search` (filter nama/id/penulis/deskripsi/
+    kategori/izin) dan segmented filter `Semua / Aktif / Nonaktif` dengan
+    jumlah dinamis; pencarian kosong menampilkan pesan `plugin-empty`.
+  - Baris plugin datar: ikon kategori 28px (efek/simulasi/referensi), nama,
+    versi · penulis, deskripsi, badge kategori, ringkasan aktivitas plugin,
+    dan switch `role="switch"` di kanan; hover `#202329`, tanpa kartu
+    bertumpuk.
+  - Modul Alir Murni dan Referensi Barang tetap di bawahnya dengan baris
+    datar konsisten; status `MURNI`/`ditolak` berbentuk badge.
+- Bukti: uji DOM jsdom lokal (filter Aktif/Nonaktif, pencarian, empty state,
+  toggle plugin, registry modul, referensi → graf) lulus; `sh tests/ui.sh`
+  lulus.

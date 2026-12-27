@@ -1727,34 +1727,117 @@ select:hover { border-color: #454545; background-color: #2E323B; }
 .ud-lebar { grid-column: 1 / -1; }
 .ud-sumber { margin: 12px 0 0; font-size: 9.5px; line-height: 1.5; color: var(--text-muted); }
 
-/* ---------- Community plugin + referensi barang ---------- */
-.komunitas-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 12px; }
+/* ---------- Community plugins gaya Obsidian ---------- */
+.komunitas-panel { display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 12px; min-width: 0; }
 .komunitas-panel .panel-copy { padding: 0 2px; margin: 0; }
-.plugin-list, .referensi-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
-.plugin-item { border: 0; border-bottom: 1px solid #262A31; border-radius: 0; background: transparent; padding: 8px 2px; display: flex; flex-direction: column; gap: 5px; }
+
+.komunitas-trust {
+  display: flex; align-items: flex-start; gap: 7px; min-width: 0;
+  padding: 7px 8px; background: #181A1E; border: 1px solid #2E323B;
+  border-left: 2px solid #A3A3A3; border-radius: 2px;
+  font-family: var(--font-sans); font-size: 10px; line-height: 1.45; color: var(--text-muted);
+}
+.komunitas-trust .icon { width: 12px; height: 12px; flex: none; margin-top: 1px; color: #A3A3A3; }
+
+.komunitas-toolbar { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.komunitas-search {
+  display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px;
+  background: #16171A; border: 1px solid #2E323B; border-radius: 3px;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.komunitas-search .icon { width: 13px; height: 13px; color: var(--text-muted); flex: none; }
+.komunitas-search input {
+  flex: 1 1 auto; min-width: 0; height: 24px; padding: 0; background: transparent;
+  border: 0; outline: none; color: #FFFFFF; font-family: var(--font-sans); font-size: 11.5px;
+}
+.komunitas-search input::placeholder { color: var(--text-faint); }
+.komunitas-search:focus-within { border-color: #A3A3A3; background: #1D1F23; }
+.komunitas-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+
+.komunitas-filters {
+  display: flex; align-items: center; gap: 2px; padding: 2px;
+  background: #16171A; border: 1px solid #2E323B; border-radius: 3px;
+}
+.komunitas-filter {
+  flex: 1 1 0; min-width: 0; height: 22px; display: inline-flex; align-items: center;
+  justify-content: center; gap: 4px; padding: 0 4px; background: transparent; border: 0;
+  border-radius: 2px; color: #A3A3A3; font-family: var(--font-sans); font-size: 10px;
+  font-weight: 500; white-space: nowrap; cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.komunitas-filter:hover { background: #25282E; color: #FFFFFF; }
+.komunitas-filter.aktif { background: #25282E; color: #FFFFFF; box-shadow: inset 0 0 0 1px #3A3F4A; }
+.filter-n { font-family: var(--font-mono); font-size: 9px; font-variant-numeric: tabular-nums; color: var(--text-faint); }
+.komunitas-filter.aktif .filter-n { color: #C9CDD4; }
+
+.plugin-list, .referensi-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.plugin-item {
+  display: flex; align-items: flex-start; gap: 9px; min-width: 0;
+  padding: 10px 4px 10px 2px; border: 0; border-bottom: 1px solid #262A31;
+  border-radius: 0; background: transparent;
+  transition: background-color 120ms ease;
+}
+.plugin-item:hover { background: #202329; }
 .plugin-item:last-child { border-bottom: 0; }
-.plugin-item.on { border-color: #262A31; background: transparent; }
-.plugin-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.plugin-name { display: block; font-size: 12px; font-weight: 600; color: #C9CDD4; line-height: 1.25; }
+.plugin-icon {
+  flex: none; width: 28px; height: 28px; display: grid; place-items: center;
+  background: #25282E; border: 1px solid #343943; border-radius: 4px; color: #C9CDD4;
+}
+.plugin-icon .icon { width: 14px; height: 14px; }
+.plugin-icon.efek { color: #FFFFFF; border-color: #4A505C; }
+.plugin-item.on .plugin-icon { background: #2A2E36; border-color: #5A606B; color: #FFFFFF; }
+.plugin-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.plugin-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
+.plugin-id { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.plugin-name {
+  display: block; font-family: var(--font-sans); font-size: 12px; font-weight: 600;
+  color: #C9CDD4; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .plugin-item.on .plugin-name { color: #FFFFFF; }
-.plugin-meta { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 9px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.plugin-meta {
+  display: block; font-family: var(--font-mono); font-size: 9px; color: var(--text-muted);
+  font-variant-numeric: tabular-nums; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.plugin-desc { margin: 0; font-family: var(--font-sans); font-size: 10.5px; line-height: 1.48; color: var(--text-muted); }
+.plugin-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; margin-top: 1px; }
 .plugin-badges { display: flex; flex-wrap: wrap; gap: 3px; }
-.plugin-badge { display: inline-flex; align-items: center; height: 16px; padding: 0 5px; background: #25282E; border: 1px solid #343943; border-radius: 2px; font-family: var(--font-sans); font-size: 8.5px; letter-spacing: 0.03em; text-transform: uppercase; color: #C9CDD4; }
-.plugin-badge.listrik { border-color: #4A505C; color: #FFFFFF; background: var(--electric-soft); }
-.plugin-desc { margin: 0; font-size: 10.5px; line-height: 1.45; color: var(--text-muted); }
-.plugin-error { margin: 0; font-size: 10px; line-height: 1.4; color: #FFC0C0; }
+.plugin-badge {
+  display: inline-flex; align-items: center; height: 16px; padding: 0 5px;
+  background: #25282E; border: 1px solid #343943; border-radius: 2px;
+  font-family: var(--font-sans); font-size: 8.5px; letter-spacing: 0.03em; text-transform: uppercase; color: #C9CDD4;
+}
+.plugin-badge.efek { border-color: #4A505C; color: #FFFFFF; background: #2A2E36; }
+.plugin-badge.referensi { color: #9AA1AD; }
+.plugin-stats { font-family: var(--font-mono); font-size: 8.5px; color: var(--text-faint); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.plugin-error { margin: 0; font-family: var(--font-sans); font-size: 10px; line-height: 1.4; color: #FFC0C0; }
+.plugin-empty { padding: 12px 4px; font-family: var(--font-sans); font-size: 10.5px; line-height: 1.45; color: var(--text-muted); }
 .plugin-toggle {
-  flex: none; position: relative; width: 30px; height: 17px; margin-top: 1px; padding: 0;
+  flex: none; position: relative; width: 34px; height: 18px; margin-top: 2px; padding: 0;
   background: #16171A; border: 1px solid #3A3F4A; border-radius: 999px; cursor: pointer;
 }
-.plugin-toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: #9AA1AD; transition: transform 120ms ease, background-color 120ms ease; }
+.plugin-toggle::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px;
+  border-radius: 50%; background: #9AA1AD; transition: transform 120ms ease, background-color 120ms ease;
+}
 .plugin-toggle[aria-checked="true"] { background: #25282E; border-color: #A3A3A3; }
-.plugin-toggle[aria-checked="true"]::after { transform: translateX(13px); background: #FFFFFF; }
+.plugin-toggle[aria-checked="true"]::after { transform: translateX(16px); background: #FFFFFF; }
 .plugin-toggle:focus-visible { outline: 1px solid #F4F5F7; outline-offset: 2px; }
 .plugin-toggle:disabled { opacity: 0.5; cursor: wait; }
 
-.komunitas-subhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; padding: 8px 2px 0; border-top: 1px solid #2E323B; font-family: var(--font-sans); font-size: 9.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-header); }
-.ref-item { border: 0; border-bottom: 1px solid #262A31; border-radius: 0; background: transparent; padding: 8px 2px; display: flex; flex-direction: column; gap: 4px; }
+.komunitas-subhead {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 2px; padding: 10px 2px 0; border-top: 1px solid #2E323B;
+  font-family: var(--font-sans); font-size: 9.5px; font-weight: 600;
+  letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-header);
+}
+.komunitas-subhead-first { margin-top: 0; padding-top: 2px; border-top: 0; }
+
+.ref-item {
+  border: 0; border-bottom: 1px solid #262A31; border-radius: 0; background: transparent;
+  padding: 9px 4px 9px 2px; display: flex; flex-direction: column; gap: 4px;
+  transition: background-color 120ms ease;
+}
+.ref-item:hover { background: #202329; }
 .ref-item:last-child { border-bottom: 0; }
 .ref-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .ref-nama { font-size: 11.5px; font-weight: 600; color: #F4F5F7; }
@@ -1765,18 +1848,31 @@ select:hover { border-color: #454545; background-color: #2E323B; }
 .ref-add { align-self: flex-start; margin-top: 2px; height: 24px; padding: 0 7px; font-size: 10.5px; }
 .referensi-kosong { padding: 8px; border: 1px dashed #343943; border-radius: 3px; font-size: 10.5px; line-height: 1.4; color: var(--text-muted); }
 
-/* Registry modul Alir murni — daftar datar berpemisah 1px */
+/* Registry modul Alir murni — baris datar berpemisah 1px */
 .modul-list { display: flex; flex-direction: column; min-width: 0; }
-.modul-item { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 6px 2px 7px; }
+.modul-item {
+  display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  padding: 9px 4px 9px 2px; transition: background-color 120ms ease;
+}
+.modul-item:hover { background: #202329; }
 .modul-item + .modul-item { border-top: 1px solid #262A31; }
-.modul-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.modul-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .modul-nama { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-sans); font-size: 11.5px; font-weight: 600; color: #F4F5F7; }
-.modul-status { flex: none; font-family: var(--font-sans); font-size: 8.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ok-text); }
-.modul-status.ditolak { color: var(--danger-text); }
+.modul-status {
+  flex: none; display: inline-flex; align-items: center; height: 16px; padding: 0 5px;
+  border: 1px solid #35543F; border-radius: 2px; background: #1B2921;
+  font-family: var(--font-sans); font-size: 8px; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--ok-text);
+}
+.modul-status.ditolak { border-color: #5E2E34; background: #2A171A; color: var(--danger-text); }
 .modul-meta { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.modul-hash { font-family: var(--font-mono); font-size: 9px; line-height: 1.4; color: var(--text-faint); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; word-break: break-all; }
+.modul-hash {
+  margin-top: 1px; padding-left: 7px; border-left: 1px solid #262A31;
+  font-family: var(--font-mono); font-size: 9px; line-height: 1.4; color: var(--text-faint);
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere; word-break: break-all;
+}
 .modul-alasan { font-family: var(--font-sans); font-size: 10px; line-height: 1.4; color: var(--danger-text); overflow-wrap: anywhere; }
-.modul-kosong { padding: 7px 2px 2px; font-family: var(--font-sans); font-size: 10.5px; line-height: 1.45; color: var(--text-muted); }
+.modul-kosong { padding: 7px 4px 2px; font-family: var(--font-sans); font-size: 10.5px; line-height: 1.45; color: var(--text-muted); }
 .modul-kosong.error { color: var(--danger-text); }
 
 @media (max-width: 900px) {
