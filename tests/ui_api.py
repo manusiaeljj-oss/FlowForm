@@ -95,6 +95,12 @@ def main():
         assert st == 200 and b"<title>Flowform" in raw and b"Parametric Inspector" in raw, (st, raw[:100])
         st, hdr, raw = req(base, "GET", "/style.css")
         assert st == 200 and b"--accent" in raw
+        assert b"fonts/Inter-Regular.ttf" in raw and b"fonts/JetBrainsMono-Regular.ttf" in raw, "style.css harus memuat font lokal"
+        assert b"fonts.googleapis.com" not in req(base, "GET", "/")[2], "index.html tidak boleh memuat Google Fonts"
+        for font_name in ("Inter-Regular.ttf", "Inter-SemiBold.ttf", "JetBrainsMono-Regular.ttf"):
+            st, hdr, raw = req(base, "GET", "/fonts/" + font_name)
+            assert st == 200 and len(raw) > 100000, (font_name, st, len(raw))
+            assert "font/ttf" in hdr.get("Content-Type", "").lower(), (font_name, hdr.get("Content-Type"))
         st, hdr, raw = req(base, "GET", "/app.js")
         assert st == 200 and b"three.module.min.js" in raw and b"/api/graf" in raw
         assert b"./sim-inti.js" in raw and b"langkahPartikel" in raw, "app.js harus memakai ui/sim-inti.js"

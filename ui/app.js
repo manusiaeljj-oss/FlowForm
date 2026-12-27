@@ -497,6 +497,9 @@ const PLUGIN = {
   memuat: {},
 };
 
+// Registry modul Alir murni dari GET /api/modul (ADR 0005).
+const MODUL_MURNI = { data: null, galat: '' };
+
 // Data unsur periodik (118 unsur, PubChem / NIH, domain publik).
 const UNSUR = { data: [], meta: null, peta: new Map(), terpilih: null, siap: false };
 
@@ -2756,9 +2759,12 @@ function renderGraf() {
   const defs = svgBuat('defs');
   const pat = svgBuat('pattern', { id: 'graph-grid-pat', width: 20, height: 20, patternUnits: 'userSpaceOnUse' });
   pat.appendChild(svgBuat('path', { d: 'M 20 0 L 0 0 0 20', class: 'graph-grid', fill: 'none' }));
-  defs.appendChild(pat);
+  const patMayor = svgBuat('pattern', { id: 'graph-grid-mayor-pat', width: 100, height: 100, patternUnits: 'userSpaceOnUse' });
+  patMayor.appendChild(svgBuat('path', { d: 'M 100 0 L 0 0 0 100', class: 'graph-grid-mayor', fill: 'none' }));
+  defs.append(pat, patMayor);
   svg.appendChild(defs);
   svg.appendChild(svgBuat('rect', { width: 920, height: 540, fill: 'url(#graph-grid-pat)' }));
+  svg.appendChild(svgBuat('rect', { width: 920, height: 540, fill: 'url(#graph-grid-mayor-pat)' }));
 
   for (const e of GRAF.edges) {
     const a = nodeGraf(e.from), b = nodeGraf(e.to);
@@ -4199,6 +4205,102 @@ function renderKomunitasUI() {
     }
   }
 }
+function ukuranModulRingkas(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v) || v < 0) return '—';
+  if (v < 1024) return `${v} B`;
+  if (v < 1024 * 1024) return `${(v / 1024).toLocaleString('id-ID', { maximumFractionDigits: 1 })} KB`;
+  return `${(v / (1024 * 1024)).toLocaleString('id-ID', { maximumFractionDigits: 2 })} MB`;
+}
+
+function renderModulMurni() {
+  const box = $('modul-list');
+  if (!box) return;
+  box.innerHTML = '';
+  const hitung = $('modul-count');
+  const data = MODUL_MURNI.data;
+  if (!data) {
+    if (hitung) hitung.textContent = MODUL_MURNI.galat ? 'galat' : 'memuat…';
+    const el = document.createElement('div');
+    el.className = 'modul-kosong' + (MODUL_MURNI.galat ? ' error' : '');
+    el.textContent = MODUL_MURNI.galat
+      ? `Registry modul tidak tersedia: ${MODUL_MURNI.galat}`
+      : 'Memeriksa modul Alir murni…';
+    box.appendChild(el);
+    return;
+  }
+  const modul = Array.isArray(data.modul) ? data.modul : [];
+  const ditolak = Array.isArray(data.ditolak) ? data.ditolak : [];
+  if (hitung) hitung.textContent = `${modul.length} lolos · ${ditolak.length} ditolak`;
+  if (!modul.length && !ditolak.length) {
+    const el = document.createElement('div');
+    el.className = 'modul-kosong';
+    el.textContent = 'Belum ada modul Alir murni di folder modul/.';
+    box.appendChild(el);
+    return;
+  }
+  for (const m of modul) {
+    const item = document.createElement('div');
+    item.className = 'modul-item';
+    const head = document.createElement('div');
+    head.className = 'modul-head';
+    const nama = document.createElement('strong');
+    nama.className = 'modul-nama';
+    nama.textContent = String(m.nama || m.berkas || 'modul');
+    const status = document.createElement('span');
+    status.className = 'modul-status';
+    status.textContent = 'murni';
+    head.append(nama, status);
+    const meta = document.createElement('span');
+    meta.className = 'modul-meta';
+    meta.textContent = `${m.berkas || 'modul/'} · ${ukuranModulRingkas(m.ukuran)}`;
+    const hash = document.createElement('code');
+    hash.className = 'modul-hash';
+    hash.textContent = String(m.hash || '—');
+    hash.title = `SHA-256 ${m.hash || ''}`;
+    item.append(head, meta, hash);
+    box.appendChild(item);
+  }
+  for (const d of ditolak) {
+    const item = document.createElement('div');
+    item.className = 'modul-item ditolak';
+    const head = document.createElement('div');
+    head.className = 'modul-head';
+    const nama = document.createElement('strong');
+    nama.className = 'modul-nama';
+    nama.textContent = String(d.berkas || 'berkas');
+    const status = document.createElement('span');
+    status.className = 'modul-status ditolak';
+    status.textContent = 'ditolak';
+    head.append(nama, status);
+    const alasan = document.createElement('span');
+    alasan.className = 'modul-alasan';
+    const bagian = [String(d.alasan || 'tidak lolos penyaring murni')];
+    if (d.token) bagian.push(`token ${d.token}`);
+    if (Number(d.baris) > 0) bagian.push(`baris ${d.baris}`);
+    alasan.textContent = bagian.join(' · ');
+    item.append(head, alasan);
+    box.appendChild(item);
+  }
+}
+
+async function muatModulMurni() {
+  MODUL_MURNI.data = null;
+  MODUL_MURNI.galat = '';
+  renderModulMurni();
+  try {
+    const j = pastikanOk(await apiGet('/api/modul'));
+    MODUL_MURNI.data = {
+      modul: Array.isArray(j.modul) ? j.modul : [],
+      ditolak: Array.isArray(j.ditolak) ? j.ditolak : [],
+    };
+  } catch (e) {
+    MODUL_MURNI.data = null;
+    MODUL_MURNI.galat = e && e.message ? e.message : String(e);
+  }
+  renderModulMurni();
+}
+
 async function muatRegistry(reg) {
   PLUGIN.registry = (reg && typeof reg === 'object') ? reg : { versi: '', plugin: [] };
   PLUGIN.aktif = {};
@@ -4259,6 +4361,7 @@ async function init() {
   $('resolusi').addEventListener('change', () => { if (!app.sibuk && app.desain) aksiGenerate(); });
 
   await muatDataStatis();
+  await muatModulMurni();
   try {
     const proyek = pastikanOk(await apiGet('/api/proyek'));
     app.daftarDesain = proyek.desain || [];
@@ -4281,6 +4384,7 @@ async function init() {
     graf: GRAF,
     sim: SIM,
     plugin: PLUGIN,
+    modulMurni: MODUL_MURNI,
     unsur: UNSUR,
     buatKodeAlirGraf,
     imporTeksGraf,

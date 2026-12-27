@@ -1461,6 +1461,9 @@ static void sajikan_berkas_ui(int fd, const char *ui_root_real, const char *rel)
     else if (berakhir_dengan(rp, ".png")) ct = "image/png";
     else if (berakhir_dengan(rp, ".jpg") || berakhir_dengan(rp, ".jpeg")) ct = "image/jpeg";
     else if (berakhir_dengan(rp, ".ico")) ct = "image/x-icon";
+    else if (berakhir_dengan(rp, ".ttf")) ct = "font/ttf";
+    else if (berakhir_dengan(rp, ".woff2")) ct = "font/woff2";
+    else if (berakhir_dengan(rp, ".woff")) ct = "font/woff";
     kirim_respons(fd, 200, "OK", ct, NULL, data, n);
     free(data);
 }

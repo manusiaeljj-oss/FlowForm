@@ -432,8 +432,9 @@ berlapis dihapus. Yang berlaku sekarang:
 - **Registry modul Alir murni**: `GET /api/modul` menampilkan modul
   `modul/*.alir` yang lolos penyaring leksikal bersama ADR 0005
   (`shell/flowform_murni.c`), menolak symlink/berkas kotor dengan token +
-  baris; bukan sandbox. Tidak ada perubahan visual panel Community (plugin JS
-  tetap lokal, tanpa registry daring).
+  baris; bukan sandbox. Tidak ada perubahan visual panel Community pada Rev15
+  (plugin JS tetap lokal, tanpa registry daring; daftar modul murni ditambahkan
+  di Rev16).
 - **Batasan visual dipertahankan**: viewport `#16171A`, panel `#1D1F23`,
   header/input `#25282E`, border `#2E323B`, aksen `#F4F5F7`; tanpa kartu di
   dalam kartu, tanpa border menyala, tanpa overlay tengah layar (status sibuk
@@ -444,3 +445,41 @@ berlapis dihapus. Yang berlaku sekarang:
   `node scripts/bench-partikel.mjs`, uji DOM lokal jsdom (auto-apply node →
   scratch → inspector → mesh; slider → node). Verifikasi WebGL/dinamis di
   peramban nyata tetap di luar lingkungan pengembangan ini.
+
+## Rev16 — Rich Obsidian Slate, CAD Studio Viewport, registry modul di UI
+
+- **Palet & elevasi**: kanvas `#16171A`, sidebar/inspector `#1D1F23`,
+  header/tab/input aktif `#25282E`, garis pemisah flat `1px solid #2E323B`.
+  State aktif Ribbon, tab dokumen, tombol kamera `.viewport-toolbar`
+  (`aria-pressed`), `.view-btn`, dan switch mode memakai teks/ikon
+  `#A3A3A3` → `#FFFFFF` dengan indikator datar (bar 2px / garis bawah 2px),
+  tanpa glow atau gradien neon.
+- **Tipografi lokal**: `Inter` (400/500/600) dan `JetBrains Mono`
+  (400/500/600) disajikan dari `ui/fonts/` (salinan TTF + lisensi OFL dari
+  `native/assets/fonts/`); tidak ada lagi tautan Google Fonts. Body memakai
+  Inter dengan anti-aliasing grayscale, sedangkan angka, satuan, HUD, kode,
+  dan label teknis memakai JetBrains Mono dengan `font-variant-numeric:
+  tabular-nums`.
+- **Viewport CAD Studio**: `computeVertexNormals()` + `MeshPhysicalMaterial`
+  per bahan (PET `clearcoat 0.80`, `roughness 0.22`), environment PMREM
+  prosedural, HemisphereLight + key/fill/rim light (rim putih tajam dari
+  belakang-kiri), grid lantai dua lapis 2mm `#24272E` / 10mm `#353942`
+  dengan fade radial serta sumbu X `#EF4444` / Z `#3B82F6` tipis.
+- **Status bar**: indikator loading "Membangun mesh" tetap hanya di
+  `#build-info` (status bar bawah, teks putih saat `.is-loading`); tidak ada
+  overlay tengah layar. Label status memakai Inter, nilai numerik/berkas
+  memakai JetBrains Mono tabular.
+- **Graf Node**: grid SVG minor/mayor, node `#25282E`/tepi `#3A3F4A`,
+  seleksi `#FFFFFF`, port/edge abu terang, tombol pressed putih; efek busur
+  listrik memakai palet netral putih (`--electric` `#A3A3A3`,
+  `--electric-hot` `#FFFFFF`) tanpa glow biru neon.
+- **Community & modul murni**: panel Community kini memuat registry
+  **Modul Alir Murni** dari `GET /api/modul` (nama, berkas, ukuran, SHA-256,
+  serta daftar `ditolak` berisi token + baris) dengan rendering DOM
+  `textContent` aman. Daftar plugin/referensi/modul diratakan menjadi baris
+  berpemisah 1px (tanpa kartu di dalam kartu), switch plugin memakai state
+  aktif netral putih.
+- **Bukti**: `tests/ui_api.py` memeriksa `/api/modul`, MIME `font/ttf`
+  untuk `ui/fonts/*`, dan tidak adanya Google Fonts; `sh tests/ui.sh`,
+  `node tests/sim_inti.mjs`, uji DOM jsdom lokal (termasuk panel modul)
+  dijalankan ulang. Verifikasi WebGL/Playwright tetap perlu peramban nyata.

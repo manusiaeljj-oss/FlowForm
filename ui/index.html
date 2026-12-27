@@ -5,9 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Flowform — studio desain parametrik</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preload" href="./fonts/Inter-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="./fonts/JetBrainsMono-Regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body data-sibuk="0" data-hz-theme="dark" data-hz-density="compact">
@@ -195,6 +194,11 @@
             <div class="komunitas-panel">
               <p class="panel-copy">Library plugin ala Obsidian. Plugin bisa menambah simulasi, referensi barang, dan efek graf. Kode komunitas berjalan di peramban — aktifkan hanya yang Anda percaya.</p>
               <ul id="plugin-list" class="plugin-list"></ul>
+              <div class="komunitas-subhead">
+                <span>Modul Alir Murni</span>
+                <span id="modul-count" class="count"></span>
+              </div>
+              <div id="modul-list" class="modul-list" role="region" aria-label="Registry modul Alir murni" aria-live="polite"></div>
               <div class="komunitas-subhead">
                 <span>Referensi Barang</span>
                 <span id="referensi-count" class="count"></span>
