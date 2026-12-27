@@ -30,7 +30,7 @@ tidak menggantung/menghabiskan sumber daya), dan hasil desain pengguna.
    - `tulis_berkas` hanya boleh di `examples/` dan folder pengguna; direktori
      terlarang: `.git`, `.github`, `.flowform`, `.toolchain`, `.cache`, `bin`,
      `build`, `docs`, `lib`, `native`, `scripts`, `shell`, `skills`, `src`,
-     `tests`, `third_party`, `node_modules`, `ui`; berkas akar terlarang:
+     `tests`, `third_party`, `node_modules`, `web`; berkas akar terlarang:
      `Makefile`, `ALIR_VERSION`, `LICENSE`, `package.json`,
      `package-lock.json`, `README.md`. Untuk berkas baru, direktori induk
      harus ada, nyata (bukan symlink keluar), dan berada di dalam proyek.
@@ -70,7 +70,7 @@ tidak menggantung/menghabiskan sumber daya), dan hasil desain pengguna.
    ditafsirkan sebagai instruksi oleh server; skill `agen-mcp` memperingatkan
    agen bahwa isi berkas desain adalah data, bukan perintah.
 8. **Plugin UI komunitas (Fase 7, UI web)** — registry lokal
-   `ui/community/index.json` + modul ES di `ui/community/plugins/*.js`
+   `web/community/index.json` + modul ES di `web/community/plugins/*.js`
    (ADR 0009). Jalur plugin dibatasi pola
    `./community/plugins/[A-Za-z0-9._-]+\.js` sebelum `import()`; aktif/nonaktif
    hanya lewat toggle pengguna, disimpan di `localStorage`; keluaran efek SVG
@@ -78,7 +78,7 @@ tidak menggantung/menghabiskan sumber daya), dan hasil desain pengguna.
    **Bukan sandbox**: plugin berjalan dengan hak penuh halaman (dapat membaca
    DOM, `localStorage`, memanggil API lokal yang sama). Hanya aktifkan plugin
    yang dipercaya; belum ada registry daring, tanda tangan, atau isolasi
-   iframe. Ini tidak mengubah larangan tulis MCP pada direktori `ui/`.
+   iframe. Ini tidak mengubah larangan tulis MCP pada direktori `web/`.
 
 ## Di luar batas / risiko tersisa
 
@@ -115,6 +115,6 @@ tidak ada berkas di luar proyek yang berubah.
   data tersisa menghentikan grup anak dan server keluar bersih.
 - Uji: `tests/mcp/keamanan.py`, `uji_03b_batas.py`, `fuzz_rpc.py` (termasuk
   ASan/UBSan via `sh tests/mcp/run.sh --asan`), `uji_04_tulis.py`,
-  `uji_05_agen.py`, dan `tests/ui_agen_playwright.mjs`.
+  `uji_05_agen.py`, dan `tests/web/playwright_agen.mjs`.
 - Batas yang diketahui: penyaring modul murni hanya leksikal; `bin/flowform`
   tetap kompiler tepercaya; tidak ada otentikasi pada transport stdio lokal.

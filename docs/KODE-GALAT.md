@@ -75,7 +75,7 @@ atau berkas > 1 MiB, `500` galat internal/tulis. Respons sukses dari
 | `E_TULIS` / `E_INTERNAL` | gagal menulis/menjalankan CLI inti | periksa izin dan log server |
 
 Galat domain dari inti (mis. `E_KOMPILASI`, `E_MESH_TERBUKA`) diteruskan apa
-adanya. Uji: `tests/ui_api.py`.
+adanya. Uji: `tests/web/api.py`.
 
 ## Kode galat MCP & agen (Fase 3)
 

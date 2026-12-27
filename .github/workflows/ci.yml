@@ -1,4 +1,5 @@
 name: ci
+# Aplikasi native punya workflow sendiri: .github/workflows/native.yml
 
 on:
   push:
@@ -25,9 +26,9 @@ jobs:
           sh scripts/gabung-inti.sh --check
           python3 scripts/gen_mc_tables.py
           git diff --exit-code -- lib/src/40_mc_tabel.alir
-          make ui-data
-          git diff --exit-code -- ui/data.json
-      - name: Uji inti + e2e + skills + UI API
+          make web-data
+          git diff --exit-code -- web/data.json
+      - name: Uji inti + e2e + skills + web API
         run: make test CC=${{ matrix.cc }}
       - name: Fuzz berkas desain
         run: make test-fuzz CC=${{ matrix.cc }}
@@ -54,7 +55,7 @@ jobs:
           cat artifacts/hash-clang/hash-clang.txt
           diff -u artifacts/hash-gcc/hash-gcc.txt artifacts/hash-clang/hash-clang.txt
 
-  ui-browser:
+  web-browser:
     needs: uji
     runs-on: ubuntu-latest
     steps:
@@ -71,43 +72,21 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Bangun cangkang HTTP dan data UI
-        run: make shell ui-data
+      - name: Bangun cangkang HTTP dan data web
+        run: make web
       - name: Uji browser headless (Playwright/Chromium)
         env:
           UI_REQUIRE_PLAYWRIGHT: '1'
-        run: node tests/ui_playwright.mjs
+        run: node tests/web/playwright.mjs
       - name: Uji panel Aktivitas Agen (Playwright)
         env:
           UI_REQUIRE_PLAYWRIGHT: '1'
-        run: node tests/ui_agen_playwright.mjs
-      - name: Simpan artefak UI (tangkapan layar docs/screens/ + waktu bangun ulang)
+        run: node tests/web/playwright_agen.mjs
+      - name: Simpan artefak web (tangkapan layar docs/screens/ + waktu bangun ulang)
         uses: actions/upload-artifact@v4
         with:
           name: docs-screens
           path: docs/screens/
-
-  native:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.x'
-      - name: Toolchain Alir terkunci (SHA-256)
-        run: make toolchain CC=gcc
-      - name: Pasang dependensi native (SDL2, GLES3/EGL, Xvfb)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libsdl2-dev libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri xvfb || \
-            sudo apt-get install -y libsdl2-dev libegl-dev libgles-dev libgl1-mesa-dri xvfb
-      - name: Build + uji native (headless, unit UI, render GLES3 via Xvfb)
-        run: FLOWFORM_XVFB=1 sh native/tests/smoke.sh
-      - name: Simpan artefak native (tangkapan layar + log unit)
-        uses: actions/upload-artifact@v4
-        with:
-          name: native-screens
-          path: artifacts/native/
 
   bench:
     needs: uji
@@ -133,7 +112,7 @@ jobs:
           python-version: '3.x'
       - name: Toolchain Alir terkunci (SHA-256)
         run: make toolchain CC=gcc
-      - name: Bangun cangkang HTTP/MCP dan data UI
-        run: make shell ui-data
+      - name: Bangun cangkang HTTP/MCP dan data web
+        run: make web
       - name: Uji MCP (klien tiruan, keamanan, fuzz JSON-RPC)
         run: sh tests/mcp/run.sh

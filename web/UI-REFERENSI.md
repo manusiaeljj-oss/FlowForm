@@ -1,7 +1,7 @@
 # Referensi dan keputusan desain UI (Fase 2, revisi)
 
 Dokumen ini mencatat acuan visual yang dipakai saat merombak UI Flowform
-(`ui/`) agar tidak terasa seperti templat dashboard generik.
+(`web/`) agar tidak terasa seperti templat dashboard generik.
 
 ## Acuan utama
 
@@ -16,7 +16,7 @@ Dokumen ini mencatat acuan visual yang dipakai saat merombak UI Flowform
 
 ## Keputusan visual
 
-- **Palet** (token di `ui/style.css`): latar `#0b1017` / permukaan `#0f151d`,
+- **Palet** (token di `web/style.css`): latar `#0b1017` / permukaan `#0f151d`,
   garis `rgba(158,181,212,.10)`, teks utama `#e8eef7`, teks sekunder
   `#a8b7ca`; aksen sinyal hijau `#4ede96` (status/aksi utama), biru
   `#8ab8ff` (seleksi/fokus/slider), kuning `#f0c36b` (peringatan), merah
@@ -31,7 +31,7 @@ Dokumen ini mencatat acuan visual yang dipakai saat merombak UI Flowform
 - **Kontras (WCAG AA)**: token teks `--text-primary #edf3fb` (~15,5:1),
   `--text-secondary #b6c5d8` (~9,9:1), `--text-muted #94a6bc` (~7,0:1),
   `--text-faint #8295ad` (~5,7:1) terhadap permukaan `#131b25`; diperiksa
-  otomatis oleh `scripts/cek-kontras.py` (dipanggil `tests/ui.sh`).
+  otomatis oleh `scripts/cek-kontras.py` (dipanggil `tests/web/run.sh`).
 - **Struktur**: satu bidang kerja kontinu dengan garis pemisah tipis, bukan
   tumpukan kartu bulat identik. Top bar berisi merek, tab berkas ala editor
   (`.alir`), segmented Real Physics/Artistic, pemilih resolusi, Generate
@@ -42,7 +42,7 @@ Dokumen ini mencatat acuan visual yang dipakai saat merombak UI Flowform
   kaca gelap tipis di kanan atas; toolbar ikon (paskan tampilan, wireframe,
   putar otomatis) di kiri atas; gizmo sumbu X/Y/Z SVG yang berputar mengikuti
   kamera di kiri bawah.
-- **Ikon**: sprite SVG garis buatan sendiri di `ui/index.html` (tanpa emoji,
+- **Ikon**: sprite SVG garis buatan sendiri di `web/index.html` (tanpa emoji,
   tanpa pustaka ikon eksternal).
 - **Slider**: track 4px dengan isi progres, thumb bulat kontras, nilai dalam
   pil monospace, batas min/maks di bawah; fokus keyboard terlihat.
@@ -151,7 +151,7 @@ Perombakan tampilan menyeluruh (setelah rev3) mengikuti arahan desain:
   lagi abu-abu datar; bayangan lembut tetap aktif. Penggaris mm, label
   dimensi, gizmo RGB, tombol tampilan baku tetap ada.
 - **Responsif**: diuji ulang 1280×800, 2800×1840, 800×1280, 390×844 oleh
-  `tests/ui_playwright.mjs`; temuan overflow/teks terpotong/gulat konsol
+  `tests/web/playwright.mjs`; temuan overflow/teks terpotong/gulat konsol
   harus nol.
 
 ## Rev5 — Obsidian CAD Workstation (menggantikan rev4)
@@ -186,16 +186,19 @@ berlapis dihapus. Yang berlaku sekarang:
 - **Responsif**: desktop 1280×800 & 2800×1840 memakai grid 4 kolom; tablet
   800×1280 menumpuk viewport di atas dengan sidebar & inspector berdampingan;
   ponsel 390×844 memakai tab bawah (Inspector / Berkas & bahan) dengan satu
-  panel aktif. Semua diuji `tests/ui_playwright.mjs` (nol overflow, nol teks
+  panel aktif. Semua diuji `tests/web/playwright.mjs` (nol overflow, nol teks
   terpotong tanpa tooltip, nol galat konsol, kontras WCAG AA lolos).
 
 ## Rev6 — Sistem Tipografi Inter + JetBrains Mono
 
-- **Google Fonts**: `Inter` (400/500/600) untuk seluruh UI (`--font-sans:
-  "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`) dan
-  `JetBrains Mono` (400/500/600) untuk angka/kode teknis (`--font-mono:
-  "JetBrains Mono", "Fira Code", monospace`), dimuat di `<head>` dengan
-  `preconnect`.
+- **Font lokal (tanpa CDN)**: `Inter` (400/500/600) untuk seluruh UI
+  (`--font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI",
+  sans-serif`) dan `JetBrains Mono` (400/500) untuk angka/kode teknis
+  (`--font-mono: "JetBrains Mono", "Fira Code", monospace`). Berkas `.ttf`
+  (SIL OFL-1.1) ada di `web/vendor/fonts/` dan dimuat lewat `@font-face` di
+  `web/style.css`. Sebelumnya dimuat dari Google Fonts; diganti pada
+  2026-12-27 agar UI jalan offline dan tidak membocorkan permintaan ke
+  pihak ketiga.
 - **Pemakaian ketat**: sidebar Explorer, tab dokumen, breadcrumb, judul
   seksi/grup, nama parameter, nama bahan/skill, tombol, dan teks bantuan
   memakai Inter. Monospace hanya untuk nilai angka parameter (`12.5px`,
@@ -284,15 +287,15 @@ berlapis dihapus. Yang berlaku sekarang:
 
 ## Rev10 — Overhaul bersih (Graphite Signal)
 
-- `ui/style.css` ditulis ulang dari nol (bukan tumpukan override) dengan
+- `web/style.css` ditulis ulang dari nol (bukan tumpukan override) dengan
   struktur: token → base → shell → rail → panel kiri → topbar → toolbar →
   kontrol → viewport → HUD → panel kanan → inspector → settings → status bar →
   motion → responsif → reduced-motion.
 - Merek memakai mark baru berupa tiga garis aliran (`Flowform`) dan wordmark
   serif; aksen utama violet-indigo `#7C6CFF`, status verifikasi lime `#B6F36A`,
   tone agen amber `#F5C77A`.
-- Seluruh komponen lama tetap dipertahankan ID/kelasnya agar `ui/app.js`,
-  `tests/ui_api.py`, dan `tests/ui_playwright.mjs` tetap kompatibel.
+- Seluruh komponen lama tetap dipertahankan ID/kelasnya agar `web/app.js`,
+  `tests/web/api.py`, dan `tests/web/playwright.mjs` tetap kompatibel.
 - Material key/well/tray/card HorizonUI, motion token transitions.dev,
   tipografi flex/grid ala SaaS UI system, dan prinsip neutral-first dari
   `ui-ux-design-system` diterapkan dalam satu stylesheet bersih.
@@ -394,14 +397,14 @@ berlapis dihapus. Yang berlaku sekarang:
 - **Community Plugin (`#pane-komunitas`)**: daftar plugin gaya Obsidian
   dengan toggle, badge kategori, deskripsi, dan pesan galat per plugin;
   status aktif disimpan di `flowform.plugins.v1`. Registry lokal
-  `ui/community/index.json` memuat 4 plugin modul ES di
-  `ui/community/plugins/`: Busur Listrik (efek + simulasi Medan Listrik),
+  `web/community/index.json` memuat 4 plugin modul ES di
+  `web/community/plugins/`: Busur Listrik (efek + simulasi Medan Listrik),
   Referensi Mekanik (4 item, aktif bawaan), Simulasi Vortex, dan Referensi
   Wadah (4 item, nonaktif bawaan). Daftar **Referensi Barang** menampilkan
   spesifikasi ringkas dan tombol **Tambah ke Graf**. Kode komunitas adalah
   modul lokal tepercaya tanpa sandbox — peringatan kepercayaan tampil di
   panel; tidak ada registry daring.
-- **Bukti**: `tests/ui.sh` (kontras, `ui_api.py` yang kini memeriksa 118
+- **Bukti**: `tests/web/run.sh` (kontras, `api.py` yang kini memeriksa 118
   unsur + registry + berkas plugin), `scripts/audit-lisensi.sh` (metadata
   lisensi unsur), 8 preset referensi lolos `bin/flowform ukur`, dan uji DOM
   lokal jsdom + `MediaRecorder` tiruan untuk alur UI. Rendering WebGL dan

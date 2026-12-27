@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Bangkitkan ui/data.json dari material, skill inti, unsur, dan registry plugin.
+"""Bangkitkan web/data.json dari material, skill inti, unsur, dan registry plugin.
 
 Sumber:
 - lib/unsur/material.alir (baris data {"nama", kerapatan, "sumber", "lisensi"})
 - skills/core/*/SKILL.md (frontmatter name/description)
 - data/unsur.json (118 unsur, PubChem Periodic Table / NIH, domain publik)
-- ui/community/index.json (registry plugin komunitas lokal)
+- web/community/index.json (registry plugin komunitas lokal)
 Cangkang C hanya menyajikan berkas statis ini; tidak ada logika domain di C.
 """
 import json
@@ -55,7 +55,7 @@ def baca_unsur():
     doc = json.loads(f.read_text(encoding="utf-8"))
     unsur = doc.get("unsur") or []
     if [u.get("nomor") for u in unsur] != list(range(1, 119)):
-        raise SystemExit("gen-ui-data: data/unsur.json harus berisi nomor 1..118 berurutan")
+        raise SystemExit("gen-web-data: data/unsur.json harus berisi nomor 1..118 berurutan")
     meta = {
         "sumber": doc.get("sumber", ""),
         "sumber_nama": doc.get("sumber_nama", ""),
@@ -67,7 +67,7 @@ def baca_unsur():
 
 
 def baca_registry():
-    f = ROOT / "ui" / "community" / "index.json"
+    f = ROOT / "web" / "community" / "index.json"
     if not f.is_file():
         return None
     doc = json.loads(f.read_text(encoding="utf-8"))
@@ -75,7 +75,7 @@ def baca_registry():
     for p in plugin:
         for k in ("id", "nama", "versi", "penulis", "kategori", "deskripsi", "berkas"):
             if not p.get(k):
-                raise SystemExit(f"gen-ui-data: registry plugin {p.get('id', '?')} kurang field {k}")
+                raise SystemExit(f"gen-web-data: registry plugin {p.get('id', '?')} kurang field {k}")
     return {
         "versi": doc.get("versi", "1.0.0"),
         "catatan": doc.get("catatan", ""),
@@ -98,12 +98,12 @@ def main():
         "registry_status": "Tersedia (Fase 7)" if registry else "Rencana (Fase 7)",
     }
     if len(data["material"]) < 8 or len(data["skill"]) < 3:
-        raise SystemExit("gen-ui-data: data material/skill terlalu sedikit")
+        raise SystemExit("gen-web-data: data material/skill terlalu sedikit")
     if not unsur or not registry:
-        raise SystemExit("gen-ui-data: data unsur/registry plugin belum lengkap")
+        raise SystemExit("gen-web-data: data unsur/registry plugin belum lengkap")
     teks = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
-    (ROOT / "ui" / "data.json").write_text(teks, encoding="utf-8")
-    print(f"gen-ui-data: tulis ui/data.json ({len(data['material'])} material, {len(data['skill'])} skill)")
+    (ROOT / "web" / "data.json").write_text(teks, encoding="utf-8")
+    print(f"gen-web-data: tulis web/data.json ({len(data['material'])} material, {len(data['skill'])} skill)")
 
 
 if __name__ == "__main__":

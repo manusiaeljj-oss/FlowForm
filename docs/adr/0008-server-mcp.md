@@ -132,7 +132,7 @@ Rincian ada di `docs/KEAMANAN.md`; ringkas:
    yang tidak diawali direktori terlarang). Direktori terlarang:
    `.git`, `.github`, `.flowform`, `.toolchain`, `.cache`, `bin`, `build`,
    `docs`, `lib`, `native`, `scripts`, `shell`, `skills`, `src`, `tests`,
-   `third_party`, `node_modules`, `ui`; berkas akar terlarang: `Makefile`,
+   `third_party`, `node_modules`, `web`; berkas akar terlarang: `Makefile`,
    `ALIR_VERSION`, `LICENSE`, `package.json`, `package-lock.json`, `README.md`.
    `.flowform/` hanya ditulis server (log/riwayat/temp), tidak pernah oleh
    perangkat.
@@ -220,7 +220,7 @@ Rincian ada di `docs/KEAMANAN.md`; ringkas:
 - Server: `shell/flowform_mcp.c` + `shell/flowformd.c` (mode `mcp`, `agen`),
   `bin/flowform` meneruskan `mcp`/`agen`; 10 perangkat aktif, tanpa port.
 - Uji: `tests/mcp/` (klien tiruan, keamanan, fuzz JSON-RPC, batas sumber
-  daya, agen) masuk job CI `mcp`; `tests/ui_agen_playwright.mjs` di job
+  daya, agen) masuk job CI `mcp`; `tests/web/playwright_agen.mjs` di job
   `ui-browser`.
 - Demo OpenCode nyata (2026-12-27) tercatat di `docs/EVAL-AGEN.md`:
   `baca_berkas → atur_param → bangun → ukur → periksa` lulus tanpa bantuan.

@@ -27,7 +27,7 @@ Batas nyata Alir 3.7.1 **[S: `v3/docs/spec.md`, `v3/README.md`]**:
    cubes, mesh, metrik, material, fisika, graf node, ekspor. Inti berjalan
    sebagai perintah batch yang mengeluarkan JSON satu baris.
 2. **Cangkang UI akhir (Fase 2+)** adalah server HTTP lokal `127.0.0.1` di
-   `shell/` (C tipis, tanpa logika domain) yang menyajikan `ui/` statis dan
+   `shell/` (C tipis, tanpa logika domain) yang menyajikan `web/` statis (dulu `ui/`) dan
    memanggil biner hasil kompilasi desain lewat proses anak. Server MCP
    stdio juga di `shell/` (Fase 3). Alasan: Alir tidak punya soket, proses,
    atau stdin interaktif, sedangkan UI web + three.js lokal paling murah dan

@@ -101,3 +101,11 @@ menambah mode simulasi three.js, dan mengisi preset graf.
   sampai ada kebutuhan registry pihak ketiga.
 - **Bundler/toolchain baru**: melanggar kesederhanaan ADR 0006; ES module
   lokal sudah cukup untuk empat plugin bawaan.
+
+## Catatan 2026-12-27 (pemisahan web/native)
+
+Jalur di dokumen ini ditulis sebelum `ui/` dipindah menjadi `web/`: baca
+`ui/community/...` sebagai `web/community/...`, `ui/data.json` sebagai
+`web/data.json`, `scripts/gen-ui-data.py` sebagai `scripts/gen-web-data.py`,
+`make ui-data` sebagai `make web-data`, dan `tests/ui_api.py` sebagai
+`tests/web/api.py`. Isi keputusan tidak berubah.

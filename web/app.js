@@ -3824,7 +3824,7 @@ function renderRingkasUnsur(u) {
   if (!box) return;
   box.innerHTML = '';
   if (!u) {
-    box.textContent = 'Data unsur belum dimuat. Jalankan make ui-data.';
+    box.textContent = 'Data unsur belum dimuat. Jalankan make web-data.';
     return;
   }
   const strong = document.createElement('strong');
@@ -4085,7 +4085,7 @@ async function ubahStatusPlugin(id, aktifkan) {
     showToast({
       kode: 'E_PLUGIN',
       pesan: `Plugin "${p ? p.nama : id}" gagal ${aktifkan ? 'diaktifkan' : 'dinonaktifkan'}: ${e && e.message ? e.message : e}`,
-      saran: 'Periksa berkas plugin di ui/community/plugins/ atau nonaktifkan plugin tersebut.',
+      saran: 'Periksa berkas plugin di web/community/plugins/ atau nonaktifkan plugin tersebut.',
     });
   } finally {
     delete PLUGIN.sibuk[id];
@@ -4100,7 +4100,7 @@ function renderKomunitasUI() {
     if (!daftar.length) {
       const li = document.createElement('li');
       li.className = 'referensi-kosong';
-      li.textContent = 'Registry plugin belum tersedia. Jalankan make ui-data.';
+      li.textContent = 'Registry plugin belum tersedia. Jalankan make web-data.';
       ul.appendChild(li);
     }
     for (const p of daftar) {

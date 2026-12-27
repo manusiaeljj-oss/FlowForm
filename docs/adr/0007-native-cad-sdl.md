@@ -126,3 +126,14 @@ Nilai parameter disimpan sebagai integer fixed-point **mili-mm**
   `artifacts/native/frame-1280x800.png`.
 - Job CI `native` menjalankan langkah yang sama di Ubuntu + Xvfb dan
   mengunggah artefak `native-screens`.
+
+## Catatan 2026-12-27 (pemisahan web/native)
+
+- `stb_truetype.h` pindah dari `third_party/stb/` ke `native/third_party/stb/`
+  (hanya dipakai aplikasi native). `native/build.sh` dan `scripts/audit-lisensi.sh`
+  mengikuti lokasi baru.
+- Job CI native dipisah ke `.github/workflows/native.yml` dengan filter jalur,
+  sehingga perubahan inti/web tidak menjalankan build SDL2/GLES3.
+- Font Inter dan JetBrains Mono (SIL OFL-1.1) kini ada di `native/assets/fonts/`
+  dan `web/vendor/fonts/` (dua salinan, masing-masing aplikasi mandiri). Audit
+  lisensi memeriksa berkas `OFL-*.txt` di kedua folder.

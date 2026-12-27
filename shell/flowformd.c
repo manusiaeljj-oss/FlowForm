@@ -2,7 +2,7 @@
  * flowformd — cangkang HTTP lokal tipis Flowform (Fase 2).
  *
  * Tanggung jawab (tanpa logika domain CAD):
- *   - server HTTP 127.0.0.1 (port acak/parameter) penyaji ui/ statis;
+ *   - server HTTP 127.0.0.1 (port acak/parameter) penyaji web/ statis;
  *   - meneruskan /api/bangun, /api/ukur, /api/ekspor ke CLI inti
  *     (bin/flowform) dan mengembalikan JSON apa adanya;
  *   - /api/param: baca/tulis literal nilai @param di sumber .alir sesuai
@@ -1114,12 +1114,12 @@ static void api_cli_post(int fd, const char *root_real, const char *body, const 
 static void sajikan_berkas_ui(int fd, const char *ui_root_real, const char *rel) {
     if (!rel || rel[0] == '\0') rel = "index.html";
     if (strlen(rel) > 1024 || rel[0] == '/' || ada_komponen_dotdot(rel)) {
-        kirim_json_galat(fd, 403, "Forbidden", "E_JALUR", "jalur berkas UI tidak sah", "akses hanya berkas di ui/");
+        kirim_json_galat(fd, 403, "Forbidden", "E_JALUR", "jalur berkas UI tidak sah", "akses hanya berkas di web/");
         return;
     }
     char cand[PATH_MAX];
     if (snprintf(cand, sizeof(cand), "%s/%s", ui_root_real, rel) >= (int)sizeof(cand)) {
-        kirim_json_galat(fd, 403, "Forbidden", "E_JALUR", "jalur berkas UI terlalu panjang", "akses hanya berkas di ui/");
+        kirim_json_galat(fd, 403, "Forbidden", "E_JALUR", "jalur berkas UI terlalu panjang", "akses hanya berkas di web/");
         return;
     }
     char rp[PATH_MAX];
@@ -1129,7 +1129,7 @@ static void sajikan_berkas_ui(int fd, const char *ui_root_real, const char *rel)
     }
     size_t ul = strlen(ui_root_real);
     if (strncmp(rp, ui_root_real, ul) != 0 || rp[ul] != '/') {
-        kirim_json_galat(fd, 403, "Forbidden", "E_JALUR", "berkas UI di luar folder ui/", "akses hanya berkas di ui/");
+        kirim_json_galat(fd, 403, "Forbidden", "E_JALUR", "berkas UI di luar folder web/", "akses hanya berkas di web/");
         return;
     }
     struct stat st;
@@ -1152,6 +1152,7 @@ static void sajikan_berkas_ui(int fd, const char *ui_root_real, const char *rel)
     else if (berakhir_dengan(rp, ".png")) ct = "image/png";
     else if (berakhir_dengan(rp, ".jpg") || berakhir_dengan(rp, ".jpeg")) ct = "image/jpeg";
     else if (berakhir_dengan(rp, ".ico")) ct = "image/x-icon";
+    else if (berakhir_dengan(rp, ".ttf")) ct = "font/ttf";
     kirim_respons(fd, 200, "OK", ct, NULL, data, n);
     free(data);
 }
@@ -1550,9 +1551,9 @@ static void tangani_sinyal(int sig) { (void)sig; berhenti = 1; }
 
 static void usage(void) {
     fprintf(stderr,
-            "pemakaian: flowformd [--root DIR] [--ui DIR] [--port N]\n"
+            "pemakaian: flowformd [--root DIR] [--web DIR] [--port N]\n"
             "  --root DIR  akar proyek Flowform (bawaan: induk direktori biner)\n"
-            "  --ui DIR    direktori UI statis (bawaan: <root>/ui)\n"
+            "  --web DIR   direktori UI web statis (bawaan: <root>/web; --ui = nama lama)\n"
             "  --port N    port 127.0.0.1; 0 = port acak (bawaan 0)\n"
             "Mencetak satu baris FLOWFORM_URL=http://127.0.0.1:<port>/ ke stdout.\n");
 }
@@ -1568,7 +1569,7 @@ int main(int argc, char **argv) {
     int port = 0;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--root") == 0 && i + 1 < argc) root_arg = argv[++i];
-        else if (strcmp(argv[i], "--ui") == 0 && i + 1 < argc) ui_arg = argv[++i];
+        else if ((strcmp(argv[i], "--web") == 0 || strcmp(argv[i], "--ui") == 0) && i + 1 < argc) ui_arg = argv[++i];
         else if (strcmp(argv[i], "--port") == 0 && i + 1 < argc) port = atoi(argv[++i]);
         else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) { usage(); return 0; }
         else { usage(); return 2; }
@@ -1602,7 +1603,7 @@ int main(int argc, char **argv) {
             free(tmp_ui);
         }
     } else {
-        ui_cand = jalur_gabung_dua(root_real, "/ui");
+        ui_cand = jalur_gabung_dua(root_real, "/web");
     }
     char ui_root_real[PATH_MAX];
     if (!realpath(ui_cand, ui_root_real)) { fprintf(stderr, "flowformd: direktori UI tidak ditemukan: %s\n", ui_cand); free(ui_cand); return 1; }
