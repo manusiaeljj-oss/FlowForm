@@ -1539,6 +1539,8 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
     justify-content: center;
     gap: 5px;
     padding: 0 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
     background: transparent;
     border: 0;
     border-bottom: 2px solid transparent;
