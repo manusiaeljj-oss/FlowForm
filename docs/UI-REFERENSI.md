@@ -529,3 +529,41 @@ berlapis dihapus. Yang berlaku sekarang:
 - Bukti: uji DOM jsdom lokal (filter Aktif/Nonaktif, pencarian, empty state,
   toggle plugin, registry modul, referensi → graf) lulus; `sh tests/ui.sh`
   lulus.
+
+## Rev19 — Audit & poles total UI (design-system + transitions + CAD studio)
+
+- **Audit sistem desain**: seluruh panel (Explorer, Community Plugins, Graf
+  Node, Viewport 3D, Parametric Inspector) memakai permukaan
+  `#16171A`/`#1D1F23`/`#25282E` dan separator `1px solid #2E323B`; sisa warna
+  legacy inspector (`#262626`, `#32363F`, `#8A8A8A`, `#3A404C`), radius kartu
+  lama (`6–8px`) dan token HorizonUI yang tak terpakai dibersihkan. Tombol
+  utama `Generate Mesh`/aksi primer kini putih datar `#FFFFFF` dengan teks
+  `#16171A` sebagai satu aksi utama per area.
+- **Tipografi**: `Inter` untuk UI, `JetBrains Mono` +
+  `font-variant-numeric: tabular-nums` untuk angka, satuan, HUD, metadata
+  teknis, kode, dan parameter (termasuk `param-foot`).
+- **Micro-interactions**: token motion transitions.dev diperluas
+  (`--ease-bounce-strong`, `--distance-small/medium`, `--scale-small/tiny`,
+  `--blur-medium`, `--tabs-*`, `--toggle-*`); ditambahkan animasi indikator
+  tab dokumen, reveal panel sidebar kiri/kanan lewat transisi grid+opacity
+  (tertangani saat resizer), animasi masuk pane/daftar parameter, sliding pill
+  filter segmented `Semua/Aktif/Nonaktif`, toggle plugin double-bounce,
+  hover-in/out baris Explorer/Community/Referensi/Modul, serta transisi
+  `--fill` slider inspector/simulasi via `@property --fill`. Semua dibungkus
+  guard `prefers-reduced-motion`, dan `body.resizing` menonaktifkan transisi
+  grid agar drag resizer tetap instan.
+- **Graf Node**: node mendapat garis header `.node-rule`, state hover/selected
+  lebih kontras, edge terkait node terpilih menyala putih, routing bezier
+  diperlebar, drag di-snap ke grid 10px, dan dialog editor punya animasi
+  masuk singkat.
+- **Viewport 3D**: tetap `computeVertexNormals()`, material fisik per bahan
+  (`clearcoat 0.80`, `roughness 0.22` untuk PET), 3-point + rim light, grid
+  2mm/10mm dan sumbu X/Z; ditambah `ACESFilmicToneMapping` (exposure 1.06)
+  agar highlight studio lebih terkendali dan kontras.
+- **Catatan skill**: `affectui` tidak terpasang di lingkungan ini;
+  `transitions-ui-generation` sengaja tidak dipasang sebagai overlay generasi
+  pada aplikasi CAD harian (sesuai aturan skill untuk UI yang sering dibuka);
+  sebagai gantinya dipakai transisi dialog/pane ringan.
+- **Bukti**: `sh tests/ui.sh` (kontras, `ui_api.py`, `sim_inti`) lulus; uji
+  DOM jsdom lokal (termasuk filter/pencarian plugin, toggle, graf, modul)
+  lulus. Playwright/Chromium tetap tidak tersedia di lingkungan ini.

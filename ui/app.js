@@ -501,7 +501,7 @@ const PLUGIN = {
 const MODUL_MURNI = { data: null, galat: '' };
 
 // Filter panel Community plugins gaya Obsidian.
-const KOMUNITAS = { cari: '', filter: 'semua' };
+const KOMUNITAS = { cari: '', filter: 'semua', pilSiap: false };
 
 // Data unsur periodik (118 unsur, PubChem / NIH, domain publik).
 const UNSUR = { data: [], meta: null, peta: new Map(), terpilih: null, siap: false };
@@ -775,6 +775,8 @@ function initTiga() {
   renderer.setSize(w, h);
   renderer.setClearColor(WARNA.latar, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   $('viewport').appendChild(renderer.domElement);
@@ -1673,6 +1675,9 @@ function perbaruiTombolReset() {
 function renderParams() {
   const wrap = $('params');
   wrap.innerHTML = '';
+  wrap.classList.remove('params-masuk');
+  void wrap.offsetWidth;
+  wrap.classList.add('params-masuk');
   const hitung = $('param-count');
   if (!app.params.length) {
     if (hitung) hitung.textContent = '';
@@ -2443,6 +2448,7 @@ function pilihTabKiri(target) {
     p.classList.toggle('aktif', aktif);
     if (aktif) p.removeAttribute('hidden'); else p.setAttribute('hidden', '');
   });
+  if (target === 'pane-komunitas') requestAnimationFrame(() => posisikanPilFilter(false));
 }
 function bukaSidebarKiri() {
   if (!layout.leftCollapsed) return;
@@ -2774,9 +2780,10 @@ function renderGraf() {
     if (!a || !b) continue;
     const x1 = a.x + 150, y1 = a.y + 34;
     const x2 = b.x, y2 = b.y + 24 + (e.input || 0) * 18;
-    const dx = Math.max(40, Math.abs(x2 - x1) * 0.5);
+    const dx = Math.max(44, Math.abs(x2 - x1) * 0.5);
     const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
-    svg.appendChild(svgBuat('path', { d, class: 'gedge' }));
+    const terkait = GRAF.selected && (e.from === GRAF.selected || e.to === GRAF.selected);
+    svg.appendChild(svgBuat('path', { d, class: 'gedge' + (terkait ? ' terkait' : '') }));
   }
   svg.appendChild(svgBuat('g', { id: 'graph-fx-layer', class: 'graph-fx' }));
   for (const n of GRAF.nodes) {
@@ -2787,6 +2794,7 @@ function renderGraf() {
       transform: `translate(${n.x},${n.y})`,
     });
     g.appendChild(svgBuat('rect', { class: 'node-box', width: 150, height: 68, rx: 2 }));
+    g.appendChild(svgBuat('line', { class: 'node-rule', x1: 8, y1: 26, x2: 142, y2: 26 }));
     const title = svgBuat('text', { class: 'node-title', x: 10, y: 18 });
     title.textContent = t.label;
     g.appendChild(title);
@@ -3319,8 +3327,8 @@ function pasangGrafNode() {
       const n = nodeGraf(GRAF.drag.id);
       if (!n) return;
       const p = keSvg(e);
-      n.x = Math.max(0, Math.min(770, p.x - GRAF.drag.dx));
-      n.y = Math.max(0, Math.min(472, p.y - GRAF.drag.dy));
+      n.x = Math.min(770, Math.max(0, Math.round((p.x - GRAF.drag.dx) / 10) * 10));
+      n.y = Math.min(470, Math.max(0, Math.round((p.y - GRAF.drag.dy) / 10) * 10));
       renderGraf();
     });
     const lepas = () => { GRAF.drag = null; };
@@ -4081,7 +4089,9 @@ async function ubahStatusPlugin(id, aktifkan) {
     });
   } finally {
     delete PLUGIN.sibuk[id];
+    PLUGIN.barusan = id;
     renderKomunitasUI();
+    setTimeout(() => { if (PLUGIN.barusan === id) PLUGIN.barusan = null; }, 500);
   }
 }
 function ikonPlugin(p) {
@@ -4098,6 +4108,28 @@ function pluginCocokCari(p, q) {
   const teks = [p.nama, p.id, p.penulis, p.deskripsi, ...(Array.isArray(p.kategori) ? p.kategori : []), ...(Array.isArray(p.izin) ? p.izin : [])]
     .filter(Boolean).join(' ').toLowerCase();
   return q.split(/\s+/).filter(Boolean).every((tok) => teks.includes(tok));
+}
+
+function posisikanPilFilter(animate) {
+  const wrap = document.querySelector('.komunitas-filters');
+  const pill = wrap ? wrap.querySelector('.komunitas-filter-pill') : null;
+  const aktif = wrap ? wrap.querySelector('.komunitas-filter.aktif') : null;
+  if (!wrap || !pill || !aktif) return;
+  const tulis = () => {
+    pill.style.width = `${aktif.offsetWidth}px`;
+    pill.style.transform = `translateX(${aktif.offsetLeft}px)`;
+  };
+  const terlihat = aktif.offsetWidth > 0;
+  if (!animate || !KOMUNITAS.pilSiap || !terlihat) {
+    const trans = pill.style.transition;
+    pill.style.transition = 'none';
+    tulis();
+    void pill.offsetWidth;
+    pill.style.transition = trans;
+    if (terlihat) KOMUNITAS.pilSiap = true;
+  } else {
+    tulis();
+  }
 }
 
 function renderKomunitasUI() {
@@ -4119,6 +4151,7 @@ function renderKomunitasUI() {
     b.classList.toggle('aktif', aktif);
     b.setAttribute('aria-pressed', aktif ? 'true' : 'false');
   });
+  requestAnimationFrame(() => posisikanPilFilter(true));
   const daftarTampil = daftar.filter((p) => {
     if (!cocokCari(p)) return false;
     const aktif = pluginAktif(p.id);
@@ -4178,6 +4211,7 @@ function renderKomunitasUI() {
       tombol.title = `${aktif ? 'Nonaktifkan' : 'Aktifkan'} plugin ${p.nama || p.id}`;
       tombol.disabled = sibuk;
       if (sibuk) tombol.setAttribute('aria-busy', 'true');
+      if (PLUGIN.barusan === p.id) tombol.classList.add('is-init');
       tombol.addEventListener('click', () => { ubahStatusPlugin(p.id, !pluginAktif(p.id)); });
       head.append(idWrap, tombol);
       utama.appendChild(head);
@@ -4300,6 +4334,7 @@ function pasangKomunitasUI() {
       renderKomunitasUI();
     });
   });
+  window.addEventListener('resize', () => posisikanPilFilter(false));
 }
 
 function ukuranModulRingkas(n) {
