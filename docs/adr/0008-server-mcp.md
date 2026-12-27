@@ -1,6 +1,6 @@
 # ADR 0008 — Server MCP lokal (stdio) dan pemasangan agen (Fase 3)
 
-- Status: **diusulkan** (F3.0; implementasi bertahap F3.1–F3.7)
+- Status: **diterima** untuk Fase 3 (diimplementasikan F3.0–F3.7)
 - Tanggal: 2026-12-26
 - Terkait: ADR 0001 (cangkang C), ADR 0005 (keamanan & batas jalur),
   ADR 0006 (cangkang HTTP + UI web)
@@ -214,3 +214,14 @@ Rincian ada di `docs/KEAMANAN.md`; ringkas:
   job `mcp`; UI Playwright menguji panel Aktivitas Agen dan Urungkan.
 - Tidak ada dependensi pihak ketiga baru; SHA-256 internal untuk
   `hash_diharapkan`.
+
+## Status implementasi (F3.7)
+
+- Server: `shell/flowform_mcp.c` + `shell/flowformd.c` (mode `mcp`, `agen`),
+  `bin/flowform` meneruskan `mcp`/`agen`; 10 perangkat aktif, tanpa port.
+- Uji: `tests/mcp/` (klien tiruan, keamanan, fuzz JSON-RPC, batas sumber
+  daya, agen) masuk job CI `mcp`; `tests/ui_agen_playwright.mjs` di job
+  `ui-browser`.
+- Demo OpenCode nyata (2026-12-27) tercatat di `docs/EVAL-AGEN.md`:
+  `baca_berkas → atur_param → bangun → ukur → periksa` lulus tanpa bantuan.
+- `pratinjau` PNG tetap ditunda ke `ROADMAP.md`.

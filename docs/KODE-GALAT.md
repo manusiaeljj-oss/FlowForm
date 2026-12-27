@@ -76,3 +76,32 @@ atau berkas > 1 MiB, `500` galat internal/tulis. Respons sukses dari
 
 Galat domain dari inti (mis. `E_KOMPILASI`, `E_MESH_TERBUKA`) diteruskan apa
 adanya. Uji: `tests/ui_api.py`.
+
+## Kode galat MCP & agen (Fase 3)
+
+Bentuk JSON sama (`{"ok":false,"galat":{"kode","pesan","baris","saran"}}`).
+Galat domain inti diteruskan apa adanya; galat server memakai kode berikut:
+
+| Kode | Arti | Saran |
+|---|---|---|
+| `E_JALUR` | jalur relatif tidak sah/keluar proyek setelah `realpath` (termasuk symlink/rusak) | pakai jalur relatif ASCII tanpa `..`/komponen berawalan titik |
+| `E_EKSTENSI` | ekstensi bukan `.alir/.md/.json/.ffgraph.json/.txt` | pakai ekstensi teks yang diizinkan |
+| `E_TULIS_DILARANG` | menulis ke `lib/`, `src/`, `shell/`, `skills/`, `.github/`, `build/`, `.flowform/`, atau berkas akar terlarang | tulis hanya di `examples/` atau folder proyek pengguna |
+| `E_BERKAS_TIDAK_ADA` | berkas tidak ditemukan | periksa nama berkas |
+| `E_BERKAS_BESAR` | berkas > batas baca/tulis/riwayat | perkecil berkas |
+| `E_BUKAN_TEKS` | byte NUL/UTF-8 tidak valid | gunakan berkas teks UTF-8 |
+| `modul_tidak_murni` | `.alir` memuat `ekstern`/`unchecked`/`baca_file`/`tulis_file`/`baca_stdin`/`ambil_env`/`ada_file` | hapus token terlarang; penyaring teks, bukan sandbox (`docs/KEAMANAN.md`) |
+| `hash_tidak_cocok` | `hash_diharapkan` tidak sama dengan isi berkas saat ini | baca ulang (`baca_berkas`) lalu ulangi dengan hash terbaru |
+| `sibuk` | pembangunan lain sedang berjalan di proyek | tunggu lalu coba lagi |
+| `waktu_habis` | proses anak melewati batas (bangun 60 dtk, lainnya 10 dtk) | perkecil loop/resolusi atau sederhanakan desain |
+| `keluaran_besar` | keluaran CLI > 1 MiB; proses dihentikan | turunkan resolusi/sederhanakan keluaran |
+| `E_KONFLIK` | (HTTP `/api/param`, `/api/agen/urungkan`) hash tidak cocok karena berkas berubah di luar UI | muat ulang berkas sebelum menyimpan/mengurungkan |
+| `E_KONFIG` | konfigurasi agen bukan JSON/JSONC valid atau bentuk salah | perbaiki/cadangkan konfigurasi agen |
+| `E_KONFIRMASI` / `E_DIBATALKAN` | `agen pasang` butuh konfirmasi (`--ya`) atau dibatalkan | jalankan dengan `--ya` setelah memeriksa `--dry-run` |
+| `E_INSTALASI` | `skills/install.sh` gagal | periksa izin proyek |
+| `E_TIDAK_ADA` | skill/referensi tidak ditemukan | lihat `daftar_skill` |
+
+Kode JSON-RPC 2.0: `-32700` parse error, `-32600` invalid request/batch,
+`-32601` method not found, `-32602` invalid params (termasuk argumen perangkat
+yang melanggar skema/`additionalProperties:false`), `-32603` internal error,
+`-32002` server belum diinisialisasi.

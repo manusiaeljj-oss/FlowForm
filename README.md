@@ -39,7 +39,10 @@ dan Export.
 | Sinkron slider ↔ `@param` di sumber (tulis ulang literal + bangun ulang) | **Tersedia** (Fase 2; dua arah penuh dari graf node ditunda ke Fase 4) | `tests/ui_api.py`, `tests/ui_playwright.mjs` |
 | Peringatan dinding tipis di UI + mode bangun cepat saat slider | **Tersedia** (ambang 2 dtk; resolusi cepat 24³) | ADR 0006, `ui/app.js` |
 | Ekspor dari UI (STL/STL ASCII/OBJ/GLB) + unduh | **Tersedia** (Fase 2) | `tests/ui_playwright.mjs` |
-| Server MCP lokal + panel agen (chat) | **Rencana** (Fase 3; tombol nonaktif di UI) | — |
+| Server MCP lokal (stdio, 10 perangkat) + log aktivitas | **Tersedia** (Fase 3) | `tests/mcp/*`, CI `mcp`; ADR 0008 |
+| Panel Aktivitas Agen di UI (status, pasang, umpan, Urungkan; tanpa chat) | **Tersedia** (Fase 3) | `tests/ui_agen_playwright.mjs` |
+| Deteksi & pemasangan agen (`flowform agen status / pasang / hapus`) | **Tersedia** (Fase 3) | `tests/mcp/uji_05_agen.py` |
+| Chat agen / BYOK (klien LLM di UI) | **Rencana** (ditunda; agen memakai kunci/model sendiri) | — |
 | Graf node ala Houdini + bypass | **Rencana** (Fase 4) | — |
 | Mode Real Physics vs Artistic, unsur periodik | **Rencana** (Fase 5) | — |
 | Simulasi partikel/tumbukan, ekspor video | **Rencana** (Fase 6, tergantung benchmark) | — |
@@ -133,6 +136,35 @@ keluar(ff_cli_main());
   `.flowform/cache/<sha256>/app`, lalu menjalankan biner dengan argumen
   perintah. Kompilasi pertama butuh beberapa detik; lihat `docs/BENCH.md`.
 
+## Agen MCP lokal (Fase 3)
+
+Server MCP stdio lokal ada di cangkang C yang sama (`build/flowformd`):
+
+```sh
+make shell
+./bin/flowform mcp --proyek .                      # server MCP stdio (tanpa port)
+./bin/flowform agen status --proyek .
+./bin/flowform agen pasang opencode --proyek . --dry-run
+./bin/flowform agen pasang opencode --proyek . --ya   # juga: claude
+./bin/flowform agen hapus opencode --proyek .
+```
+
+- 10 perangkat tetap: `daftar_proyek`, `baca_berkas`, `tulis_berkas`, `bangun`,
+  `ukur`, `periksa`, `ekspor`, `atur_param`, `daftar_skill`, `baca_skill`
+  (tidak ada perintah bebas). Hasil JSON inti + `durasi_ms`, kode galat tetap.
+- Batas jalur (`realpath`, tolak `..`/absolut/symlink keluar/hidden/ekstensi
+  asing), area tulis (`examples/` + folder proyek pengguna), penyaring modul
+  murni (bukan sandbox — lihat `docs/KEAMANAN.md`), batas waktu (bangun 60 dtk,
+  lainnya 10 dtk), keluaran 1 MiB, memori/CPU `setrlimit`, kunci `sibuk`.
+- Log aktivitas `.flowform/aktivitas.jsonl` (rotasi 5 MiB, tanpa isi berkas);
+  UI web menampilkan panel **Aktivitas Agen** (tab ribbon) dengan polling 1 dtk,
+  tanda parameter "diubah oleh agen", tombol **Urungkan**, dan proteksi
+  `hash_diharapkan` agar edit pengguna tidak tertimpa.
+- Spesifikasi MCP 2025-06-18, konfigurasi OpenCode/Claude Code, dan URL/tanggal
+  baca ada di [ADR 0008](docs/adr/0008-server-mcp.md); evaluasi agen di
+  [`docs/EVAL-AGEN.md`](docs/EVAL-AGEN.md). Pratinjau PNG ditunda ke
+  [`ROADMAP.md`](ROADMAP.md).
+
 ## Aplikasi native CAD (tahap awal)
 
 Di samping UI web, repo ini menyiapkan kerangka aplikasi native yang ditulis
@@ -174,7 +206,7 @@ inti geometri/CLI tetap Alir 3.7.1. Detail analisis, tata letak 40/230/36/
 | `skills/core/` | skill `geometri-sdf`, `material`, `desain-cetak` (CC0-1.0) + `skills/install.sh` |
 | `tests/` | unit core, e2e, fuzz, skills, `ui_api.py`, `ui_playwright.mjs`, `fixtures/` |
 | `scripts/` | gabung inti, audit lisensi, hash determinisme, bench, pembaca validasi ekspor, generator tabel MC, `gen-ui-data.py`, `bench.py` |
-| `docs/` | ADR 0001–0007, `KELAYAKAN.md`, `BENCH.md`, `KODE-GALAT.md`, `TOLERANSI.md`, `KETEBALAN.md`, `KELUARAN.md`, `ALIR-FEEDBACK.md`, `UI-REFERENSI.md`, `ui-konsep.jpg` |
+| `docs/` | ADR 0001–0008, `KELAYAKAN.md`, `BENCH.md`, `KODE-GALAT.md`, `TOLERANSI.md`, `KETEBALAN.md`, `KELUARAN.md`, `ALIR-FEEDBACK.md`, `UI-REFERENSI.md`, `KEAMANAN.md`, `EVAL-AGEN.md`, `ui-konsep.jpg` |
 | `third_party/marching_cubes/` | sumber tabel MC (Cory Bloyd, domain publik) |
 | `third_party/stb/` | `stb_truetype.h` (Sean Barrett, MIT/Public Domain) |
 | `package.json` | dependensi pengembangan uji browser (Playwright), tidak dibundel |
