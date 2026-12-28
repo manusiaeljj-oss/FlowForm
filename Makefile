@@ -34,6 +34,8 @@ ui-data:
 
 test-browser:
 	@UI_REQUIRE_PLAYWRIGHT=1 node tests/ui_playwright.mjs
+	@UI_REQUIRE_PLAYWRIGHT=1 node tests/ui_agen_playwright.mjs
+	@UI_REQUIRE_PLAYWRIGHT=1 node tests/ui_fase47_playwright.mjs
 
 $(CACHE_DIR):
 	@mkdir -p $(CACHE_DIR)

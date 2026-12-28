@@ -792,7 +792,10 @@ static void api_proyek(int fd, const char *root_real) {
     sb_puts(&out, "{\"ok\":true,\"versi\":\"0.2.0\",\"alir\":\"3.7.1\",\"desain\":[");
     for (int i = 0; i < n; i++) {
         char rel[160];
-        snprintf(rel, sizeof(rel), "examples/%s", nama[i]);
+        size_t nlen = strlen(nama[i]);
+        if (sizeof("examples/") - 1 + nlen >= sizeof(rel)) continue;
+        memcpy(rel, "examples/", sizeof("examples/") - 1);
+        memcpy(rel + sizeof("examples/") - 1, nama[i], nlen + 1);
         if (i) sb_puts(&out, ",");
         sb_puts(&out, "{\"path\":");
         sb_json_str(&out, rel);
@@ -1252,7 +1255,12 @@ static void api_modul(int fd, const char *root_real) {
     for (int i = 0; i < n; i++) {
         char path[PATH_MAX], rel[192];
         if (snprintf(path, sizeof(path), "%s/%s", dir_real, nama[i]) >= (int)sizeof(path)) continue;
-        snprintf(rel, sizeof(rel), "modul/%s", nama[i]);
+        {
+            size_t nlen = strlen(nama[i]);
+            if (sizeof("modul/") - 1 + nlen >= sizeof(rel)) continue;
+            memcpy(rel, "modul/", sizeof("modul/") - 1);
+            memcpy(rel + sizeof("modul/") - 1, nama[i], nlen + 1);
+        }
         struct stat lst;
         if (lstat(path, &lst) != 0 || !S_ISREG(lst.st_mode)) {
             if (nditolak++) sb_puts(&ditolak, ",");
