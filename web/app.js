@@ -743,6 +743,7 @@ function buatDimensi(bbox, maxDim, groundY) {
   // Label berjangkar di sudut proyeksi bounding box + offset layar 7px keluar.
   spP.userData.anchor = new THREE.Vector3(bbox.max[0], y0, bbox.max[2]);
   spP.userData.offsetPx = { x: 7, y: 7 };
+  spP.userData.peran = 'P';
   spP.position.copy(spP.userData.anchor);
   group.add(spP);
 
@@ -754,6 +755,7 @@ function buatDimensi(bbox, maxDim, groundY) {
   spL.scale.set(lebarL, lebarL / spL.userData.aspect, 1);
   spL.userData.anchor = new THREE.Vector3(bbox.max[0], y0, bbox.min[2]);
   spL.userData.offsetPx = { x: 7, y: 7 };
+  spL.userData.peran = 'L';
   spL.position.copy(spL.userData.anchor);
   group.add(spL);
 
@@ -766,6 +768,7 @@ function buatDimensi(bbox, maxDim, groundY) {
   spT.scale.set(lebarT, lebarT / spT.userData.aspect, 1);
   spT.userData.anchor = new THREE.Vector3(bbox.min[0], bbox.max[1], bbox.max[2]);
   spT.userData.offsetPx = { x: -7, y: -7 };
+  spT.userData.peran = 'T';
   spT.position.copy(spT.userData.anchor);
   group.add(spT);
   return group;
@@ -773,6 +776,28 @@ function buatDimensi(bbox, maxDim, groundY) {
 
 // Proyeksikan ulang jangkar label dimensi tiap frame: sudut bbox + offset 7px
 // layar (keluar dari objek) agar kotak label tidak menabrak garis tepi 3D.
+function kotakModelLayar() {
+  const vp = $('viewport');
+  if (!vp || !camera || !meshInfo || !meshInfo.bbox) return null;
+  const w = vp.clientWidth || 800;
+  const h = vp.clientHeight || 600;
+  const bb = meshInfo.bbox;
+  let kiri = Infinity, kanan = -Infinity, atas = Infinity, bawah = -Infinity;
+  for (let i = 0; i < 8; i++) {
+    const x = (i & 1) ? bb.max[0] : bb.min[0];
+    const y = (i & 2) ? bb.max[1] : bb.min[1];
+    const z = (i & 4) ? bb.max[2] : bb.min[2];
+    const p = new THREE.Vector3(x, y, z).project(camera);
+    const sx = (p.x * 0.5 + 0.5) * w;
+    const sy = (-p.y * 0.5 + 0.5) * h;
+    if (sx < kiri) kiri = sx;
+    if (sx > kanan) kanan = sx;
+    if (sy < atas) atas = sy;
+    if (sy > bawah) bawah = sy;
+  }
+  return { kiri, kanan, atas, bawah };
+}
+
 function perbaruiLabelDimensi() {
   if (!dimGroup || !camera) return;
   const vp = $('viewport');
@@ -782,16 +807,39 @@ function perbaruiLabelDimensi() {
   const lebarTargetPx = Math.min(104, Math.max(60, w * 0.078));
   const fovRad = (camera.fov * Math.PI) / 180;
   const vf = Math.tan(fovRad / 2);
+  const model = kotakModelLayar();
   dimGroup.traverse((o) => {
     if (!o.isSprite || !o.userData.anchor || !o.userData.offsetPx) return;
+    const aspek = o.userData.aspect || 3.8;
+    const lebarPx = lebarTargetPx;
+    const tinggiPx = lebarPx / aspek;
+    const setengahW = lebarPx / 2;
+    const setengahH = tinggiPx / 2;
+    // Posisi layar awal dari jangkar bbox + offset.
     const p = o.userData.anchor.clone().project(camera);
-    p.x += (o.userData.offsetPx.x / w) * 2;
-    p.y -= (o.userData.offsetPx.y / h) * 2;
-    o.position.copy(p.unproject(camera));
+    let sx = (p.x * 0.5 + 0.5) * w + o.userData.offsetPx.x;
+    let sy = (-p.y * 0.5 + 0.5) * h + o.userData.offsetPx.y;
+    const peran = o.userData.peran;
+    if (model) {
+      // Tempatkan di luar kotak model agar tidak menutupi model.
+      if (peran === 'P') {
+        sy = Math.max(sy, model.bawah + 8 + setengahH);
+        sx = jepit(sx, model.kiri, model.kanan);
+      } else if (peran === 'L') {
+        sx = Math.max(sx, model.kanan + 8 + setengahW);
+        sy = jepit(sy, model.atas, model.bawah);
+      } else if (peran === 'T') {
+        sx = Math.min(sx, model.kiri - 8 - setengahW);
+        sy = jepit(sy, model.atas, model.bawah);
+      }
+    }
+    sx = jepit(sx, 4 + setengahW, w - 4 - setengahW);
+    sy = jepit(sy, 4 + setengahH, h - 4 - setengahH);
+    const ndc = new THREE.Vector3((sx / w) * 2 - 1, 1 - (sy / h) * 2, p.z);
+    o.position.copy(ndc.unproject(camera));
     const dist = Math.max(1e-6, camera.position.distanceTo(o.position));
     const worldPerPx = (2 * dist * vf) / Math.max(1, h);
     const lebarDunia = lebarTargetPx * worldPerPx;
-    const aspek = o.userData.aspect || 3.8;
     o.scale.set(lebarDunia, lebarDunia / aspek, 1);
   });
 }
@@ -825,25 +873,15 @@ function infoLabelDimensi() {
 
 function infoModelLayar() {
   const vp = $('viewport');
-  if (!vp || !camera || !meshInfo || !meshInfo.bbox) return null;
-  const w = vp.clientWidth || 800;
-  const h = vp.clientHeight || 600;
+  const kotak = kotakModelLayar();
+  if (!vp || !kotak) return null;
   const rectVp = vp.getBoundingClientRect();
-  const bb = meshInfo.bbox;
-  let kiri = Infinity, kanan = -Infinity, atas = Infinity, bawah = -Infinity;
-  for (let i = 0; i < 8; i++) {
-    const x = (i & 1) ? bb.max[0] : bb.min[0];
-    const y = (i & 2) ? bb.max[1] : bb.min[1];
-    const z = (i & 4) ? bb.max[2] : bb.min[2];
-    const p = new THREE.Vector3(x, y, z).project(camera);
-    const sx = rectVp.left + (p.x * 0.5 + 0.5) * w;
-    const sy = rectVp.top + (-p.y * 0.5 + 0.5) * h;
-    if (sx < kiri) kiri = sx;
-    if (sx > kanan) kanan = sx;
-    if (sy < atas) atas = sy;
-    if (sy > bawah) bawah = sy;
-  }
-  return { kiri, kanan, atas, bawah };
+  return {
+    kiri: rectVp.left + kotak.kiri,
+    kanan: rectVp.left + kotak.kanan,
+    atas: rectVp.top + kotak.atas,
+    bawah: rectVp.top + kotak.bawah,
+  };
 }
 
 function radiusFit() {
