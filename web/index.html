@@ -367,6 +367,17 @@
         <div class="viewport-panel" id="viewport-panel" aria-label="Viewport 3D">
           <div id="viewport"></div>
 
+          <div class="viewport-loading" id="viewport-loading" role="status" aria-live="polite" aria-label="Membangun mesh">
+            <div class="viewport-loading-card">
+              <span class="viewport-spinner" aria-hidden="true"></span>
+              <div class="viewport-loading-copy">
+                <strong id="viewport-loading-title">Membangun mesh 64³…</strong>
+                <span id="viewport-loading-sub">Menyiapkan geometri, normal, dan metrik</span>
+                <span class="viewport-skeleton" aria-hidden="true"><i></i><i></i><i></i></span>
+              </div>
+            </div>
+          </div>
+
           <div class="viewport-toolbar" role="toolbar" aria-label="Kontrol tampilan">
             <button type="button" class="icon-btn" id="view-wireframe" title="Tampilan wireframe" aria-label="Tampilan wireframe" aria-pressed="false">
               <svg class="icon"><use href="#i-mesh"/></svg>

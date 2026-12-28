@@ -270,9 +270,28 @@ function pasangTataLetak() {
 
 // ---------- status / galat ----------
 function showBusy(on, text, judul) {
-  // Status loading dipindah ke status bar bawah (tanpa overlay tengah layar).
   const info = $('build-info');
   document.body.dataset.sibuk = on ? '1' : '0';
+  const overlay = $('viewport-loading');
+  const judulTeks = String(judul || '');
+  const deskTeks = String(text || '');
+  if (overlay) {
+    const t = $('viewport-loading-title');
+    const sub = $('viewport-loading-sub');
+    if (on) {
+      const res = Number($('resolusi') && $('resolusi').value) || 64;
+      const membangunMesh = !judulTeks || /memuat|membangun|generate|reset|graf|ulang|menerapkan/i.test(`${judulTeks} ${deskTeks}`);
+      if (t) t.textContent = membangunMesh ? `Membangun mesh ${res}³…` : (deskTeks || `${judulTeks || 'Memproses'}…`);
+      if (sub) sub.textContent = membangunMesh
+        ? (deskTeks || judulTeks || 'Menyiapkan geometri, normal, dan metrik')
+        : (judulTeks || 'Menyiapkan berkas');
+      overlay.hidden = false;
+      document.body.dataset.membangun = '1';
+    } else {
+      overlay.hidden = true;
+      document.body.dataset.membangun = '0';
+    }
+  }
   if (!info) return;
   if (on) {
     if (!info.classList.contains('is-loading')) info.dataset.sebelumSibuk = info.textContent || '';
@@ -363,7 +382,11 @@ function renderPeringatanHud() {
   el.title = baris.join(' · ');
   for (const teks of baris) {
     const span = document.createElement('span');
-    span.textContent = teks;
+    let ringkas = teks;
+    if (/2× voxel/.test(teks)) ringkas = 'Tebal < 2× voxel';
+    else if (/dinding tipis/i.test(teks)) ringkas = 'Dinding tipis';
+    else if (ringkas.length > 30) ringkas = `${ringkas.slice(0, 28)}…`;
+    span.textContent = ringkas;
     span.title = teks;
     el.appendChild(span);
   }
@@ -566,17 +589,17 @@ function bulatkanPersegi(ctx, x, y, w, h, r) {
 
 function buatSpriteTeks(teks) {
   const kanvas = document.createElement('canvas');
-  const W = 512, H = 148;
+  const W = 512, H = 132;
   kanvas.width = W;
   kanvas.height = H;
   const ctx = kanvas.getContext('2d');
   ctx.clearRect(0, 0, W, H);
-  ctx.font = '600 56px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+  ctx.font = '600 60px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const lebar = Math.min(W - 24, ctx.measureText(teks).width + 56);
   const x0 = (W - lebar) / 2;
-  bulatkanPersegi(ctx, x0, 22, lebar, 104, 2);
+  bulatkanPersegi(ctx, x0, 10, lebar, 112, 2);
   // Gelap semi-transparan #16181D alpha 180/255, garis tepi tipis #2D3139.
   ctx.fillStyle = 'rgba(22, 24, 29, 0.706)';
   ctx.fill();
@@ -593,6 +616,7 @@ function buatSpriteTeks(teks) {
   const sp = new THREE.Sprite(mat);
   sp.renderOrder = 30;
   sp.userData.aspect = W / H;
+  sp.userData.teks = teks;
   return sp;
 }
 
@@ -719,6 +743,7 @@ function buatDimensi(bbox, maxDim, groundY) {
   // Label berjangkar di sudut proyeksi bounding box + offset layar 7px keluar.
   spP.userData.anchor = new THREE.Vector3(bbox.max[0], y0, bbox.max[2]);
   spP.userData.offsetPx = { x: 7, y: 7 };
+  spP.userData.peran = 'P';
   spP.position.copy(spP.userData.anchor);
   group.add(spP);
 
@@ -730,6 +755,7 @@ function buatDimensi(bbox, maxDim, groundY) {
   spL.scale.set(lebarL, lebarL / spL.userData.aspect, 1);
   spL.userData.anchor = new THREE.Vector3(bbox.max[0], y0, bbox.min[2]);
   spL.userData.offsetPx = { x: 7, y: 7 };
+  spL.userData.peran = 'L';
   spL.position.copy(spL.userData.anchor);
   group.add(spL);
 
@@ -742,6 +768,7 @@ function buatDimensi(bbox, maxDim, groundY) {
   spT.scale.set(lebarT, lebarT / spT.userData.aspect, 1);
   spT.userData.anchor = new THREE.Vector3(bbox.min[0], bbox.max[1], bbox.max[2]);
   spT.userData.offsetPx = { x: -7, y: -7 };
+  spT.userData.peran = 'T';
   spT.position.copy(spT.userData.anchor);
   group.add(spT);
   return group;
@@ -749,18 +776,112 @@ function buatDimensi(bbox, maxDim, groundY) {
 
 // Proyeksikan ulang jangkar label dimensi tiap frame: sudut bbox + offset 7px
 // layar (keluar dari objek) agar kotak label tidak menabrak garis tepi 3D.
+function kotakModelLayar() {
+  const vp = $('viewport');
+  if (!vp || !camera || !meshInfo || !meshInfo.bbox) return null;
+  const w = vp.clientWidth || 800;
+  const h = vp.clientHeight || 600;
+  const bb = meshInfo.bbox;
+  let kiri = Infinity, kanan = -Infinity, atas = Infinity, bawah = -Infinity;
+  for (let i = 0; i < 8; i++) {
+    const x = (i & 1) ? bb.max[0] : bb.min[0];
+    const y = (i & 2) ? bb.max[1] : bb.min[1];
+    const z = (i & 4) ? bb.max[2] : bb.min[2];
+    const p = new THREE.Vector3(x, y, z).project(camera);
+    const sx = (p.x * 0.5 + 0.5) * w;
+    const sy = (-p.y * 0.5 + 0.5) * h;
+    if (sx < kiri) kiri = sx;
+    if (sx > kanan) kanan = sx;
+    if (sy < atas) atas = sy;
+    if (sy > bawah) bawah = sy;
+  }
+  return { kiri, kanan, atas, bawah };
+}
+
 function perbaruiLabelDimensi() {
-  if (!dimGroup || !camera || typeof camera.project !== 'function') return;
+  if (!dimGroup || !camera) return;
   const vp = $('viewport');
   const w = (vp && vp.clientWidth) || 800;
   const h = (vp && vp.clientHeight) || 600;
+  // Lebar label dalam piksel layar, mengecil mengikuti ukuran viewport jendela.
+  const lebarTargetPx = Math.min(104, Math.max(60, (window.innerWidth || w) * 0.078));
+  const fovRad = (camera.fov * Math.PI) / 180;
+  const vf = Math.tan(fovRad / 2);
+  const model = kotakModelLayar();
   dimGroup.traverse((o) => {
     if (!o.isSprite || !o.userData.anchor || !o.userData.offsetPx) return;
+    const aspek = o.userData.aspect || 3.8;
+    const lebarPx = lebarTargetPx;
+    const tinggiPx = lebarPx / aspek;
+    const setengahW = lebarPx / 2;
+    const setengahH = tinggiPx / 2;
+    // Posisi layar awal dari jangkar bbox + offset.
     const p = o.userData.anchor.clone().project(camera);
-    p.x += (o.userData.offsetPx.x / w) * 2;
-    p.y -= (o.userData.offsetPx.y / h) * 2;
-    o.position.copy(p.unproject(camera));
+    let sx = (p.x * 0.5 + 0.5) * w + o.userData.offsetPx.x;
+    let sy = (-p.y * 0.5 + 0.5) * h + o.userData.offsetPx.y;
+    const peran = o.userData.peran;
+    if (model) {
+      // Tempatkan di luar kotak model agar tidak menutupi model.
+      if (peran === 'P') {
+        sy = Math.max(sy, model.bawah + 8 + setengahH);
+        sx = jepit(sx, model.kiri, model.kanan);
+      } else if (peran === 'L') {
+        sx = Math.max(sx, model.kanan + 8 + setengahW);
+        sy = jepit(sy, model.atas, model.bawah);
+      } else if (peran === 'T') {
+        sx = Math.min(sx, model.kiri - 8 - setengahW);
+        sy = jepit(sy, model.atas, model.bawah);
+      }
+    }
+    sx = jepit(sx, 4 + setengahW, w - 4 - setengahW);
+    sy = jepit(sy, 4 + setengahH, h - 4 - setengahH);
+    const ndc = new THREE.Vector3((sx / w) * 2 - 1, 1 - (sy / h) * 2, p.z);
+    o.position.copy(ndc.unproject(camera));
+    const dist = Math.max(1e-6, camera.position.distanceTo(o.position));
+    const worldPerPx = (2 * dist * vf) / Math.max(1, h);
+    const lebarDunia = lebarTargetPx * worldPerPx;
+    o.scale.set(lebarDunia, lebarDunia / aspek, 1);
   });
+}
+
+function infoLabelDimensi() {
+  const vp = $('viewport');
+  if (!vp || !camera || !dimGroup) return [];
+  const w = vp.clientWidth || 800;
+  const h = vp.clientHeight || 600;
+  const rectVp = vp.getBoundingClientRect();
+  const vf = Math.tan((camera.fov * Math.PI) / 360);
+  const hasil = [];
+  dimGroup.traverse((o) => {
+    if (!o.isSprite || !o.userData.teks) return;
+    const dist = Math.max(1e-6, camera.position.distanceTo(o.position));
+    const worldPerPx = (2 * dist * vf) / Math.max(1, h);
+    const lebarPx = o.scale.x / worldPerPx;
+    const tinggiPx = o.scale.y / worldPerPx;
+    const p = o.position.clone().project(camera);
+    const cx = rectVp.left + (p.x * 0.5 + 0.5) * w;
+    const cy = rectVp.top + (-p.y * 0.5 + 0.5) * h;
+    hasil.push({
+      teks: o.userData.teks,
+      lebarPx, tinggiPx,
+      kiri: cx - lebarPx / 2, kanan: cx + lebarPx / 2,
+      atas: cy - tinggiPx / 2, bawah: cy + tinggiPx / 2,
+    });
+  });
+  return hasil;
+}
+
+function infoModelLayar() {
+  const vp = $('viewport');
+  const kotak = kotakModelLayar();
+  if (!vp || !kotak) return null;
+  const rectVp = vp.getBoundingClientRect();
+  return {
+    kiri: rectVp.left + kotak.kiri,
+    kanan: rectVp.left + kotak.kanan,
+    atas: rectVp.top + kotak.atas,
+    bawah: rectVp.top + kotak.bawah,
+  };
 }
 
 function radiusFit() {
@@ -2077,8 +2198,8 @@ function updateMetrik(j, ms, resolusi, cepat) {
   app.waktuBangunTerakhir = sekarang;
   const jam = sekarang.toLocaleTimeString('id-ID', { hour12: false });
   const infoBuild = $('build-info');
-  infoBuild.textContent = `${formatDurasi(ms)} · ${resolusi}³${cepat ? ' cepat' : ''} · ${mesh.segitiga.toLocaleString('id-ID')} segitiga · ${j.bahan} · ${jam}`;
-  infoBuild.title = `Terakhir dibangun ${sekarang.toLocaleString('id-ID')} (${formatDurasi(ms)})`;
+  infoBuild.textContent = `${formatDurasi(ms)} · ${resolusi}³${cepat ? ' cepat' : ''} · ${jam}`;
+  infoBuild.title = `Terakhir dibangun ${sekarang.toLocaleString('id-ID')} (${formatDurasi(ms)}) — ${mesh.segitiga.toLocaleString('id-ID')} segitiga, ${j.bahan}`;
   infoBuild.dataset.rebuildMs = ms.toFixed(0);
   infoBuild.dataset.waktuBangun = sekarang.toISOString();
   const infoParam = $('param-info');
@@ -5180,6 +5301,8 @@ async function init() {
     pilihUnsur,
     formatLabelParam,
     perbaruiLabelDimensi,
+    infoLabelDimensi,
+    infoModelLayar,
   };
 }
 

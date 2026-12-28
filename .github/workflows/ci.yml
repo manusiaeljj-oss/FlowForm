@@ -85,6 +85,10 @@ jobs:
         env:
           UI_REQUIRE_PLAYWRIGHT: '1'
         run: node tests/web/playwright_fase47.mjs
+      - name: Uji Fase 8 UX (label dimensi, status bar, indikator membangun mesh)
+        env:
+          UI_REQUIRE_PLAYWRIGHT: '1'
+        run: node tests/web/playwright_ux_poles.mjs
       - name: Simpan artefak UI (tangkapan layar docs/screens/ + waktu bangun ulang)
         uses: actions/upload-artifact@v4
         with:
