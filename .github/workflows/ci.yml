@@ -93,6 +93,10 @@ jobs:
         env:
           UI_REQUIRE_PLAYWRIGHT: '1'
         run: node tests/web/playwright_chat_streaming.mjs
+      - name: Tangkapan layar botol 64/96/128 (iso 1280x800, normal SDF)
+        env:
+          UI_REQUIRE_PLAYWRIGHT: '1'
+        run: node tests/web/playwright_screens_botol.mjs
       - name: Simpan artefak UI (tangkapan layar docs/screens/ + waktu bangun ulang)
         uses: actions/upload-artifact@v4
         with:

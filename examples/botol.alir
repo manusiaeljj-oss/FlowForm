@@ -35,12 +35,24 @@ fungsi profil_luar(r_badan: float, h_badan: float, r_leher: float,
     state p: daftar_float = daftar_f_baru();
     state i: int = 0;
     state n: int = 10;
+    state nf: int = 5;
+    state rf: float = 6.0;
     state t: float = 0.0;
     state s: float = 0.0;
     state r: float = 0.0;
     state z: float = 0.0;
+    state ang: float = 0.0;
     daftar_f_dorong(p, 0.0); daftar_f_dorong(p, 0.0);
-    daftar_f_dorong(p, r_badan); daftar_f_dorong(p, 0.0);
+    daftar_f_dorong(p, r_badan - rf); daftar_f_dorong(p, 0.0);
+    # Fillet sudut bawah (radius rf) agar tepi dasar tidak bergerigi di grid kasar.
+    i = 0;
+    selama (i <= nf) {
+        ang = (0.0 - 90.0 + 90.0 * ke_float(i) / ke_float(nf)) * 3.14159265358979323846 / 180.0;
+        r = r_badan - rf + rf * cos(ang);
+        z = rf + rf * sin(ang);
+        daftar_f_dorong(p, r); daftar_f_dorong(p, z);
+        i = i + 1;
+    }
     daftar_f_dorong(p, r_badan); daftar_f_dorong(p, h_badan);
     i = 1;
     selama (i <= n) {
@@ -64,6 +76,8 @@ fungsi profil_dalam(r_badan: float, h_badan: float, r_leher: float,
     state p: daftar_float = daftar_f_baru();
     state i: int = 0;
     state n: int = 10;
+    state nf: int = 5;
+    state rf: float = 6.0;
     state t: float = 0.0;
     state s: float = 0.0;
     state ds: float = 0.0;
@@ -74,9 +88,24 @@ fungsi profil_dalam(r_badan: float, h_badan: float, r_leher: float,
     state L: float = 0.0;
     state r_in: float = 0.0;
     state z_in: float = 0.0;
+    state ang: float = 0.0;
     daftar_f_dorong(p, 0.0); daftar_f_dorong(p, tebal);
-    daftar_f_dorong(p, r_badan - tebal); daftar_f_dorong(p, tebal);
-    daftar_f_dorong(p, r_badan - tebal); daftar_f_dorong(p, h_badan);
+    jika (rf > tebal) {
+        # Offset fillet luar: busur dalam berjari-jari rf - tebal (tebal tetap).
+        daftar_f_dorong(p, r_badan - rf); daftar_f_dorong(p, tebal);
+        i = 0;
+        selama (i <= nf) {
+            ang = (0.0 - 90.0 + 90.0 * ke_float(i) / ke_float(nf)) * 3.14159265358979323846 / 180.0;
+            r_in = r_badan - rf + (rf - tebal) * cos(ang);
+            z_in = rf + (rf - tebal) * sin(ang);
+            daftar_f_dorong(p, r_in); daftar_f_dorong(p, z_in);
+            i = i + 1;
+        }
+        daftar_f_dorong(p, r_badan - tebal); daftar_f_dorong(p, h_badan);
+    } selain {
+        daftar_f_dorong(p, r_badan - tebal); daftar_f_dorong(p, tebal);
+        daftar_f_dorong(p, r_badan - tebal); daftar_f_dorong(p, h_badan);
+    }
     i = 1;
     selama (i <= n) {
         t = ke_float(i) / ke_float(n);
@@ -112,17 +141,17 @@ state p_luar: daftar_float = profil_luar(radius_badan, tinggi_badan,
 state n_luar: int = daftar_f_panjang(p_luar) / 2;
 state luar_profil: int = ff_sdf_revolve_profil(p_luar, n_luar);
 
-state z_ulir_0: float = z_bahu + tinggi_leher * 0.10;
-state z_ulir_1: float = z_puncak - tinggi_leher * 0.10;
+state z_ulir_0: float = z_bahu + tinggi_leher * 0.06;
+state z_ulir_1: float = z_puncak - tinggi_leher * 0.06;
 state ulir: int = ff_sdf_ulir(0.0, 0.0, z_ulir_0, z_ulir_1,
-                              radius_leher, tebal_ulir * 4.2,
-                              tebal_ulir * 1.5, tebal_ulir * 2.2);
+                              radius_leher, tebal_ulir * 7.5,
+                              tebal_ulir * 3.0, tebal_ulir * 5.0);
 
 # Pegangan: busur setengah lingkaran di bidang XZ (sumbu Y) pada sisi +X;
 # kedua ujung busur berada di permukaan badan sehingga menyatu tanpa lubang.
 state pegangan_R: float = batas_pegangan(tinggi_badan, lebar_pegangan);
 state pegangan: int = ff_sdf_busur(radius_badan, 0.0, tinggi_badan * 0.5,
-                                   pegangan_R, tebal_pegangan * 0.5,
+                                   pegangan_R, tebal_pegangan,
                                    1, 0.0 - 90.0, 90.0);
 
 state luar_1: int = ff_sdf_gabung(luar_profil, ulir);

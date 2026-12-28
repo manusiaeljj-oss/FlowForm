@@ -162,6 +162,14 @@ publik fungsi ff_cli_main() -> int {
     state rasio_tebal: float = 0.0;
     state tipis: int = 0;
     state resolusi_saran: int = 0;
+    state fitur_halus: int = 0;
+    state pegangan_tipis: int = 0;
+    state saran_fitur: int = 0;
+    state saran_pegangan: int = 0;
+    state kd_ulir: float = 0.0;
+    state dia_pegangan: float = 0.0;
+    state rasio_fitur: float = 0.0;
+    state rasio_pegangan: float = 0.0;
 
     jika (argc() < 2) {
         pb_bebas(pb);
@@ -252,6 +260,9 @@ publik fungsi ff_cli_main() -> int {
     jika (teks_eq(perintah, "bangun")) {
         tulis = cli_ekspor_berkas("stl", keluar);
         menulis = 1;
+        jika (tulis == 0) {
+            jika (ff_ekspor_nrm(cli_gabung_jalur(keluar, "mesh.nrm")) < 0) { tulis = -2; }
+        }
     } selain jika (teks_eq(perintah, "ekspor")) {
         tulis = cli_ekspor_berkas(format, keluar);
         menulis = 1;
@@ -282,10 +293,36 @@ publik fungsi ff_cli_main() -> int {
         }
     }
 
+    # Peringatan fitur di bawah batas resolusi: kedalaman ulir < 2 sel,
+    # diameter pegangan (busur) < 3 sel. Masing-masing punya resolusi_saran.
+    saran_fitur = resolusi;
+    saran_pegangan = resolusi;
+    kd_ulir = ff_geom_ulir_kedalaman_min();
+    jika (kd_ulir > 0.0 && M_H > 0.0) {
+        rasio_fitur = kd_ulir / M_H;
+        jika (rasio_fitur < 2.0) {
+            fitur_halus = 1;
+            saran_fitur = ke_int(langit(ke_float(resolusi) * 2.0 * M_H / kd_ulir));
+            jika (saran_fitur < resolusi) { saran_fitur = resolusi; }
+            jika (saran_fitur > FF_RES_MAKS) { saran_fitur = FF_RES_MAKS; }
+        }
+    }
+    dia_pegangan = ff_geom_busur_diameter_min();
+    jika (dia_pegangan > 0.0 && M_H > 0.0) {
+        rasio_pegangan = dia_pegangan / M_H;
+        jika (rasio_pegangan < 3.0) {
+            pegangan_tipis = 1;
+            saran_pegangan = ke_int(langit(ke_float(resolusi) * 3.0 * M_H / dia_pegangan));
+            jika (saran_pegangan < resolusi) { saran_pegangan = resolusi; }
+            jika (saran_pegangan > FF_RES_MAKS) { saran_pegangan = FF_RES_MAKS; }
+        }
+    }
+
     rho = ff_material_kerapatan(FF_BAHAN);
     lulus = 0;
     jika (M_TERTUTUP == 1 && M_MANIFOLD == 1 && M_ORIENTASI == 1 &&
-         M_SEGITIGA_DEGENERAT == 0 && tebal > 0.0 && tipis == 0) {
+         M_SEGITIGA_DEGENERAT == 0 && tebal > 0.0 && tipis == 0 &&
+         fitur_halus == 0 && pegangan_tipis == 0) {
         lulus = 1;
     }
 
@@ -316,6 +353,34 @@ publik fungsi ff_cli_main() -> int {
         json_pb_kunci(pb, "resolusi_saran"); json_pb_int(pb, resolusi_saran);
         json_pb_objek_tutup(pb);
     }
+    jika (fitur_halus == 1) {
+        jika (tipis == 1) { json_pb_koma(pb); }
+        json_pb_objek_awal(pb);
+        json_pb_kunci(pb, "kode"); json_pb_teks(pb, "W_FITUR_HALUS"); json_pb_koma(pb);
+        json_pb_kunci(pb, "fitur"); json_pb_teks(pb, "ulir"); json_pb_koma(pb);
+        json_pb_kunci(pb, "pesan");
+        json_pb_teks(pb, "kedalaman ulir lebih kecil dari 2 sel grid; ulir dapat tampak kasar pada resolusi ini");
+        json_pb_koma(pb);
+        json_pb_kunci(pb, "ukuran_mm"); ex_angka_tetap(pb, kd_ulir, 4); json_pb_koma(pb);
+        json_pb_kunci(pb, "sel_mm"); ex_angka_tetap(pb, M_H, 4); json_pb_koma(pb);
+        json_pb_kunci(pb, "rasio_sel"); ex_angka_tetap(pb, rasio_fitur, 4); json_pb_koma(pb);
+        json_pb_kunci(pb, "resolusi_saran"); json_pb_int(pb, saran_fitur);
+        json_pb_objek_tutup(pb);
+    }
+    jika (pegangan_tipis == 1) {
+        jika (tipis == 1 || fitur_halus == 1) { json_pb_koma(pb); }
+        json_pb_objek_awal(pb);
+        json_pb_kunci(pb, "kode"); json_pb_teks(pb, "W_PEGANGAN_TIPIS"); json_pb_koma(pb);
+        json_pb_kunci(pb, "fitur"); json_pb_teks(pb, "pegangan"); json_pb_koma(pb);
+        json_pb_kunci(pb, "pesan");
+        json_pb_teks(pb, "diameter pegangan lebih kecil dari 3 sel grid; pegangan dapat tipis atau bergerigi pada resolusi ini");
+        json_pb_koma(pb);
+        json_pb_kunci(pb, "ukuran_mm"); ex_angka_tetap(pb, dia_pegangan, 4); json_pb_koma(pb);
+        json_pb_kunci(pb, "sel_mm"); ex_angka_tetap(pb, M_H, 4); json_pb_koma(pb);
+        json_pb_kunci(pb, "rasio_sel"); ex_angka_tetap(pb, rasio_pegangan, 4); json_pb_koma(pb);
+        json_pb_kunci(pb, "resolusi_saran"); json_pb_int(pb, saran_pegangan);
+        json_pb_objek_tutup(pb);
+    }
     json_pb_array_tutup(pb);
     jika (tulis == 0 && menulis == 1) {
         json_pb_koma(pb);
@@ -336,7 +401,8 @@ publik fungsi ff_cli_main() -> int {
         json_pb_kunci(pb, "tanpa_segitiga_degenerat"); json_pb_bool(pb, M_SEGITIGA_DEGENERAT == 0); json_pb_koma(pb);
         json_pb_kunci(pb, "bahan_dikenal"); json_pb_bool(pb, benar); json_pb_koma(pb);
         json_pb_kunci(pb, "tebal_dinding_terdeteksi"); json_pb_bool(pb, tebal > 0.0); json_pb_koma(pb);
-        json_pb_kunci(pb, "tanpa_peringatan_dinding_tipis"); json_pb_bool(pb, tipis == 0);
+        json_pb_kunci(pb, "tanpa_peringatan_dinding_tipis"); json_pb_bool(pb, tipis == 0); json_pb_koma(pb);
+        json_pb_kunci(pb, "tanpa_peringatan_fitur"); json_pb_bool(pb, fitur_halus == 0 && pegangan_tipis == 0);
         json_pb_objek_tutup(pb);
     }
     json_pb_objek_tutup(pb);

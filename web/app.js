@@ -383,7 +383,9 @@ function renderPeringatanHud() {
   for (const teks of baris) {
     const span = document.createElement('span');
     let ringkas = teks;
-    if (/2× voxel/.test(teks)) ringkas = 'Tebal < 2× voxel';
+    if (/W_PEGANGAN_TIPIS/.test(teks)) ringkas = 'Pegangan tipis';
+    else if (/W_FITUR_HALUS/.test(teks)) ringkas = 'Fitur halus';
+    else if (/2× voxel/.test(teks)) ringkas = 'Tebal < 2× voxel';
     else if (/dinding tipis/i.test(teks)) ringkas = 'Dinding tipis';
     else if (ringkas.length > 30) ringkas = `${ringkas.slice(0, 28)}…`;
     span.textContent = ringkas;
@@ -1521,7 +1523,10 @@ function perbaruiSimulasi(dt) {
 }
 
 async function muatMesh(opsi) {
-  const r = await fetch(`/api/mesh?t=${Date.now()}`, { cache: 'no-store' });
+  const [r, rn] = await Promise.all([
+    fetch(`/api/mesh?t=${Date.now()}`, { cache: 'no-store' }),
+    fetch(`/api/normal?t=${Date.now()}`, { cache: 'no-store' }).catch(() => null),
+  ]);
   if (!r.ok) {
     let j = null;
     try { j = await r.json(); } catch (_) { /* abaikan */ }
@@ -1533,7 +1538,11 @@ async function muatMesh(opsi) {
     throw err;
   }
   const buf = await r.arrayBuffer();
-  const m = parseSTL(buf);
+  let nbuf = null;
+  if (rn && rn.ok) {
+    try { nbuf = await rn.arrayBuffer(); } catch (_) { nbuf = null; }
+  }
+  const m = parseSTL(buf, nbuf);
   app.meshSig = m.sig;
   document.body.dataset.meshSignature = m.sig;
 
@@ -1557,7 +1566,13 @@ async function muatMesh(opsi) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
     geo.setIndex(new THREE.BufferAttribute(m.indeks, 1));
-    geo.computeVertexNormals();
+    if (m.normals && m.normals.length === m.pos.length) {
+      geo.setAttribute('normal', new THREE.BufferAttribute(m.normals, 3));
+      document.body.dataset.normalSumber = 'sdf';
+    } else {
+      geo.computeVertexNormals();
+      document.body.dataset.normalSumber = 'geometri';
+    }
     geo.computeBoundingBox();
     geo.computeBoundingSphere();
     const namaBahan = (app.lastJson && app.lastJson.bahan) || 'PET';
@@ -2132,11 +2147,15 @@ function updateMetrik(j, ms, resolusi, cepat) {
   if (wadah) wadah.classList.remove('is-warn', 'is-error');
   const warns = j.peringatan || [];
   if (warns.length) {
-    st.textContent = 'Dinding tipis';
+    const w = warns[0];
+    st.textContent = w.kode === 'W_PEGANGAN_TIPIS' ? 'Pegangan tipis'
+      : (w.kode === 'W_FITUR_HALUS' ? 'Fitur halus' : 'Dinding tipis');
     st.dataset.nilai = 'warning';
     if (wadah) wadah.classList.add('is-warn');
-    const w = warns[0];
-    showWarning(`${w.kode} — tebal minimum ${teksNilai(w.tebal_min_mm)} mm lebih kecil dari sel ${teksNilai(w.sel_mm)} mm. Naikkan resolusi ke ${w.resolusi_saran}³ atau pertebal dinding.`);
+    const pesan = w.pesan || (w.kode === 'W_DINDING_TIPIS'
+      ? `tebal minimum ${teksNilai(w.tebal_min_mm)} mm lebih kecil dari sel ${teksNilai(w.sel_mm)} mm`
+      : `ukuran ${teksNilai(w.ukuran_mm)} mm lebih kecil dari batas sel ${teksNilai(w.sel_mm)} mm`);
+    showWarning(`${w.kode} — ${pesan}. Naikkan resolusi ke ${w.resolusi_saran}³.`);
   } else if (mesh.tertutup && mesh.manifold) {
     st.textContent = 'Tertutup & manifold';
     st.dataset.nilai = 'ok';

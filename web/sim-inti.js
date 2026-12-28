@@ -3,7 +3,7 @@
 // agar fisika + tumbukan yang diukur adalah kode yang sama dengan yang berjalan.
 
 // Uraikan STL biner (mm, Z-atas) → geometri three.js (Y-atas): (x, z, -y).
-export function parseSTL(buffer) {
+export function parseSTL(buffer, normalBuffer) {
   if (ArrayBuffer.isView(buffer)) {
     buffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
   }
@@ -12,8 +12,20 @@ export function parseSTL(buffer) {
   const dv = new DataView(buffer);
   const nt = dv.getUint32(80, true);
   if (buffer.byteLength < 84 + nt * 50) throw new Error('ukuran STL tidak cocok dengan jumlah segitiga');
+  let nrmDv = null;
+  if (normalBuffer) {
+    let nb = normalBuffer;
+    if (ArrayBuffer.isView(nb)) nb = nb.buffer.slice(nb.byteOffset, nb.byteOffset + nb.byteLength);
+    if (nb instanceof ArrayBuffer && nb.byteLength >= 12) {
+      const nd = new DataView(nb);
+      const magic = String.fromCharCode(nd.getUint8(0), nd.getUint8(1), nd.getUint8(2), nd.getUint8(3), nd.getUint8(4), nd.getUint8(5));
+      const ntN = nd.getUint32(8, true);
+      if (magic === 'FFNRM1' && ntN === nt && nb.byteLength >= 12 + nt * 36) nrmDv = nd;
+    }
+  }
   const peta = new Map();
   const pos = [];
+  const normals = [];
   const indeks = new Uint32Array(nt * 3);
   const bbox = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
   let o = 84;
@@ -29,6 +41,13 @@ export function parseSTL(buffer) {
         idx = pos.length / 3;
         peta.set(kunci, idx);
         pos.push(px, py, pz);
+        if (nrmDv) {
+          const no = 12 + (t * 3 + k) * 12;
+          const nx = nrmDv.getFloat32(no, true);
+          const ny = nrmDv.getFloat32(no + 4, true);
+          const nz = nrmDv.getFloat32(no + 8, true);
+          normals.push(nx, nz, -ny);
+        }
         if (px < bbox.min[0]) bbox.min[0] = px; if (px > bbox.max[0]) bbox.max[0] = px;
         if (py < bbox.min[1]) bbox.min[1] = py; if (py > bbox.max[1]) bbox.max[1] = py;
         if (pz < bbox.min[2]) bbox.min[2] = pz; if (pz > bbox.max[2]) bbox.max[2] = pz;
@@ -38,13 +57,14 @@ export function parseSTL(buffer) {
     o += 2;
   }
   const posArr = new Float32Array(pos);
+  const nrmArr = nrmDv && normals.length === pos.length ? new Float32Array(normals) : null;
   let sig = 2166136261 >>> 0;
   sig = Math.imul(sig ^ nt, 16777619) >>> 0;
   const ncek = Math.min(posArr.length, 900);
   for (let i = 0; i < ncek; i++) {
     sig = Math.imul(sig ^ (Math.round(posArr[i] * 1000) & 0xffffffff), 16777619) >>> 0;
   }
-  return { pos: posArr, indeks, nt, bbox, sig: `${nt}-${sig.toString(16)}` };
+  return { pos: posArr, indeks, nt, bbox, normals: nrmArr, sig: `${nt}-${sig.toString(16)}` };
 }
 
 export function titikTerdekatSegitiga(px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz, out) {

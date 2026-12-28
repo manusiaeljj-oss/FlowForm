@@ -355,30 +355,24 @@ publik fungsi ff_sdf_ulir(cx: float, cy: float, z_mulai: float, z_akhir: float,
     state z1: float = z_akhir;
     state ex: float = 0.0;
     state tmp: float = 0.0;
-    state rt: float = 0.0;
-    state rc: float = 0.0;
-    state pp: float = 0.0;
-    state sk: float = 0.0;
+    state hw: float = 0.0;
     state cap: float = 0.0;
     jika (n < 0) { kembali -1; }
     jika (rr <= 1.0e-6 || p <= 1.0e-6 || kd <= 1.0e-6 || tb <= 1.0e-6) { kembali -1; }
     jika (z1 < z0) { tmp = z0; z0 = z1; z1 = tmp; }
-    # Tabung helikal bulat: jari-jari penampang rt, pusat di rc agar tonjolan
-    # radial luar = kd; rt diperbesar bila perlu agar menempel ke leher.
-    rt = tb * 0.5;
-    jika (rt < kd * 0.6) { rt = kd * 0.6; }
-    rc = rr + kd - rt;
-    pp = p / 6.28318530717958647692;
-    sk = rc / akar(rc * rc + pp * pp);
+    # Ulir sebagai rusuk helikal radial (bukan tabung tempel): permukaan
+    # R(theta,z) = r + kedalaman * taper(z) * bump(fase heliks).
+    # Lebar rusuk tb dibatasi < pitch agar antar-putaran tidak menutup.
+    hw = tb * 0.5;
+    jika (hw > p * 0.49) { hw = p * 0.49; }
+    cap = p * 0.20;
+    jika (cap > (z1 - z0) * 0.2) { cap = (z1 - z0) * 0.2; }
+    jika (cap < 1.0e-3) { cap = 1.0e-3; }
     f_ubah(n, 0, cx); f_ubah(n, 1, cy);
     f_ubah(n, 2, z0); f_ubah(n, 3, z1);
     f_ubah(n, 4, rr); f_ubah(n, 5, p);
     f_ubah(n, 6, kd); f_ubah(n, 7, tb);
-    cap = p * 0.35;
-    jika (cap > (z1 - z0) * 0.2) { cap = (z1 - z0) * 0.2; }
-    jika (cap < 1.0e-3) { cap = 1.0e-3; }
-    f_ubah(n, 8, rc); f_ubah(n, 9, rt); f_ubah(n, 10, sk);
-    f_ubah(n, 11, cap);
+    f_ubah(n, 8, cap); f_ubah(n, 9, hw);
     ex = rr + kd + 1.0;
     batas_set(n, cx - ex, cy - ex, z0 - 0.5, cx + ex, cy + ex, z1 + 0.5);
     kembali n;
@@ -1008,34 +1002,38 @@ publik fungsi ff_sdf_nilai(n: int, x: float, y: float, z: float) -> float {
     }
 
     jika (jenis == 18) {
-        # ulir helikal sumbu Z: tabung bulat mengikuti kurva heliks, mengecil
-        # halus (taper) di kedua ujung agar menyatu ke leher tanpa bibir tajam.
+        # ulir helikal sumbu Z: rusuk radial halus R(theta,z) = r + kd*tau*bump.
         qx = x - f_ambil(n, 0);
         qy = y - f_ambil(n, 1);
         rad = panjang3(qx, qy, 0.0);
         a = f_ambil(n, 2);
         b = f_ambil(n, 3);
+        rr = f_ambil(n, 4);
         kk = f_ambil(n, 5);
-        rr = f_ambil(n, 8);   # jari-jari pusat heliks
-        kd = f_ambil(n, 9);   # jari-jari tabung
-        tb = f_ambil(n, 10);  # faktor miring heliks
+        kd = f_ambil(n, 6);
+        tb = f_ambil(n, 9);   # setengah lebar rusuk
         t = atan2(qy, qx);
         w = (z - a) - kk * t / 6.28318530717958647692;
         w = w - kk * lantai(w / kk + 0.5);
+        # taper halus di ujung z agar rusuk menyatu ke leher tanpa bibir tajam
         e = z - a;
         jika (e < 0.0) { e = 0.0; }
         f = b - z;
         jika (f < 0.0) { f = 0.0; }
         jika (f < e) { e = f; }
-        u = e / f_ambil(n, 11);
+        u = e / f_ambil(n, 8);
         jika (u > 1.0) { u = 1.0; }
         u = u * u * (3.0 - 2.0 * u);
-        r = f_ambil(n, 4);
-        v = r + (rr - r) * u;
-        r = kd * u;
-        d = rad - v;
-        e = w * tb;
-        kembali akar(d * d + e * e) - r;
+        c = 0.0;
+        jika (mutlak(w) < tb) {
+            c = 0.5 * (1.0 + cos(3.14159265358979323846 * w / tb));
+        }
+        r = rr + kd * u * c;
+        d = rad - r;
+        f = a - z;
+        jika (z - b > f) { f = z - b; }
+        jika (f > d) { d = f; }
+        kembali d;
     }
 
     jika (jenis == 19) {
@@ -1074,6 +1072,45 @@ publik fungsi ff_sdf_nilai(n: int, x: float, y: float, z: float) -> float {
     }
 
     kembali 1.0e30;
+}
+
+# --- Pemindaian fitur untuk peringatan resolusi (CLI periksa/ukur) ---
+# Kedalaman minimum simpul ulir (jenis 18); 0 bila tidak ada.
+publik fungsi ff_geom_ulir_kedalaman_min() -> float {
+    state i: int = 0;
+    state jenis: int = 0;
+    state v: float = 0.0;
+    state minv: float = 0.0;
+    state ada: int = 0;
+    selama (i < GEOM_JUMLAH) {
+        jenis = NODE_I[i * 5];
+        jika (jenis == 18) {
+            v = mutlak(NODE_F[i * 20 + 6]);
+            jika (ada == 0 || v < minv) { minv = v; ada = 1; }
+        }
+        i = i + 1;
+    }
+    jika (ada == 0) { kembali 0.0; }
+    kembali minv;
+}
+
+# Diameter tabung minimum simpul busur/pegangan (jenis 19); 0 bila tidak ada.
+publik fungsi ff_geom_busur_diameter_min() -> float {
+    state i: int = 0;
+    state jenis: int = 0;
+    state v: float = 0.0;
+    state minv: float = 0.0;
+    state ada: int = 0;
+    selama (i < GEOM_JUMLAH) {
+        jenis = NODE_I[i * 5];
+        jika (jenis == 19) {
+            v = 2.0 * mutlak(NODE_F[i * 20 + 4]);
+            jika (ada == 0 || v < minv) { minv = v; ada = 1; }
+        }
+        i = i + 1;
+    }
+    jika (ada == 0) { kembali 0.0; }
+    kembali minv;
 }
 
 # Gradien SDF lewat beda hingga tengah (untuk normal/ketebalan).

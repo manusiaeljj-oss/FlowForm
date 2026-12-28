@@ -28,10 +28,10 @@ Fungsi: `ff_mesh_tebal_min(root, jumlah_sampel, kedalaman_maks)` di
   Contoh: botol lama berdinding 2.5 mm pada 64^3 (h ≈ 3.2 mm) menghasilkan
   volume kurang dari setengah nilai konvergen dan ketebalan 0.58–1.08 mm.
   Contoh `examples/botol.alir` sekarang memakai dinding 5 mm yang di-offset
-  tegak lurus di bahu S-curve, ulir helikal (pitch 9,24 mm, kedalaman 3,3 mm,
-  diameter pita 4,84 mm, ujung taper) dan pegangan busur parsial sehingga
-  64^3 dan 128^3 sama-sama lolos tanpa peringatan (tebal min terukur 3,334 mm
-  dan 4,528 mm).
+  tegak lurus di bahu S-curve, fillet dasar 6 mm, ulir rusuk helikal radial
+  (pitch 16,5 mm, kedalaman 6,6 mm, lebar 11 mm) dan pegangan busur radius
+  7 mm sehingga 64^3/96^3/128^3 lolos tanpa peringatan (tebal min terukur
+  4,903 mm / 4,927 mm / 2,960 mm).
 
 ## Peringatan `W_DINDING_TIPIS` (sejak perbaikan konvergensi)
 
@@ -53,6 +53,21 @@ CLI menghitung `rasio = tebal_min / h` (h = `M_H`). Bila `tebal_min > 0` dan
 - Warning ini berbasis pengukuran aproksimatif; ia menandai risiko
   under-resolusi, bukan sertifikat kualitas cetak.
 
+## Peringatan fitur di bawah resolusi (Fase 9)
+
+Selain `W_DINDING_TIPIS` (`tebal_min < 1 sel`), `periksa`/`ukur` memindai
+simpul graf SDF dan memberi peringatan dengan `resolusi_saran`:
+
+- `W_FITUR_HALUS` — kedalaman simpul ulir (`jenis 18`) < 2 sel grid;
+  `resolusi_saran = ceil(resolusi * 2 * h / kedalaman)`, dijepit ke `[res,160]`.
+- `W_PEGANGAN_TIPIS` — diameter simpul busur/pegangan (`jenis 19`, `2*r`) < 3
+  sel grid; `resolusi_saran = ceil(resolusi * 3 * h / diameter)`, dijepit.
+
+Bila salah satu muncul, `lulus` bernilai false dan `periksa` keluar kode 6.
+Default botol 64^3/96^3/128^3 tidak memicunya; `tebal_pegangan=3` pada 64^3
+memicu `W_PEGANGAN_TIPIS` (`ukuran_mm=6`, `resolusi_saran=102`), dan
+`tebal_ulir=1` memicu `W_FITUR_HALUS` (`ukuran_mm=3`, `resolusi_saran=136`).
+
 ## Uji
 
 - Bola padat `r=10` pada 24^3: hasil ≈ 20 mm (toleransi 1.2 mm).
@@ -61,9 +76,11 @@ CLI menghitung `rasio = tebal_min / h` (h = `M_H`). Bila `tebal_min > 0` dan
   memunculkan `W_DINDING_TIPIS` dengan `resolusi_saran=114`; `periksa` gagal
   kode 6; pada 96^3 peringatan hilang dan `lulus:true`.
 - Botol 32^3/64^3/96^3/128^3: 64^3, 96^3, 128^3 tertutup & manifold tanpa
-  sisi batas dan `peringatan == []`; 32^3 memicu `W_DINDING_TIPIS` dengan
-  `resolusi_saran=103`; selisih volume 64^3 vs 128^3 terukur 0,43% (ambang
-  uji e2e ≤ 2,5%).
+  sisi batas dan `peringatan == []`; 32^3 memicu `W_DINDING_TIPIS` (100),
+  `W_FITUR_HALUS` (66), `W_PEGANGAN_TIPIS` (47); selisih volume 64^3 vs 128^3
+  terukur 0,35% (ambang uji e2e ≤ 2,5%).
+- `periksa` botol dengan `tebal_pegangan=3` atau `tebal_ulir=1` gagal kode 6
+  dengan peringatan spesifik dan `resolusi_saran` sesuai rumus.
 
 Angka ini adalah **aproksimasi**, bukan pengganti analisis dinding atau
 pemeriksaan cetak penuh (Fase 5).

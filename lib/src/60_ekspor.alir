@@ -158,6 +158,48 @@ publik fungsi ff_ekspor_stl_ascii(path: teks) -> int {
     kembali hasil;
 }
 
+# Sampingan normal gradien SDF untuk web: header "FFNRM1" + 2 byte 0 +
+# uint32 LE jumlah segitiga, lalu 9 float32 LE per segitiga (normal 3 sudut
+# dalam urutan segitiga STL biner, koordinat mesh mm Z-atas).
+publik fungsi ff_ekspor_nrm(path: teks) -> int {
+    state pb: perakit = pb_baru();
+    state nt: int = daftar_panjang(MESH_F) / 3;
+    state nn: int = daftar_f_panjang(MESH_N) / 3;
+    state i: int = 0;
+    state k: int = 0;
+    state vi: int = 0;
+    state nx: float = 0.0;
+    state ny: float = 0.0;
+    state nz: float = 0.0;
+    state hasil: int = 0;
+    pb_tambah_teks(pb, "FFNRM1");
+    pb_tambah_byte(pb, 0);
+    pb_tambah_byte(pb, 0);
+    ex_u32(pb, nt);
+    i = 0;
+    selama (i < nt) {
+        k = 0;
+        selama (k < 3) {
+            vi = daftar_ambil(MESH_F, i * 3 + k);
+            jika (vi >= 0 && vi < nn) {
+                nx = daftar_f_ambil(MESH_N, vi * 3);
+                ny = daftar_f_ambil(MESH_N, vi * 3 + 1);
+                nz = daftar_f_ambil(MESH_N, vi * 3 + 2);
+            } selain {
+                nx = 0.0; ny = 0.0; nz = 1.0;
+            }
+            ex_f32(pb, nx);
+            ex_f32(pb, ny);
+            ex_f32(pb, nz);
+            k = k + 1;
+        }
+        i = i + 1;
+    }
+    hasil = pb_tulis_file(path, pb);
+    pb_bebas(pb);
+    kembali hasil;
+}
+
 publik fungsi ff_ekspor_obj(path: teks) -> int {
     state pb: perakit = pb_baru();
     state nv: int = daftar_f_panjang(MESH_V) / 3;
