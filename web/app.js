@@ -803,8 +803,8 @@ function perbaruiLabelDimensi() {
   const vp = $('viewport');
   const w = (vp && vp.clientWidth) || 800;
   const h = (vp && vp.clientHeight) || 600;
-  // Lebar label dalam piksel layar, mengecil mengikuti ukuran viewport.
-  const lebarTargetPx = Math.min(104, Math.max(60, w * 0.078));
+  // Lebar label dalam piksel layar, mengecil mengikuti ukuran viewport jendela.
+  const lebarTargetPx = Math.min(104, Math.max(60, (window.innerWidth || w) * 0.078));
   const fovRad = (camera.fov * Math.PI) / 180;
   const vf = Math.tan(fovRad / 2);
   const model = kotakModelLayar();

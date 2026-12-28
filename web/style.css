@@ -1540,6 +1540,7 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
   .status-dims, .status-massa, .status-build { display: none; }
   .statusbar {
     display: flex;
+    flex: 0 0 auto;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
