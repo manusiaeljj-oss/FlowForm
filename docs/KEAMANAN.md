@@ -98,6 +98,53 @@ tidak menggantung/menghabiskan sumber daya), dan hasil desain pengguna.
    (tanpa shell, batas waktu/resource, jalur relatif tervalidasi). Kode di
    luar whitelist ditolak `E_GRAF`; tidak ada jalur tulis ke berkas pengguna.
 
+## Server HTTP lokal: CSRF, DNS rebinding, token sesi (Fase 2–7)
+
+Server `build/flowformd` hanya bind `127.0.0.1`, tetapi tanpa validasi header
+situs web mana pun di peramban yang sama dapat mengirim POST lintas-origin
+("simple request" `text/plain`) ke `/api/param`, `/api/agen/pasang`, maupun
+`/api/bahan`, atau mencoba DNS rebinding agar nama host penyerang menunjuk ke
+loopback. Mitigasi yang berlaku:
+
+1. **Host (B1)** — semua request wajib `Host: 127.0.0.1:<port>` atau
+   `localhost:<port>` persis port server; selain itu `403 E_HOST`.
+2. **Origin (B2)** — untuk metode selain GET/HEAD, bila header `Origin` ada
+   nilainya wajib `http://127.0.0.1:<port>` atau `http://localhost:<port>`;
+   selain itu `403 E_ORIGIN`. `Origin: null` diperlakukan sebagai tidak sah.
+3. **Content-Type (B3)** — POST/PUT wajib `Content-Type: application/json`
+   (boleh dengan parameter seperti `; charset=utf-8`); selain itu
+   `415 E_CONTENT_TYPE`.
+4. **Token sesi (B4)** — saat start server membaca 32 byte acak dari
+   `/dev/urandom` menjadi token 64 hex, menyuntikkannya sebagai
+   `<meta name="flowform-token" content="...">` ke `index.html` yang disajikan,
+   dan mewajibkan header `X-Flowform-Token` pada **semua** metode non-GET/HEAD;
+   hilang/salah → `403 E_TOKEN`. Token tidak pernah ditulis ke log; UI
+   mengirimkannya lewat pembungkus `apiPost`. Token berganti setiap server
+   restart (halaman perlu dimuat ulang).
+5. **`/api/bahan` ketat (B8)** — hanya menerima objek JSON datar berisi string
+   dengan kunci `desain`, `bahan`, `hash_diharapkan` (kunci asing/ganda/nilai
+   non-string/trailing byte ditolak `400 E_JSON`), batas body 4 KiB
+   (`413 E_BODY_BESAR`, di samping batas global 64 KiB), nama bahan wajib salah
+   satu dari 9 bahan inti kanonik (`E_BAHAN`), jalur desain melewati batas
+   proyek + `hash_diharapkan` (`E_JALUR`/`E_KONFLIK`). Tidak ada daftar aksi
+   bebas; aksi chat hanya `set_param`/`set_material`/`set_mode` yang dipetakan
+   ke endpoint masing-masing.
+6. **BYOK (B7)** — API key default disimpan di `sessionStorage` (hilang saat
+   tab ditutup); penyimpanan permanen di `localStorage` hanya bila pengguna
+   mencentang opsi eksplisit **"Simpan permanen"** yang menampilkan peringatan
+   bahwa plugin komunitas satu-origin dapat membacanya. Key tidak ditulis ke
+   log, ekspor, konteks desain, atau API plugin; `Hapus kunci` membersihkan
+   `sessionStorage` + `localStorage`.
+
+**Batas jujur**: token di HTML bukan rahasia terhadap plugin komunitas
+satu-origin atau XSS di halaman itu juga (ADR 0009: plugin adalah kode
+tepercaya dengan hak penuh halaman; `sessionStorage`/`localStorage` tetap bisa
+dibaca JS satu-origin). Validasi ini menutup CSRF lintas-origin dan DNS
+rebinding, bukan sandbox same-origin. Tidak ada TLS (loopback), autentikasi
+pengguna, atau rate limiting; proses lokal lain dengan hak pengguna tetap bisa
+menghubungi loopback dan membaca berkas proyek bila mampu membaca token dari
+halaman.
+
 ## Di luar batas / risiko tersisa
 
 - Penyaring modul murni bukan sandbox; agen dengan akses tulis ke
@@ -108,7 +155,8 @@ tidak menggantung/menghabiskan sumber daya), dan hasil desain pengguna.
 - Plugin UI komunitas adalah kode JavaScript tepercaya yang dijalankan
   pengguna di peramban; tidak ada sandbox, verifikasi integritas, atau
   peninjauan pihak ketiga. Menambahkan plugin dari sumber tidak tepercaya
-  setara menjalankan skrip asing di origin aplikasi lokal.
+  setara menjalankan skrip asing di origin aplikasi lokal, termasuk membaca
+  token sesi dan penyimpanan peramban (ADR 0009).
 - Transport stdio mengandalkan agen lokal sebagai klien tepercaya; tidak ada
   otentikasi (di luar lingkup Fase 3).
 - `skills/install.sh` menulis ke `.opencode/skills` dan `.claude/skills` di
@@ -125,8 +173,12 @@ terlarang, ketujuh token terlarang `ekstern`/`unchecked`/`baca_file`/
 menyebutnya tetap lolos), `hash_diharapkan` tidak cocok, penulisan
 bersamaan, batas waktu/sumber daya, dan memastikan tidak ada berkas di luar
 proyek yang berubah. `tests/ui_api.py` menguji `/api/graf` menolak kode di
-luar whitelist dan `GET /api/modul` memisahkan modul murni dari berkas
-kotor (token + baris).
+luar whitelist, `GET /api/modul` memisahkan modul murni dari berkas kotor
+(token + baris), serta keamanan server lokal: Host rebinding, Origin asing,
+Content-Type non-JSON, token sesi hilang/salah, jalur sukses dengan token +
+Origin sendiri, dan `/api/bahan` ketat (kunci asing/ganda/non-string, body
+> 4 KiB, path terlarang). `tests/ui_fase47_playwright.mjs` menguji BYOK default
+tidak menulis API key ke `localStorage`.
 
 ## Catatan implementasi (F3.1–F3.7)
 

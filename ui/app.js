@@ -81,10 +81,15 @@ async function ambilJson(url, opsi) {
   return j;
 }
 
+function tokenServer() {
+  const m = document.querySelector('meta[name="flowform-token"]');
+  return m ? String(m.getAttribute('content') || '') : '';
+}
+
 const apiGet = (url) => ambilJson(url);
 const apiPost = (url, body) => ambilJson(url, {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
+  headers: { 'Content-Type': 'application/json', 'X-Flowform-Token': tokenServer() },
   body: JSON.stringify(body),
 });
 
@@ -135,6 +140,22 @@ function tulisPenyimpanan(kunci, nilai) {
   try {
     window.localStorage.setItem(kunci, JSON.stringify(nilai));
   } catch (_) { /* localStorage tidak tersedia/diblokir */ }
+}
+function bacaPenyimpananSesi(kunci) {
+  try {
+    const mentah = window.sessionStorage.getItem(kunci);
+    return mentah ? JSON.parse(mentah) : null;
+  } catch (_) {
+    return null;
+  }
+}
+function tulisPenyimpananSesi(kunci, nilai) {
+  try {
+    window.sessionStorage.setItem(kunci, JSON.stringify(nilai));
+  } catch (_) { /* sessionStorage tidak tersedia/diblokir */ }
+}
+function hapusPenyimpananSesi(kunci) {
+  try { window.sessionStorage.removeItem(kunci); } catch (_) { /* abaikan */ }
 }
 function jepit(nilai, min, maks) {
   return Math.min(maks, Math.max(min, Number(nilai)));
@@ -502,6 +523,7 @@ const CHAT = {
   model: 'gpt-4o-mini',
   apiKey: '',
   konteks: true,
+  simpanPermanen: false,
   tersimpan: false,
   pesan: [],
   sibuk: false,
@@ -4385,13 +4407,21 @@ function endpointChat(ep) {
 }
 
 function tulisByokLokal() {
-  tulisPenyimpanan(BYOK_KEY, {
+  const isi = {
     endpoint: CHAT.endpoint,
     model: CHAT.model,
     apiKey: CHAT.apiKey,
     konteks: CHAT.konteks,
     tersimpan: CHAT.tersimpan,
-  });
+    permanen: !!CHAT.simpanPermanen,
+  };
+  if (CHAT.simpanPermanen) {
+    tulisPenyimpanan(BYOK_KEY, isi);
+    hapusPenyimpananSesi(BYOK_KEY);
+  } else {
+    tulisPenyimpananSesi(BYOK_KEY, isi);
+    try { window.localStorage.removeItem(BYOK_KEY); } catch (_) { /* abaikan */ }
+  }
 }
 
 function aturStatusChat() {
@@ -4399,8 +4429,9 @@ function aturStatusChat() {
   if (!el) return;
   const siap = !!(CHAT.tersimpan && CHAT.model && CHAT.endpoint);
   el.textContent = siap ? (CHAT.apiKey ? 'BYOK siap' : 'lokal siap') : 'belum diatur';
+  const lokasiKunci = CHAT.simpanPermanen ? 'localStorage (permanen)' : 'sessionStorage (tab ini)';
   el.title = siap
-    ? `${CHAT.model} · ${CHAT.endpoint}${CHAT.apiKey ? ' · kunci tersimpan lokal' : ' · tanpa kunci'}`
+    ? `${CHAT.model} · ${CHAT.endpoint}${CHAT.apiKey ? ` · kunci di ${lokasiKunci}` : ' · tanpa kunci'}`
     : 'Atur provider dan API key di panel chat';
 }
 
@@ -4429,8 +4460,26 @@ function aturPanelKonfigChat(buka, fokus) {
 }
 
 function muatByok() {
-  let simpanan = null;
-  try { simpanan = bacaPenyimpanan(BYOK_KEY); } catch (_) { simpanan = null; }
+  // Default: sessionStorage (hilang saat tab ditutup). localStorage hanya
+  // dipakai bila pengguna sebelumnya mencentang "Simpan permanen".
+  let simpanan = bacaPenyimpananSesi(BYOK_KEY);
+  let permanen = false;
+  if (!simpanan) {
+    let lokal = null;
+    try { lokal = bacaPenyimpanan(BYOK_KEY); } catch (_) { lokal = null; }
+    if (lokal && typeof lokal === 'object' && lokal.permanen === true) {
+      simpanan = lokal;
+      permanen = true;
+    } else if (lokal && typeof lokal === 'object') {
+      // Migrasi aman dari versi lama: pindahkan ke sessionStorage dan bersihkan localStorage.
+      if (typeof lokal.apiKey === 'string' && lokal.apiKey) {
+        simpanan = Object.assign({}, lokal, { permanen: false });
+        tulisPenyimpananSesi(BYOK_KEY, simpanan);
+      }
+      try { window.localStorage.removeItem(BYOK_KEY); } catch (_) { /* abaikan */ }
+    }
+  }
+  CHAT.simpanPermanen = permanen;
   if (simpanan && typeof simpanan === 'object') {
     if (typeof simpanan.endpoint === 'string' && simpanan.endpoint.trim()) CHAT.endpoint = simpanan.endpoint.trim();
     if (typeof simpanan.model === 'string' && simpanan.model.trim()) CHAT.model = simpanan.model.trim();
@@ -4442,10 +4491,12 @@ function muatByok() {
   const model = $('chat-model');
   const key = $('chat-api-key');
   const konteks = $('chat-konteks');
+  const permanenEl = $('chat-simpan-permanen');
   if (ep) ep.value = CHAT.endpoint;
   if (model) model.value = CHAT.model;
   if (key) key.value = CHAT.apiKey;
   if (konteks) konteks.checked = CHAT.konteks;
+  if (permanenEl) permanenEl.checked = CHAT.simpanPermanen;
   aturStatusChat();
   aturPanelKonfigChat(false, false);
   renderChatPesan();
@@ -4456,6 +4507,7 @@ function simpanByok() {
   const modelEl = $('chat-model');
   const keyEl = $('chat-api-key');
   const konteksEl = $('chat-konteks');
+  const permanenEl = $('chat-simpan-permanen');
   try {
     const endpoint = (epEl ? epEl.value : CHAT.endpoint).trim();
     const model = (modelEl ? modelEl.value : '').trim();
@@ -4467,11 +4519,16 @@ function simpanByok() {
     CHAT.model = model;
     CHAT.apiKey = apiKey;
     CHAT.konteks = konteksEl ? !!konteksEl.checked : true;
+    CHAT.simpanPermanen = permanenEl ? !!permanenEl.checked : false;
     CHAT.tersimpan = true;
     tulisByokLokal();
     tampilkanGalatKonfig('');
     const info = $('chat-config-info');
-    if (info) info.textContent = 'Konfigurasi tersimpan di peramban ini. Kunci tidak dikirim ke server Flowform.';
+    if (info) {
+      info.textContent = CHAT.simpanPermanen
+        ? 'Konfigurasi + API key disimpan permanen di localStorage peramban ini. Peringatan: plugin komunitas satu-origin dapat membacanya. Kunci tidak dikirim ke server Flowform.'
+        : 'Konfigurasi + API key disimpan di sessionStorage (hilang saat tab ditutup). Kunci tidak dikirim ke server Flowform.';
+    }
     aturStatusChat();
     aturPanelKonfigChat(false);
     const toggle = $('chat-config-toggle');
@@ -4485,10 +4542,11 @@ function hapusKunciByok() {
   CHAT.apiKey = '';
   const keyEl = $('chat-api-key');
   if (keyEl) keyEl.value = '';
-  tulisByokLokal();
+  hapusPenyimpananSesi(BYOK_KEY);
+  try { window.localStorage.removeItem(BYOK_KEY); } catch (_) { /* abaikan */ }
   aturStatusChat();
   const info = $('chat-config-info');
-  if (info) info.textContent = 'API key dihapus dari peramban ini.';
+  if (info) info.textContent = 'API key dihapus dari sessionStorage dan localStorage peramban ini.';
 }
 
 function aturTinggiChatInput() {
@@ -4517,7 +4575,7 @@ function renderChatPesan() {
     const judul = document.createElement('strong');
     judul.textContent = 'Asisten desain Flowform';
     const isi = document.createElement('span');
-    isi.textContent = 'Minta perubahan parameter, bahan, atau mode lewat chat. Atur provider OpenAI-compatible lewat tombol Provider; API key disimpan lokal di peramban ini.';
+    isi.textContent = 'Minta perubahan parameter, bahan, atau mode lewat chat. Atur provider OpenAI-compatible lewat tombol Provider; secara default API key disimpan di sessionStorage tab ini.';
     kosong.append(judul, isi);
     box.appendChild(kosong);
     return;

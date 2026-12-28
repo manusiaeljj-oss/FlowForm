@@ -201,6 +201,48 @@ try {
     return { aktif: p.aktif['referensi-wadah'], modul: !!p.modul['referensi-wadah'] };
   });
   assert(tolak.aktif !== true && tolak.modul === false, 'path plugin berbahaya ditolak, plugin tidak aktif');
+  // ---------- BYOK: default sessionStorage, opt-in permanen eksplisit ----------
+  await page.click('#tab-chat');
+  await page.waitForSelector('#pane-chat:not([hidden])');
+  assert(await page.locator('#chat-config').evaluate((el) => el.classList.contains('hidden')), 'panel provider tersembunyi default');
+  await page.click('#chat-config-toggle');
+  await page.fill('#chat-endpoint', 'http://127.0.0.1:9/v1');
+  await page.fill('#chat-model', 'model-uji');
+  await page.fill('#chat-api-key', 'sk-uji-sesi-123');
+  await page.click('#chat-simpan');
+  await page.waitForFunction(() => window.__flowform.chat.tersimpan === true);
+  const byokDefault = await page.evaluate(() => ({
+    lokal: localStorage.getItem('flowform.byok.v1'),
+    sesi: JSON.parse(sessionStorage.getItem('flowform.byok.v1') || 'null'),
+    permanen: window.__flowform.chat.simpanPermanen,
+    status: document.getElementById('chat-status').textContent,
+    teks: document.body.innerText,
+  }));
+  assert(byokDefault.lokal === null && byokDefault.permanen === false, 'default BYOK tidak menulis key ke localStorage');
+  assert(byokDefault.sesi && byokDefault.sesi.apiKey === 'sk-uji-sesi-123', 'default BYOK menyimpan key di sessionStorage');
+  assert(byokDefault.status === 'BYOK siap' && !byokDefault.teks.includes('sk-uji-sesi-123'), 'status BYOK siap tanpa membocorkan key ke teks/DOM');
+
+  await page.click('#chat-config-toggle');
+  await page.check('#chat-simpan-permanen');
+  await page.click('#chat-simpan');
+  await page.waitForFunction(() => window.__flowform.chat.simpanPermanen === true);
+  const byokPermanen = await page.evaluate(() => ({
+    lokal: JSON.parse(localStorage.getItem('flowform.byok.v1') || 'null'),
+    sesi: sessionStorage.getItem('flowform.byok.v1'),
+    info: document.getElementById('chat-config-info').textContent,
+  }));
+  assert(byokPermanen.lokal && byokPermanen.lokal.permanen === true && byokPermanen.lokal.apiKey === 'sk-uji-sesi-123',
+    'opsi permanen eksplisit menulis key ke localStorage dengan flag permanen');
+  assert(byokPermanen.sesi === null && /Peringatan|plugin komunitas/.test(byokPermanen.info), 'peringatan jelas + tidak ada salinan sessionStorage saat permanen');
+  await page.click('#chat-config-toggle');
+  await page.click('#chat-hapus-kunci');
+  const byokHapus = await page.evaluate(() => ({
+    lokal: localStorage.getItem('flowform.byok.v1'),
+    sesi: sessionStorage.getItem('flowform.byok.v1'),
+    key: window.__flowform.chat.apiKey,
+  }));
+  assert(byokHapus.lokal === null && byokHapus.sesi === null && byokHapus.key === '', 'Hapus kunci membersihkan sessionStorage + localStorage');
+
   assert(errors.length === 0, 'tanpa galat konsol pada seluruh alur utama: ' + errors.join(' | '));
   await context.close();
 

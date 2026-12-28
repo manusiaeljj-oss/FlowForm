@@ -12,6 +12,7 @@ Menjalankan build/flowformd --root . --port 0, lalu menguji:
 import http.client
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +25,7 @@ SERVER = ROOT / "build" / "flowformd"
 WORK = ROOT / ".flowform" / "ui-test"
 DESAIN = ".flowform/ui-test/braket.alir"
 DESAIN_ABS = ROOT / DESAIN
+TOKEN = None
 
 
 def gagal(msg):
@@ -31,18 +33,28 @@ def gagal(msg):
     sys.exit(1)
 
 
-def req(url_base, method, path, body=None, raw_body=None, timeout=180):
+def req(url_base, method, path, body=None, raw_body=None, timeout=180,
+        headers=None, content_type="application/json", kirim_token=True):
     parsed = urllib.parse.urlparse(url_base)
     conn = http.client.HTTPConnection(parsed.hostname, parsed.port, timeout=timeout)
-    headers = {}
+    hdrs_kirim = {}
     data = None
     if body is not None:
         data = json.dumps(body).encode()
-        headers["Content-Type"] = "application/json"
+        if content_type is not None:
+            hdrs_kirim["Content-Type"] = content_type
     elif raw_body is not None:
         data = raw_body if isinstance(raw_body, bytes) else raw_body.encode()
-        headers["Content-Type"] = "application/json"
-    conn.request(method, path, body=data, headers=headers)
+        if content_type is not None:
+            hdrs_kirim["Content-Type"] = content_type
+    elif content_type is not None and method in ("POST", "PUT"):
+        hdrs_kirim["Content-Type"] = content_type
+    if headers:
+        hdrs_kirim.update(headers)
+    if kirim_token and TOKEN and method not in ("GET", "HEAD"):
+        if not any(k.lower() == "x-flowform-token" for k in hdrs_kirim):
+            hdrs_kirim["X-Flowform-Token"] = TOKEN
+    conn.request(method, path, body=data, headers=hdrs_kirim)
     r = conn.getresponse()
     raw = r.read()
     status = r.status
@@ -89,6 +101,13 @@ def main():
             gagal(f"server tidak mencetak FLOWFORM_URL: {baris!r} err={err[:300]!r}")
         base = baris.split("=", 1)[1].rstrip("/")
         print("ui-api: server", base)
+        global TOKEN
+        st0, hdr0, html0 = req(base, "GET", "/")
+        assert st0 == 200, (st0, html0[:100])
+        mt = re.search(rb'<meta name="flowform-token" content="([0-9a-f]{64})">', html0)
+        assert mt is not None, "token sesi tidak disuntikkan ke index.html"
+        TOKEN = mt.group(1).decode()
+        assert TOKEN.encode() not in req(base, "GET", "/app.js")[2], "token tidak boleh bocor ke app.js"
 
         # 1) statis
         st, hdr, raw = req(base, "GET", "/")
@@ -357,6 +376,57 @@ keluar(ff_cli_main());'''
         assert st == 404 and json.loads(raw)["ok"] is False, (st, raw)
         print("ui-api: batas body, JSON rusak, traversal, dan jalur terlarang OK")
 
+        # 10) Keamanan server lokal (Host/Origin/Content-Type/token) + /api/bahan ketat
+        port = urllib.parse.urlparse(base).port
+        st, hdr, raw = req(base, "GET", "/api/proyek", headers={"Host": "evil.example"})
+        assert st == 403 and json.loads(raw)["galat"]["kode"] == "E_HOST", (st, raw[:200])
+        st, hdr, raw = req(base, "GET", "/api/proyek", headers={"Host": f"127.0.0.1:{port + 1}"})
+        assert st == 403 and json.loads(raw)["galat"]["kode"] == "E_HOST", (st, raw[:200])
+        st, hdr, raw = req(base, "GET", "/api/proyek", headers={"Host": f"localhost:{port}"})
+        assert st == 200 and json.loads(raw)["ok"], (st, raw[:200])
+        st, hdr, raw = req(base, "POST", "/api/bahan", {"desain": DESAIN, "bahan": "PET"},
+                           headers={"Origin": "https://evil.example"})
+        assert st == 403 and json.loads(raw)["galat"]["kode"] == "E_ORIGIN", (st, raw[:200])
+        st, hdr, raw = req(base, "POST", "/api/bahan", raw_body=json.dumps({"desain": DESAIN, "bahan": "PET"}),
+                           content_type="text/plain")
+        assert st == 415 and json.loads(raw)["galat"]["kode"] == "E_CONTENT_TYPE", (st, raw[:200])
+        st, hdr, raw = req(base, "POST", "/api/bahan", raw_body=json.dumps({"desain": DESAIN, "bahan": "PET"}),
+                           content_type=None, kirim_token=False)
+        assert st == 415, (st, raw[:200])
+        st, hdr, raw = req(base, "POST", "/api/bahan", {"desain": DESAIN, "bahan": "PET"}, kirim_token=False)
+        assert st == 403 and json.loads(raw)["galat"]["kode"] == "E_TOKEN", (st, raw[:200])
+        st, hdr, raw = req(base, "POST", "/api/bahan", {"desain": DESAIN, "bahan": "PET"},
+                           headers={"X-Flowform-Token": "0" * 64})
+        assert st == 403 and json.loads(raw)["galat"]["kode"] == "E_TOKEN", (st, raw[:200])
+        # jalur sukses dengan Origin milik server sendiri
+        st, hdr, raw = req(base, "POST", "/api/bahan", {"desain": DESAIN, "bahan": "PET"},
+                           headers={"Origin": f"http://127.0.0.1:{port}"})
+        assert st == 200 and json.loads(raw)["bahan"] == "PET", (st, raw[:200])
+        st, hdr, raw = req(base, "POST", "/api/bahan", {"desain": DESAIN, "bahan": "aluminium"})
+        assert st == 200 and json.loads(raw)["bahan"] == "aluminium", (st, raw[:200])
+        # /api/bahan: validasi JSON ketat + batas ukuran
+        for bad in (
+            "{\"rusak",
+            '{"desain":"%s","bahan":"PET"} trailing' % DESAIN,
+            '{"desain":"%s","bahan":"PET","tulis_file":"/tmp/x"}' % DESAIN,
+            '{"desain":"%s","bahan":123}' % DESAIN,
+            '{"desain":"%s","bahan":"PET","bahan":"ABS"}' % DESAIN,
+            '{"desain":"%s","bahan":"PET","hash_diharapkan":null}' % DESAIN,
+        ):
+            st, hdr, raw = req(base, "POST", "/api/bahan", raw_body=bad)
+            assert st == 400 and json.loads(raw)["galat"]["kode"] == "E_JSON", (bad[:80], st, raw[:200])
+        st, hdr, raw = req(base, "POST", "/api/bahan", {"desain": "../README.md", "bahan": "PET"})
+        assert st == 403 and json.loads(raw)["galat"]["kode"] == "E_JALUR", (st, raw[:200])
+        besar = json.dumps({"desain": DESAIN, "bahan": "PET", "hash_diharapkan": "a" * 5000})
+        st, hdr, raw = req(base, "POST", "/api/bahan", raw_body=besar)
+        assert st == 413 and json.loads(raw)["galat"]["kode"] == "E_BODY_BESAR", (st, raw[:200])
+        assert DESAIN_ABS.read_text(encoding="utf-8") == asli, "berkas uji berubah setelah uji keamanan /api/bahan"
+        print("ui-api: keamanan Host/Origin/Content-Type/token + /api/bahan ketat OK")
+
+        proc.terminate()
+        proc.wait(timeout=5)
+        sisa_log = (proc.stdout.read() or "") + (proc.stderr.read() or "")
+        assert TOKEN not in sisa_log, "token sesi tidak boleh muncul di log server"
         print("ui-api: SEMUA LULUS")
         return 0
     finally:

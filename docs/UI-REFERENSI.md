@@ -659,3 +659,16 @@ berlapis dihapus. Yang berlaku sekarang:
 - **Bukti**: `tests/ui_api.py` memeriksa tombol/paragraf/clay/humanizer;
   uji DOM jsdom lokal lulus; `sh tests/ui.sh` lulus; native
   `FLOWFORM_XVFB=1 sh native/tests/smoke.sh` lulus (60 cek + render GLES3).
+
+## Rev23 — Keamanan server lokal + penyimpanan BYOK
+
+- Server `flowformd` memvalidasi `Host` (`127.0.0.1/localhost` + port),
+  `Origin` non-GET, `Content-Type: application/json`, dan token sesi acak
+  `/dev/urandom` yang disuntikkan ke `index.html` + header
+  `X-Flowform-Token`; `/api/bahan` memakai validator JSON string ketat + batas
+  4 KiB. UI `apiPost` mengirim token dari meta.
+- Panel Asisten AI: API key default di `sessionStorage` (hilang saat tab
+  ditutup); opsi **Simpan permanen** (checkbox dengan peringatan) menulis ke
+  `localStorage` dengan flag `permanen: true`; data lama tanpa flag dimigrasi
+  ke `sessionStorage` dan dihapus dari `localStorage`; `Hapus kunci`
+  membersihkan keduanya. Key tidak masuk log/ekspor/konteks desain.

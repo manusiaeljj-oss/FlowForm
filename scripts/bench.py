@@ -5,6 +5,7 @@ import http.client
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -34,13 +35,31 @@ def run_ukur(env, desain, res):
     return json.loads(out), wall, rss_mb
 
 
-def api_post(base, path, body, timeout=300):
+def ambil_token(base, timeout=30):
+    u = base.split("://", 1)[1]
+    hostport, _, _ = u.partition("/")
+    host, _, port = hostport.partition(":")
+    conn = http.client.HTTPConnection(host, int(port or 80), timeout=timeout)
+    conn.request("GET", "/")
+    r = conn.getresponse()
+    html = r.read()
+    conn.close()
+    m = re.search(rb'<meta name="flowform-token" content="([0-9a-f]{64})">', html)
+    if r.status != 200 or not m:
+        raise RuntimeError(f"gagal mengambil token sesi dari index.html (HTTP {r.status})")
+    return m.group(1).decode()
+
+
+def api_post(base, path, body, token, timeout=300):
     u = base.split("://", 1)[1]
     hostport, _, _ = u.partition("/")
     host, _, port = hostport.partition(":")
     conn = http.client.HTTPConnection(host, int(port or 80), timeout=timeout)
     data = json.dumps(body).encode()
-    conn.request("POST", path, body=data, headers={"Content-Type": "application/json"})
+    conn.request("POST", path, body=data, headers={
+        "Content-Type": "application/json",
+        "X-Flowform-Token": token,
+    })
     r = conn.getresponse()
     raw = r.read()
     conn.close()
@@ -60,9 +79,10 @@ def ui_bench(env):
         if not line.startswith("FLOWFORM_URL="):
             raise RuntimeError("flowformd tidak mencetak FLOWFORM_URL")
         base = line.split("=", 1)[1].strip().rstrip("/")
+        token = ambil_token(base)
         # 1) bangun botol 64 lewat API (biner sudah di-cache oleh pemanasan di atas)
         t0 = time.monotonic()
-        r1 = api_post(base, "/api/bangun", {"desain": "examples/botol.alir", "resolusi": 64})
+        r1 = api_post(base, "/api/bangun", {"desain": "examples/botol.alir", "resolusi": 64}, token)
         if not r1.get("ok"):
             raise RuntimeError("api bangun botol gagal")
         warm = time.monotonic() - t0
@@ -73,11 +93,11 @@ def ui_bench(env):
         src = src.replace('impor "../lib/ff_alir.alir";', 'impor "../../lib/ff_alir.alir";', 1)
         (bdir / "botol.alir").write_text(src, encoding="utf-8")
         rel = ".flowform/bench-ui/botol.alir"
-        p = api_post(base, "/api/param", {"desain": rel, "nama": "tinggi_badan", "nilai": 126})
+        p = api_post(base, "/api/param", {"desain": rel, "nama": "tinggi_badan", "nilai": 126}, token)
         if not p.get("ok"):
             raise RuntimeError("api param gagal")
         t0 = time.monotonic()
-        r2 = api_post(base, "/api/bangun", {"desain": rel, "resolusi": 64})
+        r2 = api_post(base, "/api/bangun", {"desain": rel, "resolusi": 64}, token)
         if not r2.get("ok"):
             raise RuntimeError("api bangun ulang gagal")
         rebuild = time.monotonic() - t0

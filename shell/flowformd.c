@@ -51,6 +51,10 @@ static const char *bin_flowform_ui(const char *root_real);
 
 #define MAX_HEADER      32768
 #define MAX_BODY        65536
+
+/* Keamanan server lokal (Bagian B): token sesi acak + port aktif. */
+static char g_token[65];
+static int g_server_port = 0;
 #define MAX_SUMBER      (1024 * 1024)
 #define MAX_ANAK_OUT    (8 * 1024 * 1024)
 #define MAX_PARAM       64
@@ -325,6 +329,160 @@ static int daftar_contoh(const char *root_real, char nama[][128], int maks) {
         }
     }
     return n;
+}
+
+/* ---------- keamanan server lokal: token & validasi header ---------- */
+static const char *lewati_ws(const char *p);
+
+static int buat_token_acak(char out[65]) {
+    unsigned char raw[32];
+    int fd = open("/dev/urandom", O_RDONLY);
+    if (fd < 0) return -1;
+    size_t got = 0;
+    while (got < sizeof(raw)) {
+        ssize_t r = read(fd, raw + got, sizeof(raw) - got);
+        if (r < 0) {
+            if (errno == EINTR) continue;
+            close(fd);
+            return -1;
+        }
+        if (r == 0) break;
+        got += (size_t)r;
+    }
+    close(fd);
+    if (got != sizeof(raw)) return -1;
+    for (int i = 0; i < 32; i++) snprintf(out + i * 2, 3, "%02x", raw[i]);
+    out[64] = '\0';
+    return 0;
+}
+
+/* Ambil header (case-insensitive). 1 ditemukan, 0 tidak ada, -1 terlalu panjang. */
+static int ambil_header(const char *req, const char *hdr_end, const char *nama, char *out, size_t cap) {
+    size_t nlen = strlen(nama);
+    const char *p = strstr(req, "\r\n");
+    if (!p || p >= hdr_end) return 0;
+    p += 2;
+    while (p < hdr_end) {
+        const char *le = strstr(p, "\r\n");
+        if (!le || le > hdr_end) le = hdr_end;
+        const char *colon = (const char *)memchr(p, ':', (size_t)(le - p));
+        if (colon && (size_t)(colon - p) == nlen && strncasecmp(p, nama, nlen) == 0) {
+            const char *v = colon + 1;
+            while (v < le && (*v == ' ' || *v == '\t')) v++;
+            const char *ve = le;
+            while (ve > v && (ve[-1] == ' ' || ve[-1] == '\t' || ve[-1] == '\r')) ve--;
+            size_t vl = (size_t)(ve - v);
+            if (vl + 1 > cap) return -1;
+            memcpy(out, v, vl);
+            out[vl] = '\0';
+            return 1;
+        }
+        p = le + 2;
+    }
+    return 0;
+}
+
+static int host_sah(const char *host) {
+    char a[64], b[64];
+    snprintf(a, sizeof(a), "127.0.0.1:%d", g_server_port);
+    snprintf(b, sizeof(b), "localhost:%d", g_server_port);
+    return strcasecmp(host, a) == 0 || strcasecmp(host, b) == 0;
+}
+
+static int origin_sah(const char *origin) {
+    char a[80], b[80];
+    snprintf(a, sizeof(a), "http://127.0.0.1:%d", g_server_port);
+    snprintf(b, sizeof(b), "http://localhost:%d", g_server_port);
+    return strcasecmp(origin, a) == 0 || strcasecmp(origin, b) == 0;
+}
+
+static int content_type_json(const char *ct) {
+    const char *p = ct;
+    while (*p == ' ' || *p == '\t') p++;
+    if (strncasecmp(p, "application/json", 16) != 0) return 0;
+    char c = p[16];
+    return c == '\0' || c == ';' || c == ' ' || c == '\t';
+}
+
+/* Validator JSON ketat untuk objek datar berisi string saja (dipakai /api/bahan). */
+static int json_lewati_string_ketat(const char *p, const char **end) {
+    if (*p != '"') return -1;
+    p++;
+    while (*p && *p != '"') {
+        unsigned char c = (unsigned char)*p;
+        if (c < 0x20) return -1;
+        if (c == '\\') {
+            p++;
+            if (!*p) return -1;
+            if (*p == 'u') {
+                for (int i = 1; i <= 4; i++) {
+                    if (!isxdigit((unsigned char)p[i])) return -1;
+                }
+                p += 5;
+                continue;
+            }
+            if (!strchr("\"\\/bfnrt", *p)) return -1;
+        }
+        p++;
+    }
+    if (*p != '"') return -1;
+    *end = p + 1;
+    return 0;
+}
+
+/* 0 sah; -1 format salah; -2 kunci tidak diizinkan/ganda; -3 nilai bukan string. */
+static int json_objek_string_sah(const char *body, const char *const *izin, int nizin, char *asing, size_t cap_asing) {
+    if (!body) return -1;
+    const char *p = lewati_ws(body);
+    if (*p != '{') return -1;
+    p++;
+    int jumlah = 0, hitung = 0;
+    while (1) {
+        p = lewati_ws(p);
+        if (*p == '}') { p++; break; }
+        if (jumlah > 0) {
+            if (*p != ',') return -1;
+            p = lewati_ws(p + 1);
+        }
+        if (*p == '}') return -1;
+        if (*p != '"') return -1;
+        const char *ks = p + 1;
+        const char *ke = NULL;
+        if (json_lewati_string_ketat(p, &ke) != 0) return -1;
+        size_t klen = (size_t)(ke - 1 - ks);
+        if (klen >= 64) return -2;
+        char kunci[64];
+        /* kunci di sini tidak berisi escape kompleks; decode sederhana */
+        size_t ki = 0;
+        for (const char *q = ks; q < ke - 1 && ki + 1 < sizeof(kunci); q++) {
+            if (*q == '\\' && q + 1 < ke - 1) { q++; kunci[ki++] = *q; }
+            else kunci[ki++] = *q;
+        }
+        kunci[ki] = '\0';
+        int ada = -1, diizinkan = 0;
+        for (int i = 0; i < nizin; i++) {
+            if (strcmp(kunci, izin[i]) == 0) { diizinkan = 1; ada = i; break; }
+        }
+        if (!diizinkan) {
+            if (asing && cap_asing) salin_teks(asing, cap_asing, kunci);
+            return -2;
+        }
+        if (ada >= 0 && ada < 31) {
+            if (jumlah & (1 << ada)) return -2;
+            jumlah |= (1 << ada);
+        }
+        p = lewati_ws(ke);
+        if (*p != ':') return -1;
+        p = lewati_ws(p + 1);
+        if (*p != '"') return -3;
+        const char *ve = NULL;
+        if (json_lewati_string_ketat(p, &ve) != 0) return -1;
+        p = lewati_ws(ve);
+        hitung++;
+        if (hitung > nizin) return -2;
+    }
+    p = lewati_ws(p);
+    return *p == '\0' ? 0 : -1;
 }
 
 /* ---------- parsing JSON datar sederhana ---------- */
@@ -1035,6 +1193,21 @@ static int bahan_kanonik(const char *in, char *out, size_t cap) {
 }
 
 static void api_bahan_post(int fd, const char *root_real, const char *body) {
+    if (strlen(body) > 4096) {
+        kirim_json_galat(fd, 413, "Payload Too Large", "E_BODY_BESAR", "body JSON /api/bahan melebihi 4 KiB", "kirim hanya desain, bahan, dan hash_diharapkan");
+        return;
+    }
+    {
+        static const char *IZIN[3] = {"desain", "bahan", "hash_diharapkan"};
+        char asing[64] = "";
+        int js = json_objek_string_sah(body, IZIN, 3, asing, sizeof(asing));
+        if (js != 0) {
+            if (js == -2) kirim_json_galat(fd, 400, "Bad Request", "E_JSON", "kunci JSON tidak diizinkan/ganda pada /api/bahan", "hanya izinkan desain, bahan, hash_diharapkan");
+            else if (js == -3) kirim_json_galat(fd, 400, "Bad Request", "E_JSON", "nilai field /api/bahan harus string", "kirim desain/bahan/hash_diharapkan berupa string");
+            else kirim_json_galat(fd, 400, "Bad Request", "E_JSON", "body /api/bahan bukan objek JSON string yang valid", "kirim {\"desain\":\"...\",\"bahan\":\"aluminium\"}");
+            return;
+        }
+    }
     if (!body_tampak_objek(body)) {
         kirim_json_galat(fd, 400, "Bad Request", "E_JSON", "body bukan objek JSON yang valid", "kirim {\"desain\":\"...\",\"bahan\":\"aluminium\"}");
         return;
@@ -1601,6 +1774,23 @@ static void sajikan_berkas_ui(int fd, const char *ui_root_real, const char *rel)
         kirim_json_galat(fd, 500, "Internal Server Error", "E_INTERNAL", "gagal membaca berkas UI", "periksa izin berkas");
         return;
     }
+    if (strcmp(rel, "index.html") == 0) {
+        const char *tutup = strstr(data, "</head>");
+        sb_t out;
+        sb_init(&out);
+        if (tutup) {
+            sb_append(&out, data, (size_t)(tutup - data));
+            sb_printf(&out, "  <meta name=\"flowform-token\" content=\"%s\">\n", g_token);
+            sb_puts(&out, tutup);
+        } else {
+            sb_printf(&out, "<meta name=\"flowform-token\" content=\"%s\">\n", g_token);
+            sb_append(&out, data, n);
+        }
+        kirim_respons(fd, 200, "OK", "text/html; charset=utf-8", NULL, out.buf, out.len);
+        sb_free(&out);
+        free(data);
+        return;
+    }
     const char *ct = "application/octet-stream";
     if (berakhir_dengan(rp, ".html")) ct = "text/html; charset=utf-8";
     else if (berakhir_dengan(rp, ".js")) ct = "text/javascript; charset=utf-8";
@@ -1902,6 +2092,39 @@ static void tangani_klien(int fd, const char *root_real, const char *ui_root_rea
             }
         }
     }
+    /* Keamanan server lokal (B1–B4): Host, Origin, Content-Type, token sesi. */
+    {
+        char h_host[256] = "", h_origin[512] = "", h_ct[128] = "", h_token[160] = "";
+        int rh = ambil_header(req, hdr_end, "Host", h_host, sizeof(h_host));
+        if (rh != 1 || !host_sah(h_host)) {
+            kirim_json_galat(fd, 403, "Forbidden", "E_HOST", "Host tidak diizinkan (hanya 127.0.0.1/localhost dengan port server)", "buka lewat URL FLOWFORM_URL yang dicetak server");
+            free(req);
+            return;
+        }
+        int non_get = strcmp(method, "GET") != 0 && strcmp(method, "HEAD") != 0;
+        if (non_get) {
+            int ro = ambil_header(req, hdr_end, "Origin", h_origin, sizeof(h_origin));
+            if (ro < 0 || (ro == 1 && !origin_sah(h_origin))) {
+                kirim_json_galat(fd, 403, "Forbidden", "E_ORIGIN", "Origin tidak sama dengan origin server lokal", "kirim permintaan hanya dari origin server ini");
+                free(req);
+                return;
+            }
+            if (strcmp(method, "POST") == 0 || strcmp(method, "PUT") == 0) {
+                int rc = ambil_header(req, hdr_end, "Content-Type", h_ct, sizeof(h_ct));
+                if (rc != 1 || !content_type_json(h_ct)) {
+                    kirim_json_galat(fd, 415, "Unsupported Media Type", "E_CONTENT_TYPE", "Content-Type wajib application/json", "kirim header Content-Type: application/json");
+                    free(req);
+                    return;
+                }
+            }
+            int rt = ambil_header(req, hdr_end, "X-Flowform-Token", h_token, sizeof(h_token));
+            if (rt != 1 || strcmp(h_token, g_token) != 0) {
+                kirim_json_galat(fd, 403, "Forbidden", "E_TOKEN", "token sesi tidak ada atau salah", "muat ulang halaman dari server lokal ini");
+                free(req);
+                return;
+            }
+        }
+    }
     if (content_len > MAX_BODY) {
         /* Buang sisa body (hingga 2 MiB) sebelum membalas agar klien tidak
          * menerima RST saat masih menulis; body raksasa langsung ditolak. */
@@ -2091,6 +2314,12 @@ int main(int argc, char **argv) {
     socklen_t alen = sizeof(addr);
     if (getsockname(srv, (struct sockaddr *)&addr, &alen) != 0) { perror("getsockname"); close(srv); return 1; }
     int actual_port = ntohs(addr.sin_port);
+    g_server_port = actual_port;
+    if (buat_token_acak(g_token) != 0) {
+        fprintf(stderr, "flowformd: gagal membaca /dev/urandom untuk token sesi\n");
+        close(srv);
+        return 1;
+    }
 
     {
         struct sigaction sa;
