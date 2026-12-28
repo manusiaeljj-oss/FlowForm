@@ -5083,19 +5083,30 @@ async function kirimChat() {
     // 1) Coba streaming SSE; bila gagal jaringan/stream tidak didukung -> fallback non-stream.
     let res = null;
     let pakaiStream = true;
+    let resJsonSiap = false;
     try {
       res = await kirimPermintaanChat(url, headers, pesanApi, true, signal);
     } catch (e) {
       if (e && e.name === 'AbortError') throw e;
       pakaiStream = false;
-      res = await kirimPermintaanChat(url, headers, pesanApi, false, signal);
+      res = null;
     }
-    if (res.ok && pakaiStream) {
+    if (res && res.ok && pakaiStream) {
       const ct = String(res.headers.get('content-type') || '').toLowerCase();
-      if (!ct.includes('text/event-stream')) pakaiStream = false;
-    } else if (!res.ok && pakaiStream && [400, 404, 405, 415, 422, 501].includes(res.status)) {
+      if (!ct.includes('text/event-stream')) {
+        // Provider mengabaikan stream:true dan sudah mengirim JSON biasa.
+        pakaiStream = false;
+        resJsonSiap = true;
+      }
+    } else if (res && !res.ok && pakaiStream && [400, 404, 405, 415, 422, 501].includes(res.status)) {
       // Provider menolak mode stream: coba non-stream sekali.
       pakaiStream = false;
+      resJsonSiap = false;
+      res = await kirimPermintaanChat(url, headers, pesanApi, false, signal);
+    }
+    if (!res) {
+      pakaiStream = false;
+      resJsonSiap = false;
       res = await kirimPermintaanChat(url, headers, pesanApi, false, signal);
     }
     if (!res.ok) throw new Error(await pesanGalatHttp(res));
@@ -5121,10 +5132,13 @@ async function kirimChat() {
         }
         // Tidak ada teks sama sekali: fallback non-stream sekali.
         pakaiStream = false;
+        resJsonSiap = false;
+        res = null;
       }
     }
     if (!pakaiStream) {
-      const resJson = await kirimPermintaanChat(url, headers, pesanApi, false, signal);
+      let resJson = resJsonSiap ? res : null;
+      if (!resJson) resJson = await kirimPermintaanChat(url, headers, pesanApi, false, signal);
       if (!resJson.ok) throw new Error(await pesanGalatHttp(resJson));
       const data = await resJson.json();
       mentah = ekstrakTeksJawaban(data);
