@@ -39,6 +39,8 @@ assert stl["ok"] and stl["tertutup"], stl
 assert stl["segitiga"] == meta["segitiga"], (stl, meta)
 assert glb["ok"] and glb["titik"] == meta["titik"] and glb["segitiga"] == meta["segitiga"], (glb, meta)
 assert obj["ok"] and obj["titik"] == meta["titik"] and obj["segitiga"] == meta["segitiga"], (obj, meta)
+assert obj["normal"] == meta["titik"], (obj, meta)
+assert glb["normal"] is True, glb
 assert asc["ok"] and asc["segitiga"] == meta["segitiga"], asc
 # GLB dalam meter, Y-atas: kotak 30x30x40 mm -> x [-0.015,0.015], y [-0.02,0.02], z [-0.015,0.015]
 for i, exp in enumerate([0.015, 0.02, 0.015]):

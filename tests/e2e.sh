@@ -78,26 +78,54 @@ assert abs(mz - 0.02) < 0.002 and abs(mnz + 0.02) < 0.002, glb
 print("e2e: ekspor OBJ/GLB/STL-ASCII OK")
 PY
 
-# --- botol 64 & 128: konvergen, tertutup, tanpa peringatan dinding tipis ---
+# --- botol 32/64/96/128: konvergen, tertutup, manifold, tanpa peringatan tipis ---
+./bin/flowform ukur examples/botol.alir --resolusi 32 > "$work/botol32.json" || fail "ukur botol 32 exit $?"
 ./bin/flowform ukur examples/botol.alir --resolusi 64 > "$work/botol64.json" || fail "ukur botol 64 exit $?"
-./bin/flowform periksa examples/botol.alir --resolusi 128 > "$work/botol128.json" || fail "periksa botol exit $?"
-python3 - "$work/botol64.json" "$work/botol128.json" <<'PY'
-import json, sys
-d64 = json.load(open(sys.argv[1]))
-d128 = json.load(open(sys.argv[2]))
-assert d64["ok"] is True and d128["ok"] is True and d128["lulus"] is True, (d64, d128)
+./bin/flowform ukur examples/botol.alir --resolusi 96 > "$work/botol96.json" || fail "ukur botol 96 exit $?"
+./bin/flowform periksa examples/botol.alir --resolusi 64 > "$work/periksa64.json" || fail "periksa botol 64 exit $?"
+./bin/flowform periksa examples/botol.alir --resolusi 128 > "$work/botol128.json" || fail "periksa botol 128 exit $?"
+python3 - "$work/botol32.json" "$work/botol64.json" "$work/botol96.json" "$work/botol128.json" "$work/periksa64.json" <<'PYEOF2'
+import json, math, sys
+d32 = json.load(open(sys.argv[1]))
+d64 = json.load(open(sys.argv[2]))
+d96 = json.load(open(sys.argv[3]))
+d128 = json.load(open(sys.argv[4]))
+p64 = json.load(open(sys.argv[5]))
+for d in (d32, d64, d96, d128, p64):
+    assert d["ok"] is True, d
+assert p64["lulus"] is True and d128["lulus"] is True, (p64, d128)
+for d, res in ((d64, 64), (d96, 96), (d128, 128)):
+    mesh = d["mesh"]
+    assert mesh["tertutup"] and mesh["manifold"] and mesh["orientasi_keluar"], (res, mesh)
+    assert mesh["sisi_batas"] == 0 and mesh["sisi_tak_manifold"] == 0, (res, mesh)
+    assert mesh["segitiga_degenerat"] == 0, (res, mesh)
+    assert d["peringatan"] == [], (res, d["peringatan"])
 m, mesh = d128["metrik"], d128["mesh"]
-assert mesh["tertutup"] and mesh["manifold"], mesh
 assert m["volume_mm3"] > 150000 and m["volume_mm3"] < 260000, m
 assert abs(m["massa_g"] - m["volume_mm3"] / 1000.0 * 1.38) < 1e-3, m
 assert m["kotak_pembatas_mm"]["maks"]["z"] > 180.0, m
-assert d64["peringatan"] == [] and d128["peringatan"] == [], (d64["peringatan"], d128["peringatan"])
 assert d128["pemeriksaan"]["tanpa_peringatan_dinding_tipis"] is True, d128["pemeriksaan"]
 v64, v128 = d64["metrik"]["volume_mm3"], m["volume_mm3"]
 rel = abs(v64 - v128) / v128
 assert rel <= 0.025, (v64, v128, rel)
-print("e2e: botol 64/128 konvergen OK", round(v64, 1), round(v128, 1), "selisih", f"{rel*100:.2f}%")
-PY
+# 32^3: dinding/fitur lebih tipis dari sel -> peringatan akurat + resolusi_saran konsisten
+w32 = d32["peringatan"]
+assert len(w32) == 1 and w32[0]["kode"] == "W_DINDING_TIPIS", w32
+w = w32[0]
+assert w["tebal_min_mm"] < w["sel_mm"] and w["rasio_tebal_sel"] < 1.0, w
+saran = min(160, max(32, math.ceil(32 * 1.25 * w["sel_mm"] / w["tebal_min_mm"])))
+assert w["resolusi_saran"] == saran and saran > 32, (w, saran)
+assert d32["metrik"]["volume_mm3"] < 0.6 * v128, (d32["metrik"]["volume_mm3"], v128)
+print("e2e: botol 32/64/96/128 OK", round(v64, 1), round(v128, 1), "selisih", f"{rel*100:.2f}%", "saran32", saran)
+PYEOF2
+python3 - <<'PYEOF3'
+from pathlib import Path
+teks = Path("examples/botol.alir").read_text(encoding="utf-8")
+nama = [l.split()[2] for l in teks.splitlines() if l.startswith("# @param ")]
+assert nama == ["radius_badan", "tinggi_badan", "tebal_dinding", "radius_leher",
+                "tinggi_leher", "tinggi_bahu", "lebar_pegangan", "tebal_pegangan", "tebal_ulir"], nama
+print("e2e: 9 @param botol tetap OK")
+PYEOF3
 
 # --- peringatan dinding tipis: cangkang 0.6 mm pada resolusi rendah ---
 ./bin/flowform ukur tests/fixtures/tipis.alir --resolusi 24 > "$work/tipis24.json" || fail "ukur tipis 24 exit $?"

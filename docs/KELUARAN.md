@@ -7,8 +7,8 @@ Semua koordinat internal dan STL/OBJ dalam **mm**, tangan kanan, **Z ke atas**
 |---|---|---|---|
 | STL biner | `mesh.stl` (juga `bangun`) | header 80 B, uint32 jumlah segitiga, 50 B/segitiga float32 LE + attr 0 | `scripts/validasi_ekspor.py stl-bin`: ukuran, float berhingga, tepi tertutup & berorientasi, volume float32 |
 | STL ASCII | `mesh_ascii.stl` | `solid`/`facet normal`/`vertex`/`endsolid` | hitung facet/vertex, struktur dasar |
-| OBJ | `mesh.obj` | `v x y z` dan `f a b c` (1-indeks), tanpa `vn`/`vt`/material | indeks dalam rentang, segitiga non-degenerat |
-| GLB | `mesh.glb` | glTF 2.0: 1 mesh, 1 primitive, POSITION float32 VEC3 + indices uint32 SCALAR, buffer 1 | `scripts/validasi_ekspor.py glb`: header, chunk JSON/BIN, padding 4 B, tipe accessor, `min`/`max` cocok dengan data float32, indeks valid |
+| OBJ | `mesh.obj` | `v x y z`, `vn x y z` (normal gradien SDF), dan `f a//a b//b c//c` (1-indeks), tanpa `vt`/material | indeks dalam rentang, `vn` satuan dan jumlahnya = jumlah `v`, segitiga non-degenerat |
+| GLB | `mesh.glb` | glTF 2.0: 1 mesh, 1 primitive, POSITION + NORMAL float32 VEC3 + indices uint32 SCALAR, buffer 1 | `scripts/validasi_ekspor.py glb`: header, chunk JSON/BIN, padding 4 B, tipe accessor, `min`/`max` cocok dengan data float32, NORMAL satuan, indeks valid |
 
 ## GLB — pemetaan sumbu dan satuan
 
@@ -20,9 +20,14 @@ gltf_z = -y_mm * 0.001
 
 - Indeks `uint32` (componentType 5125), mode 4 (TRIANGLES).
 - BufferView 0: posisi, byteOffset 0, target 34962 (ARRAY_BUFFER).
-- BufferView 1: indeks, byteOffset `nv*12`, target 34963 (ELEMENT_ARRAY_BUFFER).
+- BufferView 1: normal, byteOffset `nv*12`, target 34962 (ARRAY_BUFFER).
+- BufferView 2: indeks, byteOffset `nv*24`, target 34963 (ELEMENT_ARRAY_BUFFER).
+- Normal dipetakan dengan rotasi sumbu yang sama seperti posisi
+  (`nx, nz, -ny`) dan berasal dari gradien SDF (beda hingga tengah) di setiap
+  titik mesh; STL tetap memakai normal facet segitiga.
 - Chunk JSON diisi spasi hingga kelipatan 4; chunk BIN sudah kelipatan 4
-  (posisi 12 B/titik, indeks 12 B/segitiga). `buffers[0].byteLength` = panjang BIN.
+  (posisi 12 B/titik, normal 12 B/titik, indeks 12 B/segitiga).
+  `buffers[0].byteLength` = panjang BIN.
 - `min`/`max` accessor POSITION dihitung dari nilai yang sudah dibulatkan ke
   float32 (`f32_dari_bit(f32_bit(v))`) agar cocok persis dengan data biner.
 
@@ -32,8 +37,9 @@ gltf_z = -y_mm * 0.001
   dijalankan di CI; pembaca uji sendiri di atas memeriksa struktur minimal
   yang dipakai. Bila nanti pemvalidasi resmi tersedia di lingkungan CI,
   jalankan sebagai pemeriksaan tambahan tanpa mengubah berkas.
-- GLB tidak menyertakan material, normal, tekstur, atau animasi; viewport
-  Fase 2 menghitung normal dari geometri atau memakai normal datar.
+- GLB tidak menyertakan material, tekstur, atau animasi; normal per titik
+  disertakan dari gradien SDF. Viewport web memuat STL dan menghitung normal
+  halus dari geometri.
 - STL ASCII menulis float dengan `float_cetak` (desimal terpendek round-trip
   binary64); STL biner memakai float32.
 - Semua nilai yang ditulis harus berhingga; overflow float32 (`f32_bit` di

@@ -51,6 +51,23 @@ fungsi uji_mesh(nm: teks, root: int, res: int) -> int {
     kembali st;
 }
 
+fungsi hash_mesh() -> int {
+    state h: int = 1469598103934665603;
+    state i: int = 0;
+    state n: int = daftar_f_panjang(MESH_V);
+    selama (i < n) {
+        h = (h ^ float_bit(daftar_f_ambil(MESH_V, i))) *% 1099511628211;
+        i = i + 1;
+    }
+    n = daftar_panjang(MESH_F);
+    i = 0;
+    selama (i < n) {
+        h = (h ^ daftar_ambil(MESH_F, i)) *% 1099511628211;
+        i = i + 1;
+    }
+    kembali h;
+}
+
 # ---------- 1. Material ----------
 state RM: int = 0;
 state I_MAT: int = 0;
@@ -298,6 +315,123 @@ fungsi uji_regresi_kotak() -> int {
     kembali 0;
 }
 
+# ---------- 8. Primitif Fase 8: revolve_profil, ulir helikal, busur ----------
+fungsi uji_primitif_baru() -> int {
+    state p: daftar_float = daftar_f_baru();
+    state rev: int = 0;
+    state ul: int = 0;
+    state bu: int = 0;
+    state a: float = 0.0;
+    state b: float = 0.0;
+    daftar_f_dorong(p, 0.0); daftar_f_dorong(p, 0.0);
+    daftar_f_dorong(p, 10.0); daftar_f_dorong(p, 0.0);
+    daftar_f_dorong(p, 10.0); daftar_f_dorong(p, 20.0);
+    daftar_f_dorong(p, 0.0); daftar_f_dorong(p, 20.0);
+    rev = ff_sdf_revolve_profil(p, 4);
+    cek("revolve_profil: simpul valid", rev >= 0);
+    cek("revolve_profil: dalam silinder = -5", dekat(ff_sdf_nilai(rev, 5.0, 0.0, 10.0), -5.0, 1.0e-9));
+    cek("revolve_profil: luar radial = 5", dekat(ff_sdf_nilai(rev, 15.0, 0.0, 10.0), 5.0, 1.0e-9));
+    cek("revolve_profil: atas = 5", dekat(ff_sdf_nilai(rev, 0.0, 0.0, 25.0), 5.0, 1.0e-9));
+
+    ul = ff_sdf_ulir(0.0, 0.0, 10.0, 30.0, 10.0, 6.0, 2.0, 3.0);
+    cek("ulir: simpul valid", ul >= 0);
+    # heliks: pita ada di sudut 0 pada z=10 dan di sudut pi pada z=13
+    a = ff_sdf_nilai(ul, 11.5, 0.0, 11.0);
+    b = ff_sdf_nilai(ul, -11.5, 0.0, 11.0);
+    cek("ulir: tonjolan di sudut 0, z=11 (dalam)", a < 0.0);
+    cek("ulir: sudut pi, z=11 di luar (bukan cincin)", b > 0.5);
+    cek("ulir: tonjolan berpindah fase di sudut pi, z=13",
+        ff_sdf_nilai(ul, -11.5, 0.0, 13.0) < 0.0 && ff_sdf_nilai(ul, 11.5, 0.0, 13.0) > 0.5);
+
+    bu = ff_sdf_busur(0.0, 0.0, 0.0, 10.0, 2.0, 2, 0.0, 180.0);
+    cek("busur: simpul valid", bu >= 0);
+    cek("busur: titik sudut 0 di tabung = -2", dekat(ff_sdf_nilai(bu, 10.0, 0.0, 0.0), -2.0, 1.0e-9));
+    cek("busur: titik sudut 90 di tabung = -2", dekat(ff_sdf_nilai(bu, 0.0, 10.0, 0.0), -2.0, 1.0e-9));
+    cek("busur: sisi di luar busur parsial positif", ff_sdf_nilai(bu, 0.0, -10.0, 0.0) > 5.0);
+    bu = ff_sdf_busur(0.0, 0.0, 0.0, 10.0, 2.0, 2, 120.0, 240.0);
+    cek("busur: busur melintasi -pi..pi (sudut 180 dalam)",
+        dekat(ff_sdf_nilai(bu, -10.0, 0.0, 0.0), -2.0, 1.0e-9));
+    cek("busur: sudut 0 di luar busur 120..240", ff_sdf_nilai(bu, 10.0, 0.0, 0.0) > 5.0);
+    kembali 0;
+}
+
+fungsi uji_mesh_baru() -> int {
+    state p: daftar_float = daftar_f_baru();
+    state r: int = 0;
+    state st: int = 0;
+    state h1: int = 0;
+    state h2: int = 0;
+    state vol_c: float = 0.0;
+    state vol_u: float = 0.0;
+    state cy: int = 0;
+    state pk: int = 0;
+    daftar_f_dorong(p, 0.0); daftar_f_dorong(p, 0.0);
+    daftar_f_dorong(p, 10.0); daftar_f_dorong(p, 0.0);
+    daftar_f_dorong(p, 10.0); daftar_f_dorong(p, 20.0);
+    daftar_f_dorong(p, 0.0); daftar_f_dorong(p, 20.0);
+    r = ff_sdf_revolve_profil(p, 4);
+    st = uji_mesh("revolve_profil", r, 20);
+    cek("revolve_profil: volume > 0", st == 0 && M_VOLUME > 5000.0);
+
+    r = ff_sdf_ulir(0.0, 0.0, 10.0, 30.0, 10.0, 6.0, 2.0, 3.0);
+    st = uji_mesh("ulir helikal", r, 24);
+    cek("ulir helikal: volume > 0", st == 0 && M_VOLUME > 0.0);
+    h1 = hash_mesh();
+    st = ff_mesh_bangun(r, 24);
+    h2 = hash_mesh();
+    cek("ulir helikal: deterministik (hash sama)", st == 0 && h1 == h2);
+
+    r = ff_sdf_busur(0.0, 0.0, 0.0, 10.0, 2.0, 2, 0.0, 180.0);
+    st = uji_mesh("busur torus parsial", r, 24);
+    cek("busur torus parsial: volume > 0", st == 0 && M_VOLUME > 0.0);
+
+    cy = ff_sdf_silinder(0.0, 0.0, 15.0, 10.0, 30.0, 2);
+    st = ff_mesh_bangun(cy, 24);
+    vol_c = M_VOLUME;
+    pk = ff_sdf_busur(10.0, 0.0, 15.0, 8.0, 2.0, 1, 0.0 - 90.0, 90.0);
+    r = ff_sdf_gabung(cy, pk);
+    st = uji_mesh("pegangan busur menempel ke badan", r, 24);
+    vol_u = M_VOLUME;
+    cek("pegangan busur menambah volume (menempel, tanpa lubang)", st == 0 && vol_u > vol_c + 100.0);
+    kembali 0;
+}
+
+# ---------- 9. Normal gradien SDF ----------
+fungsi uji_normal() -> int {
+    state r: int = ff_sdf_bola(0.0, 0.0, 0.0, 10.0);
+    state st: int = ff_mesh_bangun(r, 16);
+    state nv: int = MESH_NV;
+    state i: int = 0;
+    state px: float = 0.0;
+    state py: float = 0.0;
+    state pz: float = 0.0;
+    state nx: float = 0.0;
+    state ny: float = 0.0;
+    state nz: float = 0.0;
+    state len: float = 0.0;
+    state dot: float = 0.0;
+    state ok_unit: bool = benar;
+    state ok_arah: bool = benar;
+    cek("normal: array MESH_N = 3 titik", st == 0 && daftar_f_panjang(MESH_N) == nv * 3);
+    selama (i < nv) {
+        px = daftar_f_ambil(MESH_V, i * 3);
+        py = daftar_f_ambil(MESH_V, i * 3 + 1);
+        pz = daftar_f_ambil(MESH_V, i * 3 + 2);
+        nx = daftar_f_ambil(MESH_N, i * 3);
+        ny = daftar_f_ambil(MESH_N, i * 3 + 1);
+        nz = daftar_f_ambil(MESH_N, i * 3 + 2);
+        len = akar(nx * nx + ny * ny + nz * nz);
+        jika (mutlak(len - 1.0) > 1.0e-9) { ok_unit = salah; }
+        dot = (px * nx + py * ny + pz * nz) /
+              (akar(px * px + py * py + pz * pz) * len);
+        jika (dot < 0.9999) { ok_arah = salah; }
+        i = i + 1;
+    }
+    cek("normal: semua vektor satuan", ok_unit);
+    cek("normal: gradien SDF bola searah radial (dot > 0.9999)", ok_arah);
+    kembali 0;
+}
+
 # ---------- jalankan semua ----------
 uji_material();
 uji_sdf();
@@ -306,6 +440,9 @@ uji_volume();
 uji_tebal_pusat();
 uji_ekspor();
 uji_regresi_kotak();
+uji_primitif_baru();
+uji_mesh_baru();
+uji_normal();
 
 cetak(JUMLAH);
 cetak(GAGAL);
