@@ -105,6 +105,7 @@ async function ujiUkuran(browser, base, size, hasil) {
         model: window.__flowform.infoModelLayar(),
       };
     });
+    log(`${size.nama} label mentah: ${JSON.stringify(labels.labels.map((l) => ({ t: l.teks, w: +l.lebarPx.toFixed(1), s: +l.skalaX.toFixed(2), d: +l.jarak.toFixed(1), wpp: +l.worldPerPx.toFixed(4) })))} vp=${Math.round(labels.vp.lebar)}x${Math.round(labels.vp.tinggi)}`);
     if (labels.labels.length !== 3) fail(`jumlah label dimensi ${labels.labels.length} != 3 di ${size.nama}`);
     const batasLebar = size.width >= 1200 ? 110 : (size.width >= 850 ? 85 : 70);
     for (const l of labels.labels) {

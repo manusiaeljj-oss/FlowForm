@@ -816,6 +816,7 @@ function infoLabelDimensi() {
     hasil.push({
       teks: o.userData.teks,
       lebarPx, tinggiPx,
+      skalaX: o.scale.x, jarak: dist, worldPerPx,
       kiri: cx - lebarPx / 2, kanan: cx + lebarPx / 2,
       atas: cy - tinggiPx / 2, bawah: cy + tinggiPx / 2,
     });
