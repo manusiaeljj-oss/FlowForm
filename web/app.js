@@ -793,6 +793,7 @@ function perbaruiLabelDimensi() {
     const lebarDunia = lebarTargetPx * worldPerPx;
     const aspek = o.userData.aspect || 3.8;
     o.scale.set(lebarDunia, lebarDunia / aspek, 1);
+    o.userData.__dbg = { target: lebarTargetPx, wpp: worldPerPx, dunia: lebarDunia, w, h };
   });
 }
 
@@ -817,6 +818,7 @@ function infoLabelDimensi() {
       teks: o.userData.teks,
       lebarPx, tinggiPx,
       skalaX: o.scale.x, jarak: dist, worldPerPx,
+      dbg: o.userData.__dbg || null, isSprite: !!o.isSprite, hasAnchor: !!o.userData.anchor, hasOffset: !!o.userData.offsetPx,
       kiri: cx - lebarPx / 2, kanan: cx + lebarPx / 2,
       atas: cy - tinggiPx / 2, bawah: cy + tinggiPx / 2,
     });
