@@ -165,4 +165,6 @@ Nilai parameter disimpan sebagai integer fixed-point **mili-mm**
   (`rgba(22,24,29,0.706)`) + tepi `#2D3139`, berjangkar di sudut proyeksi
   bounding box dengan offset layar 7px keluar (`perbaruiLabelDimensi`).
 - **Bukti**: `FLOWFORM_XVFB=1 sh native/tests/smoke.sh` lulus dengan 60 cek
-  unit UI + render GLES3 nyata; `sh tests/ui.sh` lulus.
+  unit UI + render GLES3 nyata; `sh tests/web/run.sh` lulus.
+
+> **Catatan jalur (2026-12-28):** folder `ui/` kini bernama `web/`, tes UI ada di `tests/web/`, dan `third_party/stb` pindah ke `native/third_party/stb`. Isi keputusan tidak berubah.

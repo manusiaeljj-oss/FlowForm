@@ -2,7 +2,7 @@
    Arah visual: kanvas #16171A, panel #1D1F23, header/input #25282E, garis
    pemisah 1px solid #2E323B, aksen netral #FFFFFF untuk state aktif.
    Tipografi Inter (UI) + JetBrains Mono (angka/kode) dimuat lokal dari
-   ui/fonts/ agar konsisten offline. Motion memakai token transitions.dev.
+   web/fonts/ agar konsisten offline. Motion memakai token transitions.dev.
    Semua pasangan teks/latar utama memenuhi WCAG AA (>= 4.5:1). */
 
 /* Properti scrub fill agar transisi slider halus di peramban modern */
@@ -12,7 +12,7 @@
   initial-value: 0%;
 }
 
-/* Font lokal (OFL-1.1, lihat ui/fonts/OFL-*.txt) */
+/* Font lokal (OFL-1.1, lihat web/fonts/OFL-*.txt) */
 @font-face {
   font-family: "Inter";
   src: url("./fonts/Inter-Regular.ttf") format("truetype");

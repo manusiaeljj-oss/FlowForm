@@ -64,7 +64,7 @@ menjalankan perintah bebas atau menulis di luar folder proyek.
   (`alat-ukur.alir`, `profil.alir`) dan lolos kompilasi `bin/flowform ukur`.
 - Bukti: `tests/mcp/keamanan.py`, `tests/mcp/uji_03_jalan.py`,
   `tests/mcp/uji_04_tulis.py` (ketujuh token + komentar/string),
-  `tests/ui_api.py` (`/api/modul` murni/kotor).
+  `tests/web/api.py` (`/api/modul` murni/kotor).
 - Batas yang tetap berlaku: penyaring hanya leksikal, bukan sandbox OS;
   desain pengguna yang mengimpor modul langsung lewat CLI tetap kode
   tepercaya; plugin UI komunitas (ADR 0009) adalah modul ES lokal terpisah

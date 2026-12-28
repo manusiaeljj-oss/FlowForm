@@ -1,7 +1,7 @@
 # Referensi dan keputusan desain UI (Fase 2, revisi)
 
 Dokumen ini mencatat acuan visual yang dipakai saat merombak UI Flowform
-(`ui/`) agar tidak terasa seperti templat dashboard generik.
+(`web/`) agar tidak terasa seperti templat dashboard generik.
 
 ## Acuan utama
 
@@ -16,7 +16,7 @@ Dokumen ini mencatat acuan visual yang dipakai saat merombak UI Flowform
 
 ## Keputusan visual
 
-- **Palet** (token di `ui/style.css`): latar `#0b1017` / permukaan `#0f151d`,
+- **Palet** (token di `web/style.css`): latar `#0b1017` / permukaan `#0f151d`,
   garis `rgba(158,181,212,.10)`, teks utama `#e8eef7`, teks sekunder
   `#a8b7ca`; aksen sinyal hijau `#4ede96` (status/aksi utama), biru
   `#8ab8ff` (seleksi/fokus/slider), kuning `#f0c36b` (peringatan), merah
@@ -31,7 +31,7 @@ Dokumen ini mencatat acuan visual yang dipakai saat merombak UI Flowform
 - **Kontras (WCAG AA)**: token teks `--text-primary #edf3fb` (~15,5:1),
   `--text-secondary #b6c5d8` (~9,9:1), `--text-muted #94a6bc` (~7,0:1),
   `--text-faint #8295ad` (~5,7:1) terhadap permukaan `#131b25`; diperiksa
-  otomatis oleh `scripts/cek-kontras.py` (dipanggil `tests/ui.sh`).
+  otomatis oleh `scripts/cek-kontras.py` (dipanggil `tests/web/run.sh`).
 - **Struktur**: satu bidang kerja kontinu dengan garis pemisah tipis, bukan
   tumpukan kartu bulat identik. Top bar berisi merek, tab berkas ala editor
   (`.alir`), segmented Real Physics/Artistic, pemilih resolusi, Generate
@@ -42,7 +42,7 @@ Dokumen ini mencatat acuan visual yang dipakai saat merombak UI Flowform
   kaca gelap tipis di kanan atas; toolbar ikon (paskan tampilan, wireframe,
   putar otomatis) di kiri atas; gizmo sumbu X/Y/Z SVG yang berputar mengikuti
   kamera di kiri bawah.
-- **Ikon**: sprite SVG garis buatan sendiri di `ui/index.html` (tanpa emoji,
+- **Ikon**: sprite SVG garis buatan sendiri di `web/index.html` (tanpa emoji,
   tanpa pustaka ikon eksternal).
 - **Slider**: track 4px dengan isi progres, thumb bulat kontras, nilai dalam
   pil monospace, batas min/maks di bawah; fokus keyboard terlihat.
@@ -151,7 +151,7 @@ Perombakan tampilan menyeluruh (setelah rev3) mengikuti arahan desain:
   lagi abu-abu datar; bayangan lembut tetap aktif. Penggaris mm, label
   dimensi, gizmo RGB, tombol tampilan baku tetap ada.
 - **Responsif**: diuji ulang 1280×800, 2800×1840, 800×1280, 390×844 oleh
-  `tests/ui_playwright.mjs`; temuan overflow/teks terpotong/gulat konsol
+  `tests/web/playwright.mjs`; temuan overflow/teks terpotong/gulat konsol
   harus nol.
 
 ## Rev5 — Obsidian CAD Workstation (menggantikan rev4)
@@ -186,7 +186,7 @@ berlapis dihapus. Yang berlaku sekarang:
 - **Responsif**: desktop 1280×800 & 2800×1840 memakai grid 4 kolom; tablet
   800×1280 menumpuk viewport di atas dengan sidebar & inspector berdampingan;
   ponsel 390×844 memakai tab bawah (Inspector / Berkas & bahan) dengan satu
-  panel aktif. Semua diuji `tests/ui_playwright.mjs` (nol overflow, nol teks
+  panel aktif. Semua diuji `tests/web/playwright.mjs` (nol overflow, nol teks
   terpotong tanpa tooltip, nol galat konsol, kontras WCAG AA lolos).
 
 ## Rev6 — Sistem Tipografi Inter + JetBrains Mono
@@ -284,15 +284,15 @@ berlapis dihapus. Yang berlaku sekarang:
 
 ## Rev10 — Overhaul bersih (Graphite Signal)
 
-- `ui/style.css` ditulis ulang dari nol (bukan tumpukan override) dengan
+- `web/style.css` ditulis ulang dari nol (bukan tumpukan override) dengan
   struktur: token → base → shell → rail → panel kiri → topbar → toolbar →
   kontrol → viewport → HUD → panel kanan → inspector → settings → status bar →
   motion → responsif → reduced-motion.
 - Merek memakai mark baru berupa tiga garis aliran (`Flowform`) dan wordmark
   serif; aksen utama violet-indigo `#7C6CFF`, status verifikasi lime `#B6F36A`,
   tone agen amber `#F5C77A`.
-- Seluruh komponen lama tetap dipertahankan ID/kelasnya agar `ui/app.js`,
-  `tests/ui_api.py`, dan `tests/ui_playwright.mjs` tetap kompatibel.
+- Seluruh komponen lama tetap dipertahankan ID/kelasnya agar `web/app.js`,
+  `tests/web/api.py`, dan `tests/web/playwright.mjs` tetap kompatibel.
 - Material key/well/tray/card HorizonUI, motion token transitions.dev,
   tipografi flex/grid ala SaaS UI system, dan prinsip neutral-first dari
   `ui-ux-design-system` diterapkan dalam satu stylesheet bersih.
@@ -394,14 +394,14 @@ berlapis dihapus. Yang berlaku sekarang:
 - **Community Plugin (`#pane-komunitas`)**: daftar plugin gaya Obsidian
   dengan toggle, badge kategori, deskripsi, dan pesan galat per plugin;
   status aktif disimpan di `flowform.plugins.v1`. Registry lokal
-  `ui/community/index.json` memuat 4 plugin modul ES di
-  `ui/community/plugins/`: Busur Listrik (efek + simulasi Medan Listrik),
+  `web/community/index.json` memuat 4 plugin modul ES di
+  `web/community/plugins/`: Busur Listrik (efek + simulasi Medan Listrik),
   Referensi Mekanik (4 item, aktif bawaan), Simulasi Vortex, dan Referensi
   Wadah (4 item, nonaktif bawaan). Daftar **Referensi Barang** menampilkan
   spesifikasi ringkas dan tombol **Tambah ke Graf**. Kode komunitas adalah
   modul lokal tepercaya tanpa sandbox — peringatan kepercayaan tampil di
   panel; tidak ada registry daring.
-- **Bukti**: `tests/ui.sh` (kontras, `ui_api.py` yang kini memeriksa 118
+- **Bukti**: `tests/web/run.sh` (kontras, `ui_api.py` yang kini memeriksa 118
   unsur + registry + berkas plugin), `scripts/audit-lisensi.sh` (metadata
   lisensi unsur), 8 preset referensi lolos `bin/flowform ukur`, dan uji DOM
   lokal jsdom + `MediaRecorder` tiruan untuk alur UI. Rendering WebGL dan
@@ -425,8 +425,8 @@ berlapis dihapus. Yang berlaku sekarang:
   memperbarui node + kode graf. Berkas desain pengguna tidak disentuh.
 - **Inti simulasi bersama + benchmark**: `parseSTL`, grid spatial hash,
   tumbukan segitiga, dan `langkahPartikel` dipindah ke modul murni
-  `ui/sim-inti.js` (tanpa three.js/DOM) yang diimpor `ui/app.js` dan diuji
-  Node (`tests/sim_inti.mjs`) serta diukur `scripts/bench-partikel.mjs` ->
+  `web/sim-inti.js` (tanpa three.js/DOM) yang diimpor `web/app.js` dan diuji
+  Node (`tests/web/sim_inti.mjs`) serta diukur `scripts/bench-partikel.mjs` ->
   `docs/BENCH.md`; `window.__flowform.sim` tetap mengekspos `SIM` (termasuk
   `grid`, `stamp`, `stampVal`). Tidak ada dependensi runtime baru.
 - **Registry modul Alir murni**: `GET /api/modul` menampilkan modul
@@ -440,8 +440,8 @@ berlapis dihapus. Yang berlaku sekarang:
   dalam kartu, tanpa border menyala, tanpa overlay tengah layar (status sibuk
   tetap di `#build-info`), dan semua 9 parameter `botol.alir` tampil saat
   aktif.
-- **Bukti**: `tests/ui_api.py` (`/api/graf`, `/api/param`, `/api/mesh`,
-  `/api/modul`, penolakan kode graf asing), `tests/sim_inti.mjs`,
+- **Bukti**: `tests/web/api.py` (`/api/graf`, `/api/param`, `/api/mesh`,
+  `/api/modul`, penolakan kode graf asing), `tests/web/sim_inti.mjs`,
   `node scripts/bench-partikel.mjs`, uji DOM lokal jsdom (auto-apply node →
   scratch → inspector → mesh; slider → node). Verifikasi WebGL/dinamis di
   peramban nyata tetap di luar lingkungan pengembangan ini.
@@ -455,7 +455,7 @@ berlapis dihapus. Yang berlaku sekarang:
   `#A3A3A3` → `#FFFFFF` dengan indikator datar (bar 2px / garis bawah 2px),
   tanpa glow atau gradien neon.
 - **Tipografi lokal**: `Inter` (400/500/600) dan `JetBrains Mono`
-  (400/500/600) disajikan dari `ui/fonts/` (salinan TTF + lisensi OFL dari
+  (400/500/600) disajikan dari `web/fonts/` (salinan TTF + lisensi OFL dari
   `native/assets/fonts/`); tidak ada lagi tautan Google Fonts. Body memakai
   Inter dengan anti-aliasing grayscale, sedangkan angka, satuan, HUD, kode,
   dan label teknis memakai JetBrains Mono dengan `font-variant-numeric:
@@ -479,9 +479,9 @@ berlapis dihapus. Yang berlaku sekarang:
   `textContent` aman. Daftar plugin/referensi/modul diratakan menjadi baris
   berpemisah 1px (tanpa kartu di dalam kartu), switch plugin memakai state
   aktif netral putih.
-- **Bukti**: `tests/ui_api.py` memeriksa `/api/modul`, MIME `font/ttf`
-  untuk `ui/fonts/*`, dan tidak adanya Google Fonts; `sh tests/ui.sh`,
-  `node tests/sim_inti.mjs`, uji DOM jsdom lokal (termasuk panel modul)
+- **Bukti**: `tests/web/api.py` memeriksa `/api/modul`, MIME `font/ttf`
+  untuk `web/fonts/*`, dan tidak adanya Google Fonts; `sh tests/web/run.sh`,
+  `node tests/web/sim_inti.mjs`, uji DOM jsdom lokal (termasuk panel modul)
   dijalankan ulang. Verifikasi WebGL/Playwright tetap perlu peramban nyata.
 
 ## Rev17 — Port native Alir murni (Rich Obsidian Slate + CAD Studio)
@@ -527,7 +527,7 @@ berlapis dihapus. Yang berlaku sekarang:
   - Modul Alir Murni dan Referensi Barang tetap di bawahnya dengan baris
     datar konsisten; status `MURNI`/`ditolak` berbentuk badge.
 - Bukti: uji DOM jsdom lokal (filter Aktif/Nonaktif, pencarian, empty state,
-  toggle plugin, registry modul, referensi → graf) lulus; `sh tests/ui.sh`
+  toggle plugin, registry modul, referensi → graf) lulus; `sh tests/web/run.sh`
   lulus.
 
 ## Rev19 — Audit & poles total UI (design-system + transitions + CAD studio)
@@ -564,7 +564,7 @@ berlapis dihapus. Yang berlaku sekarang:
   `transitions-ui-generation` sengaja tidak dipasang sebagai overlay generasi
   pada aplikasi CAD harian (sesuai aturan skill untuk UI yang sering dibuka);
   sebagai gantinya dipakai transisi dialog/pane ringan.
-- **Bukti**: `sh tests/ui.sh` (kontras, `ui_api.py`, `sim_inti`) lulus; uji
+- **Bukti**: `sh tests/web/run.sh` (kontras, `ui_api.py`, `sim_inti`) lulus; uji
   DOM jsdom lokal (termasuk filter/pencarian plugin, toggle, graf, modul)
   lulus. Playwright/Chromium tetap tidak tersedia di lingkungan ini.
 
@@ -595,7 +595,7 @@ berlapis dihapus. Yang berlaku sekarang:
   reduced-motion. Semua kontrol punya `aria-label`.
 - **Bukti**: uji DOM jsdom lokal dengan `fetch` tiruan (simpan config, header
   Bearer, body + konteks `botol.alir`/`radius_badan=36,5 mm`, jawaban tampil,
-  error HTTP 401 tampil, hapus kunci, bersihkan riwayat) lulus; `sh tests/ui.sh`
+  error HTTP 401 tampil, hapus kunci, bersihkan riwayat) lulus; `sh tests/web/run.sh`
   lulus (Playwright tetap dilewati bila tidak tersedia).
 
 ## Rev21 — Panel Asisten AI gaya Obsidian + eksekusi aksi desain
@@ -625,8 +625,8 @@ berlapis dihapus. Yang berlaku sekarang:
 - **Bukti**: uji DOM jsdom lokal dengan `fetch` tiruan dan server nyata pada
   salinan `.flowform/ui-test/chat-botol.alir`: aksi mengubah berkas
   (`tinggi_badan = 150.0`, `ff_bahan("aluminium")`), membangun ulang mesh,
-  memperbarui status bar, dan menampilkan badge; `tests/ui_api.py` menguji
-  `/api/bahan`; `sh tests/ui.sh` lulus.
+  memperbarui status bar, dan menampilkan badge; `tests/web/api.py` menguji
+  `/api/bahan`; `sh tests/web/run.sh` lulus.
 
 ## Rev22 — Clay shading, tombol biru tunggal, humanizer label, label dimensi halus
 
@@ -656,8 +656,8 @@ berlapis dihapus. Yang berlaku sekarang:
   (`rgba(22, 24, 29, 0.706)`) + tepi tipis `#2D3139`; jangkar di sudut
   proyeksi bounding box dan digeser 7px layar keluar lewat
   `perbaruiLabelDimensi()` tiap frame.
-- **Bukti**: `tests/ui_api.py` memeriksa tombol/paragraf/clay/humanizer;
-  uji DOM jsdom lokal lulus; `sh tests/ui.sh` lulus; native
+- **Bukti**: `tests/web/api.py` memeriksa tombol/paragraf/clay/humanizer;
+  uji DOM jsdom lokal lulus; `sh tests/web/run.sh` lulus; native
   `FLOWFORM_XVFB=1 sh native/tests/smoke.sh` lulus (60 cek + render GLES3).
 
 ## Rev23 — Keamanan server lokal + penyimpanan BYOK

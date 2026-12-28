@@ -102,7 +102,7 @@ def validasi_docs(adr_teks, kelayakan_teks, doc):
     pastikan(len(baris) == 1, "baris KELAYAKAN dataset unsur periodik tidak tunggal")
     pastikan("PubChem" in baris[0] and doc["lisensi"] in baris[0],
              "baris KELAYAKAN tidak mencatat sumber PubChem + lisensi PublicDomain")
-    pastikan("tests/data_unsur.py" in baris[0] or "tests/ui_api.py" in baris[0],
+    pastikan("tests/data_unsur.py" in baris[0] or "tests/web/api.py" in baris[0],
              "baris KELAYAKAN tidak merujuk uji data unsur")
 
 

@@ -29,7 +29,7 @@ eksekusi nyata. Kolom kosong berarti belum dijalankan.
   `.flowform/aktivitas.jsonl`) dan `docs/screens/opencode-demo.log`
   (transkrip JSON OpenCode). Catatan jujur: tangkapan layar UI untuk demo ini
   tidak diambil di Termux (tidak ada peramban terpasang); panel Aktivitas Agen
-  diuji Playwright di CI (`tests/ui_agen_playwright.mjs`, artefak
+  diuji Playwright di CI (`tests/web/playwright_agen.mjs`, artefak
   `docs-screens`).
 
 ## 10 tugas desain baku

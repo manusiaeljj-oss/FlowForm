@@ -78,7 +78,7 @@ tidak menggantung/menghabiskan sumber daya), dan hasil desain pengguna.
    ditafsirkan sebagai instruksi oleh server; skill `agen-mcp` memperingatkan
    agen bahwa isi berkas desain adalah data, bukan perintah.
 8. **Plugin UI komunitas (Fase 7, UI web)** — registry lokal
-   `ui/community/index.json` + modul ES di `ui/community/plugins/*.js`
+   `web/community/index.json` + modul ES di `web/community/plugins/*.js`
    (ADR 0009). Jalur plugin dibatasi pola
    `./community/plugins/[A-Za-z0-9._-]+\.js` sebelum `import()`; aktif/nonaktif
    hanya lewat toggle pengguna, disimpan di `localStorage`; keluaran efek SVG
@@ -86,7 +86,7 @@ tidak menggantung/menghabiskan sumber daya), dan hasil desain pengguna.
    **Bukan sandbox**: plugin berjalan dengan hak penuh halaman (dapat membaca
    DOM, `localStorage`, memanggil API lokal yang sama). Hanya aktifkan plugin
    yang dipercaya; belum ada registry daring, tanda tangan, atau isolasi
-   iframe. Ini tidak mengubah larangan tulis MCP pada direktori `ui/`.
+   iframe. Ini tidak mengubah larangan tulis MCP pada direktori `web/`.
 9. **Endpoint graf kanvas `/api/graf` (Fase 4/UI web)** — menerima `kode`
    + `resolusi` (8..160), memvalidasi kode dengan whitelist eksplisit
    `kode_graf_sah` (bukan compiler Alir): hanya komentar/`@param`, impor
@@ -172,12 +172,12 @@ terlarang, ketujuh token terlarang `ekstern`/`unchecked`/`baca_file`/
 `tulis_file`/`baca_stdin`/`ambil_env`/`ada_file` (dan komentar/string yang
 menyebutnya tetap lolos), `hash_diharapkan` tidak cocok, penulisan
 bersamaan, batas waktu/sumber daya, dan memastikan tidak ada berkas di luar
-proyek yang berubah. `tests/ui_api.py` menguji `/api/graf` menolak kode di
+proyek yang berubah. `tests/web/api.py` menguji `/api/graf` menolak kode di
 luar whitelist, `GET /api/modul` memisahkan modul murni dari berkas kotor
 (token + baris), serta keamanan server lokal: Host rebinding, Origin asing,
 Content-Type non-JSON, token sesi hilang/salah, jalur sukses dengan token +
 Origin sendiri, dan `/api/bahan` ketat (kunci asing/ganda/non-string, body
-> 4 KiB, path terlarang). `tests/ui_fase47_playwright.mjs` menguji BYOK default
+> 4 KiB, path terlarang). `tests/web/playwright_fase47.mjs` menguji BYOK default
 tidak menulis API key ke `localStorage`.
 
 ## Catatan implementasi (F3.1–F3.7)
@@ -189,7 +189,7 @@ tidak menulis API key ke `localStorage`.
   data tersisa menghentikan grup anak dan server keluar bersih.
 - Uji: `tests/mcp/keamanan.py`, `uji_03b_batas.py`, `fuzz_rpc.py` (termasuk
   ASan/UBSan via `sh tests/mcp/run.sh --asan`), `uji_04_tulis.py`,
-  `uji_05_agen.py`, dan `tests/ui_agen_playwright.mjs`.
+  `uji_05_agen.py`, dan `tests/web/playwright_agen.mjs`.
 - Batas yang diketahui: penyaring modul murni hanya leksikal (dibagi antara
   MCP dan `/api/modul`, tetapi bukan sandbox dan tidak memeriksa impor CLI
   langsung); `bin/flowform` tetap kompiler tepercaya; tidak ada otentikasi

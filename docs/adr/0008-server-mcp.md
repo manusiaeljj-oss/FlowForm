@@ -220,8 +220,8 @@ Rincian ada di `docs/KEAMANAN.md`; ringkas:
 - Server: `shell/flowform_mcp.c` + `shell/flowformd.c` (mode `mcp`, `agen`),
   `bin/flowform` meneruskan `mcp`/`agen`; 10 perangkat aktif, tanpa port.
 - Uji: `tests/mcp/` (klien tiruan, keamanan, fuzz JSON-RPC, batas sumber
-  daya, agen) masuk job CI `mcp`; `tests/ui_agen_playwright.mjs` di job
-  `ui-browser`.
+  daya, agen) masuk job CI `mcp`; `tests/web/playwright_agen.mjs` di job
+  `web-browser`.
 - Demo OpenCode nyata (2026-12-27) tercatat di `docs/EVAL-AGEN.md`:
   `baca_berkas → atur_param → bangun → ukur → periksa` lulus tanpa bantuan.
 - `pratinjau` PNG tetap ditunda ke `ROADMAP.md`.

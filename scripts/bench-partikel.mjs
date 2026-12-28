@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Benchmark inti simulasi partikel Flowform (ui/sim-inti.js).
+// Benchmark inti simulasi partikel Flowform (web/sim-inti.js).
 // Kode fisika + tumbukan yang diukur sama dengan yang berjalan di UI.
 //
 // Pemakaian:
@@ -18,7 +18,7 @@ import {
   buatTumbukan,
   acakPartikel,
   langkahPartikel,
-} from '../ui/sim-inti.js';
+} from '../web/sim-inti.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

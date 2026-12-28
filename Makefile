@@ -16,8 +16,8 @@ FLOWFORM     := bin/flowform
 CC           ?= cc
 export CC
 
-.PHONY: all toolchain verify-alir build shell ui-data test test-unit test-e2e test-fuzz test-skills \
-        test-ui test-browser test-mcp bench audit-lisensi determinisme clean distclean native test-native
+.PHONY: all toolchain verify-alir build shell web-data ui-data test test-unit test-e2e test-fuzz test-skills \
+        test-web test-web-browser test-ui test-browser test-mcp bench audit-lisensi determinisme clean distclean native test-native
 
 all: toolchain shell
 
@@ -29,13 +29,18 @@ build/flowformd: shell/flowformd.c shell/flowform_mcp.c shell/flowform_murni.c s
 	@mkdir -p build
 	$(CC) -std=c11 -O2 -Wall -Wextra -Werror shell/flowformd.c shell/flowform_mcp.c shell/flowform_murni.c -o $@
 
-ui-data:
-	@python3 scripts/gen-ui-data.py
+# Web (antarmuka peramban di web/)
+web-data:
+	@python3 scripts/gen-web-data.py
 
-test-browser:
-	@UI_REQUIRE_PLAYWRIGHT=1 node tests/ui_playwright.mjs
-	@UI_REQUIRE_PLAYWRIGHT=1 node tests/ui_agen_playwright.mjs
-	@UI_REQUIRE_PLAYWRIGHT=1 node tests/ui_fase47_playwright.mjs
+ui-data: web-data   # alias lama
+
+test-web-browser:
+	@UI_REQUIRE_PLAYWRIGHT=1 node tests/web/playwright.mjs
+	@UI_REQUIRE_PLAYWRIGHT=1 node tests/web/playwright_agen.mjs
+	@UI_REQUIRE_PLAYWRIGHT=1 node tests/web/playwright_fase47.mjs
+
+test-browser: test-web-browser   # alias lama
 
 $(CACHE_DIR):
 	@mkdir -p $(CACHE_DIR)
@@ -66,7 +71,7 @@ $(ALIR_V3): $(ALIR_ARCHIVE)
 build: toolchain shell
 	@echo "siap: $(FLOWFORM) (CLI inti) dan build/flowformd (cangkang HTTP Fase 2)"
 
-test: toolchain test-unit test-e2e test-skills test-ui
+test: toolchain test-unit test-e2e test-skills test-web
 	@echo "semua uji (inti + UI API) lulus"
 
 test-unit: toolchain
@@ -81,8 +86,10 @@ test-fuzz: toolchain
 test-skills: toolchain
 	@sh tests/skills.sh
 
-test-ui: toolchain shell ui-data
-	@sh tests/ui.sh
+test-web: toolchain shell web-data
+	@sh tests/web/run.sh
+
+test-ui: test-web   # alias lama
 
 native:
 	@sh native/build.sh
@@ -90,10 +97,10 @@ native:
 test-native: toolchain
 	@sh native/tests/smoke.sh
 
-test-mcp: toolchain shell ui-data
+test-mcp: toolchain shell web-data
 	@sh tests/mcp/run.sh
 
-bench: toolchain shell ui-data
+bench: toolchain shell web-data
 	@sh scripts/bench.sh
 
 audit-lisensi:

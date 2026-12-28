@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SCREENS = path.join(ROOT, 'docs', 'screens');
 fs.mkdirSync(SCREENS, { recursive: true });
 const log = (...a) => console.log('ui-agen:', ...a);
@@ -46,7 +46,7 @@ function tungguUrl(stream, timeoutMs = 15000) {
 
 let server = null, browser = null;
 try {
-  server = spawn(path.join(ROOT, 'build', 'flowformd'), ['--root', tmp, '--ui', path.join(ROOT, 'ui'), '--port', '0'], {
+  server = spawn(path.join(ROOT, 'build', 'flowformd'), ['--root', tmp, '--web', path.join(ROOT, 'web'), '--port', '0'], {
     cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
   });
   const base = await tungguUrl(server.stdout);

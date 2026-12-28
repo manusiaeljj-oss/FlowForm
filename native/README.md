@@ -25,7 +25,7 @@ tetap memakai Alir 3.7.1.
 | `native/build.sh` | kompilasi Alir → C + bridge + link SDL2/GLES3/EGL |
 | `native/tests/unit_ui.alir` | 60 cek logika UI murni + input sintetis via headless |
 | `native/tests/smoke.sh` | build + headless + unit + render GL nyata via Xvfb (bila ada) |
-| `third_party/stb/` | `stb_truetype.h` (MIT/Public Domain) |
+| `native/third_party/stb/` | `stb_truetype.h` (MIT/Public Domain) |
 
 ## Arsitektur
 

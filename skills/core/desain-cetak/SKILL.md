@@ -14,7 +14,7 @@ Gunakan perangkat MCP `periksa` (`{berkas, resolusi}`), `ukur`, `ekspor`
 ## Perintah shell (manual)
 
 ```sh
-make shell ui-data && ./build/flowformd --root . --port 8765   # UI lokal http://127.0.0.1:8765/
+make shell web-data && ./build/flowformd --root . --port 8765   # UI lokal http://127.0.0.1:8765/
 ./bin/flowform periksa examples/braket.alir --resolusi 64
 ./bin/flowform bangun  examples/braket.alir --resolusi 64 --keluar out/   # out/mesh.stl (biner, mm)
 ./bin/flowform ekspor  examples/braket.alir --resolusi 64 --format obj --keluar out/
