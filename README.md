@@ -53,12 +53,12 @@ library plugin komunitas bergaya Obsidian, dan registry modul Alir murni
 | Server MCP lokal (stdio, 10 perangkat) + log aktivitas | **Tersedia** (Fase 3) | `tests/mcp/*`, CI `mcp`; ADR 0008 |
 | Panel Aktivitas Agen di UI (status, pasang, umpan, Urungkan; tanpa chat) | **Tersedia** (Fase 3) | `tests/ui_agen_playwright.mjs` |
 | Deteksi & pemasangan agen (`flowform agen status / pasang / hapus`) | **Tersedia** (Fase 3) | `tests/mcp/uji_05_agen.py` |
-| Chat agen / BYOK (klien LLM di UI) | **Dalam pengembangan (belum diuji di CI)** — implementasi BYOK chat + aksi desain ada di UI web: tab **Asisten AI** (popover Provider, composer vertikal + quick prompts, blok `{"actions":[...]}` untuk `set_param`/`set_material`/`set_mode` lalu Generate Mesh + badge `✓`); **bukan agen otonom bebas** (tanpa tool-calling/shell/edit bebas; provider harus mengizinkan CORS); agen MCP/OpenCode tetap jalur otonom. Penyimpanan API key sedang dikeraskan terpisah | uji DOM lokal jsdom (di luar repo, bukan CI) dengan `fetch` tiruan; `tests/ui_api.py` baru menguji endpoint `POST /api/bahan` |
+| Chat agen / BYOK (klien LLM di UI) | **Tersedia** (API key default `sessionStorage`; permanen hanya opt-in eksplisit dengan peringatan; diuji browser CI untuk penyimpanan default + opsi permanen + hapus kunci) — tab **Asisten AI** (popover Provider, composer vertikal + quick prompts, blok `{"actions":[...]}` untuk `set_param`/`set_material`/`set_mode` lalu Generate Mesh + badge `✓`); **bukan agen otonom bebas** (tanpa tool-calling/shell/edit bebas; provider harus mengizinkan CORS); agen MCP/OpenCode tetap jalur otonom | `tests/ui_fase47_playwright.mjs` (BYOK default sessionStorage, opt-in permanen, hapus kunci), `tests/ui_api.py` (`/api/bahan` ketat); uji DOM lokal jsdom untuk aksi desain/`fetch` (di luar repo) |
 | Graf node ala Houdini + bypass | **Tersedia** (Fase 4, UI web) — editor node kotak/silinder/bola/geser/ulang/gabung/kurang, hubungkan, properti, bypass, generate `.alir` diuji browser CI; `/api/graf` whitelist kode generator diuji API; drag/JSON/impor/auto-apply dan 8 preset referensi lolos `bin/flowform ukur` diuji lokal/jsdom (belum semua CI) | `tests/ui_fase47_playwright.mjs`, `tests/ui_api.py`, `ui/app.js`, `shell/flowformd.c` |
 | Mode Real Physics vs Artistic, unsur periodik | **Tersedia** (Fase 5, UI web) — Fisika/Artistik mengubah material, pencahayaan, palet, dan gaya partikel (bukan solver fisika kontinu baru); tabel periodik 118 unsur + detail teruji di browser CI; validasi data/unsur + sumber/lisensi diuji terstruktur | `tests/ui_fase47_playwright.mjs`, `tests/data_unsur.py`, `tests/ui_api.py`, `scripts/audit-lisensi.sh` |
 | Simulasi partikel/tumbukan, ekspor video, benchmark | **Tersedia** untuk partikel real-time start/stop + tumbukan spatial hash + inti `ui/sim-inti.js` + benchmark Node (diuji CI) dan fallback tombol Rekam nonaktif saat `MediaRecorder` tidak ada (diuji browser CI); **Dalam pengembangan (belum diuji di CI)** untuk perekaman video aktual `MediaRecorder` + `captureStream` → WebM/MP4 (baru diuji DOM lokal jsdom dengan tiruan; implementasi ada, tanpa encoder ffmpeg bawaan) | `tests/ui_fase47_playwright.mjs`, `tests/sim_inti.mjs`, `scripts/bench-partikel.mjs`, `docs/BENCH.md`; uji DOM lokal jsdom |
 | Registry komunitas + referensi barang + efek listrik | **Tersedia sebagian** (Fase 7, UI web) — registry lokal `ui/community/index.json` + 4 plugin modul ES bawaan, panel Community gaya Obsidian (pencarian, filter Semua/Aktif/Nonaktif, ikon kategori, toggle, notice kepercayaan), status `localStorage`, 4+4 referensi barang → Graf Node, efek busur listrik; **bukan** registry daring, tanpa sandbox JS. Registry modul Alir murni `modul/*.alir` tersedia lewat `/api/modul` dengan penyaring bersama `shell/flowform_murni.c` (juga dipakai jalur tulis/bangun MCP, kode `modul_tidak_murni`) dan ditampilkan di panel Community; penyaring leksikal **bukan** sandbox OS | `tests/ui_fase47_playwright.mjs` (toggle, persist reload, path berbahaya ditolak), `tests/ui_api.py` (`/api/modul` + MIME font + registry plugin), `tests/mcp/keamanan.py`, `modul/`, ADR 0005/0009 |
-| BYOK (kunci API model) | **Dalam pengembangan (belum diuji di CI)** — penyimpanan kunci saat ini di `localStorage` peramban; **belum ada uji browser CI** untuk alur BYOK; belum ada penyimpanan kunci di inti Alir/server | uji DOM lokal jsdom (di luar repo); `ui/app.js` |
+| BYOK (kunci API model) | **Tersedia via UI web** — API key default di `sessionStorage` (hilang saat tab ditutup), penyimpanan permanen `localStorage` hanya lewat centang eksplisit dengan peringatan; belum ada penyimpanan kunci di inti Alir/server | `tests/ui_fase47_playwright.mjs` (key tidak di `localStorage` pada mode default, opt-in permanen, hapus kunci); `ui/app.js` |
 
 ## Coba cepat
 
@@ -193,9 +193,12 @@ provider **OpenAI-compatible** dari peramban tanpa dependensi baru:
 2. Isi **Endpoint** (mis. `https://api.openai.com/v1`,
    `https://openrouter.ai/api/v1`, atau `http://localhost:11434/v1` untuk
    Ollama), **Model**, dan **API key** (boleh kosong untuk provider lokal).
-3. Klik **Simpan**. Konfigurasi + kunci disimpan di `localStorage`
-   (`flowform.byok.v1`) pada peramban ini dan **tidak pernah dikirim ke
-   server Flowform**.
+3. Klik **Simpan**. Secara default konfigurasi + kunci disimpan di
+   `sessionStorage` (`flowform.byok.v1`) dan hilang saat tab ditutup.
+   Centang **Simpan permanen** (dengan peringatan) bila ingin menyimpannya di
+   `localStorage` — plugin komunitas satu-origin dapat membacanya. Kunci
+   **tidak pernah dikirim ke server Flowform**, log, ekspor, atau konteks
+   desain; tombol **Hapus kunci** membersihkan kedua storage.
 4. Kirim pesan. UI memanggil `<endpoint>/chat/completions` dengan header
    `Authorization: Bearer <key>` bila diisi, menyertakan konteks desain
    aktif (berkas, bahan, mode, parameter) jika checkbox dicentang.

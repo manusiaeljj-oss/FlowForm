@@ -282,11 +282,15 @@
                   <span>API key</span>
                   <input type="password" id="chat-api-key" placeholder="sk-…" autocomplete="new-password" spellcheck="false" aria-label="API key provider">
                 </label>
+                <label class="chat-permanen" for="chat-simpan-permanen">
+                  <input type="checkbox" id="chat-simpan-permanen">
+                  <span><strong>Simpan permanen</strong> di localStorage — peringatan: plugin komunitas satu-origin dapat membaca API key ini.</span>
+                </label>
                 <div class="chat-config-actions">
                   <button type="submit" class="btn btn-small" id="chat-simpan" aria-label="Simpan konfigurasi BYOK">Simpan</button>
                   <button type="button" class="btn btn-ghost btn-small" id="chat-hapus-kunci" aria-label="Hapus API key tersimpan">Hapus kunci</button>
                 </div>
-                <p id="chat-config-info" class="chat-config-info">Kunci disimpan lokal di peramban ini dan tidak dikirim ke server Flowform. Provider harus mengizinkan CORS dari peramban.</p>
+                <p id="chat-config-info" class="chat-config-info">Default: API key disimpan di sessionStorage (hilang saat tab ditutup) dan tidak dikirim ke server Flowform. Provider harus mengizinkan CORS dari peramban.</p>
                 <p id="chat-config-galat" class="chat-config-galat hidden" role="alert"></p>
               </form>
               <div id="chat-messages" class="chat-messages" role="log" aria-live="polite" aria-label="Percakapan asisten"></div>

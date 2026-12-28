@@ -2178,6 +2178,9 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
 .chat-field input:focus { background: #16171A; border-color: #A3A3A3; }
 .chat-config-actions { display: flex; gap: 5px; flex-wrap: wrap; }
 .chat-config-actions .btn { flex: 1 1 auto; height: 24px; padding: 0 7px; font-size: 10.5px; }
+.chat-permanen { display: flex; align-items: flex-start; gap: 5px; min-width: 0; font-family: var(--font-sans); font-size: 9.5px; line-height: 1.45; color: var(--text-muted); cursor: pointer; }
+.chat-permanen input { flex: none; width: 12px; height: 12px; margin-top: 1px; accent-color: #A3A3A3; }
+.chat-permanen strong { color: var(--warn-text); font-weight: 600; }
 .chat-config-info { margin: 0; font-family: var(--font-sans); font-size: 9.5px; line-height: 1.45; color: var(--text-muted); }
 .chat-config-galat { margin: 0; font-family: var(--font-sans); font-size: 10px; line-height: 1.4; color: var(--danger-text); overflow-wrap: anywhere; }
 

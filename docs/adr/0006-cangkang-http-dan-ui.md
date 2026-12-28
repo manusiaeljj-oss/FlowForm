@@ -96,3 +96,24 @@ disajikan cangkang C tipis.
 - Server single-threaded: satu permintaan berat pada satu waktu; UI
   menonaktifkan aksi saat sibuk.
 - Fase 3 (MCP) akan memakai batas jalur dan pola endpoint yang sama.
+
+## Catatan keamanan (PR `keamanan-server-lokal`)
+
+- **Ancaman**: CSRF dari situs lain di peramban yang sama (POST `text/plain`
+  sederhana ke loopback), DNS rebinding (`Host` penyerang → 127.0.0.1), dan
+  eksfiltrasi API key BYOK lewat `localStorage` yang dapat dibaca plugin
+  komunitas satu-origin.
+- **Mitigasi**: validasi `Host` (`127.0.0.1:<port>` / `localhost:<port>`,
+  `E_HOST`), `Origin` untuk non-GET/HEAD bila ada (`E_ORIGIN`), wajib
+  `Content-Type: application/json` untuk POST/PUT (`E_CONTENT_TYPE`, 415),
+  token sesi 32 byte dari `/dev/urandom` yang disuntikkan ke `index.html` dan
+  wajib di `X-Flowform-Token` untuk semua non-GET/HEAD (`E_TOKEN`, 403, tidak
+  pernah dilog), serta `/api/bahan` dengan whitelist kunci string ketat +
+  batas body 4 KiB + validasi 9 bahan inti. BYOK default di `sessionStorage`;
+  `localStorage` hanya lewat centang eksplisit dengan peringatan; `Hapus kunci`
+  membersihkan keduanya.
+- **Di luar jangkauan**: plugin komunitas tetap JS tepercaya satu-origin
+  (ADR 0009) yang dapat membaca token/DOM/storage; token bukan pertahanan
+  terhadap XSS same-origin; tidak ada TLS di loopback, akun pengguna, atau rate
+  limiting. Detail dan bukti ada di `docs/KEAMANAN.md` + `tests/ui_api.py` /
+  `tests/ui_fase47_playwright.mjs`.

@@ -50,11 +50,14 @@ Kode baru harus ditambahkan ke tabel ini dan diuji di `tests/e2e.sh` atau
 ## Kode galat API cangkang HTTP (Fase 2)
 
 Bentuk JSON sama: `{"ok":false,"galat":{"kode","pesan","baris","saran"}}`.
-Status HTTP: `400` argumen/JSON/nilai/rentang/format, `403` jalur terlarang,
-`404` desain/endpoint/param tidak ada, `405` metode salah, `413` body > 64 KiB
-atau berkas > 1 MiB, `500` galat internal/tulis. Respons sukses dari
-`/api/ukur`, `/api/bangun`, `/api/ekspor` adalah JSON inti apa adanya
-(HTTP 200; `ok` di dalam JSON menentukan sukses domain).
+Status HTTP: `400` argumen/JSON/nilai/rentang/format, `403` jalur terlarang /
+keamanan server lokal (Host/Origin/token), `404` desain/endpoint/param tidak
+ada, `405` metode salah, `413` body > 64 KiB (atau `/api/bahan` > 4 KiB) atau
+berkas > 1 MiB, `415` Content-Type bukan `application/json`, `500` galat
+internal/tulis. Semua non-GET/HEAD wajib header `X-Flowform-Token` (token sesi
+disuntikkan ke `index.html`). Respons sukses dari `/api/ukur`, `/api/bangun`,
+`/api/ekspor` adalah JSON inti apa adanya (HTTP 200; `ok` di dalam JSON
+menentukan sukses domain).
 
 | Kode | Arti | Saran |
 |---|---|---|
@@ -72,6 +75,10 @@ atau berkas > 1 MiB, `500` galat internal/tulis. Respons sukses dari
 | `E_METODE` | metode tidak didukung | gunakan GET/POST sesuai tabel README |
 | `E_RESOLUSI` | resolusi di luar 8..160 | pakai 8..160 |
 | `E_FORMAT` | format ekspor/unduhan tidak dikenal | `stl`, `stl-ascii`, `obj`, `glb` |
+| `E_HOST` | header `Host` bukan `127.0.0.1:<port>` / `localhost:<port>` (DNS rebinding) | buka lewat URL yang dicetak server |
+| `E_ORIGIN` | header `Origin` pada non-GET/HEAD tidak sama dengan origin server | kirim hanya dari origin server lokal ini |
+| `E_CONTENT_TYPE` | POST/PUT tidak memakai `Content-Type: application/json` | kirim `Content-Type: application/json` |
+| `E_TOKEN` | token sesi `X-Flowform-Token` hilang/salah | muat ulang halaman dari server lokal (token berubah saat server restart) |
 | `E_TULIS` / `E_INTERNAL` | gagal menulis/menjalankan CLI inti | periksa izin dan log server |
 
 Galat domain dari inti (mis. `E_KOMPILASI`, `E_MESH_TERBUKA`) diteruskan apa
