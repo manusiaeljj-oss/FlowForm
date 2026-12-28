@@ -4952,6 +4952,96 @@ function aturTombolChat() {
   btn.title = CHAT.sibuk ? 'Hentikan permintaan' : 'Kirim pesan (Enter)';
 }
 
+function samarkanKunci(teks) {
+  let t = String(teks || '');
+  if (CHAT.apiKey && CHAT.apiKey.length >= 4) t = t.split(CHAT.apiKey).join('[kunci disembunyikan]');
+  return t;
+}
+
+async function pesanGalatHttp(res) {
+  let raw = '';
+  try { raw = await res.text(); } catch (_) { raw = ''; }
+  let pesan = '';
+  try {
+    const j = JSON.parse(raw);
+    if (j && j.error) pesan = typeof j.error === 'string' ? j.error : (j.error.message || '');
+  } catch (_) {
+    if (raw) pesan = raw.slice(0, 200);
+  }
+  return samarkanKunci(`Provider mengembalikan HTTP ${res.status}${pesan ? ': ' + pesan : ''}`);
+}
+
+function kirimPermintaanChat(url, headers, pesanApi, stream, signal) {
+  return fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ model: CHAT.model, messages: pesanApi, temperature: 0.4, stream: !!stream }),
+    signal,
+  });
+}
+
+// Pembaca SSE OpenAI-compatible: data: {...choices[0].delta.content} ... [DONE].
+// Mengembalikan { teks, selesai, galat }; selesai=true hanya bila [DONE] diterima.
+async function bacaSseChat(res, onDelta, signal) {
+  const reader = res.body && typeof res.body.getReader === 'function' ? res.body.getReader() : null;
+  let teks = '';
+  let selesai = false;
+  let galat = null;
+  if (!reader) {
+    return { teks, selesai, galat: new Error('Respons stream tidak memiliki body yang dapat dibaca.') };
+  }
+  const dec = new TextDecoder('utf-8');
+  let buf = '';
+  const prosesBlok = (blok) => {
+    const dataLines = [];
+    for (const baris of String(blok).split(/\r?\n/)) {
+      if (baris.startsWith('data:')) dataLines.push(baris.slice(5).replace(/^ /, ''));
+    }
+    if (!dataLines.length) return;
+    const payload = dataLines.join('\n').trim();
+    if (!payload) return;
+    if (payload === '[DONE]') { selesai = true; return; }
+    try {
+      const j = JSON.parse(payload);
+      if (j && j.error) {
+        const pesan = typeof j.error === 'string' ? j.error : (j.error.message || 'galat provider');
+        galat = new Error(samarkanKunci(pesan));
+        return;
+      }
+      const pilihan = j && Array.isArray(j.choices) ? j.choices[0] : null;
+      const delta = pilihan && (pilihan.delta || pilihan.message);
+      let isi = delta && delta.content;
+      if (Array.isArray(isi)) isi = isi.map((x) => (typeof x === 'string' ? x : (x && x.text) || '')).join('');
+      if (typeof isi === 'string' && isi.length) {
+        teks += isi;
+        onDelta(isi);
+      }
+    } catch (_) { /* abaikan event SSE yang rusak */ }
+  };
+  try {
+    while (!selesai) {
+      const { value, done } = await reader.read();
+      if (done) { buf += dec.decode(); break; }
+      buf += dec.decode(value, { stream: true });
+      let cocok = buf.match(/\r?\n\r?\n/);
+      while (cocok && !selesai) {
+        const idx = cocok.index;
+        const blok = buf.slice(0, idx);
+        buf = buf.slice(idx + cocok[0].length);
+        prosesBlok(blok);
+        cocok = buf.match(/\r?\n\r?\n/);
+      }
+    }
+    if (!selesai && buf.trim()) prosesBlok(buf);
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw e;
+    galat = e;
+  } finally {
+    try { reader.releaseLock(); } catch (_) { /* abaikan */ }
+  }
+  return { teks, selesai, galat };
+}
+
 async function kirimChat() {
   if (CHAT.sibuk) {
     if (CHAT.abort) CHAT.abort.abort();
@@ -4982,31 +5072,80 @@ async function kirimChat() {
   const pesanApi = [{ role: 'system', content: bangunSistemChat() }, ...riwayat];
   CHAT.sibuk = true;
   CHAT.abort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const signal = CHAT.abort ? CHAT.abort.signal : undefined;
   aturTombolChat();
   const timer = setTimeout(() => { if (CHAT.abort) CHAT.abort.abort(); }, 90000);
+  let parsial = '';
   try {
     const headers = { 'Content-Type': 'application/json' };
     if (CHAT.apiKey) headers.Authorization = `Bearer ${CHAT.apiKey}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ model: CHAT.model, messages: pesanApi, temperature: 0.4 }),
-      signal: CHAT.abort ? CHAT.abort.signal : undefined,
-    });
-    if (!res.ok) {
-      let raw = '';
-      try { raw = await res.text(); } catch (_) { raw = ''; }
-      let pesan = '';
-      try {
-        const j = JSON.parse(raw);
-        if (j && j.error) pesan = typeof j.error === 'string' ? j.error : (j.error.message || '');
-      } catch (_) {
-        if (raw) pesan = raw.slice(0, 200);
-      }
-      throw new Error(`Provider mengembalikan HTTP ${res.status}${pesan ? ': ' + pesan : ''}`);
+
+    // 1) Coba streaming SSE; bila gagal jaringan/stream tidak didukung -> fallback non-stream.
+    let res = null;
+    let pakaiStream = true;
+    let resJsonSiap = false;
+    try {
+      res = await kirimPermintaanChat(url, headers, pesanApi, true, signal);
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw e;
+      pakaiStream = false;
+      res = null;
     }
-    const data = await res.json();
-    const mentah = ekstrakTeksJawaban(data);
+    if (res && res.ok && pakaiStream) {
+      const ct = String(res.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('text/event-stream')) {
+        // Provider mengabaikan stream:true dan sudah mengirim JSON biasa.
+        pakaiStream = false;
+        resJsonSiap = true;
+      }
+    } else if (res && !res.ok && pakaiStream && [400, 404, 405, 415, 422, 501].includes(res.status)) {
+      // Provider menolak mode stream: coba non-stream sekali.
+      pakaiStream = false;
+      resJsonSiap = true;
+      res = await kirimPermintaanChat(url, headers, pesanApi, false, signal);
+    }
+    if (!res) {
+      pakaiStream = false;
+      resJsonSiap = true;
+      res = await kirimPermintaanChat(url, headers, pesanApi, false, signal);
+    }
+    if (!res.ok) throw new Error(await pesanGalatHttp(res));
+
+    let mentah = '';
+    let lengkap = true;
+    if (pakaiStream) {
+      const hasil = await bacaSseChat(res, (delta) => {
+        parsial += delta;
+        placeholder.isi = parsial;
+        renderChatPesan();
+      }, signal);
+      mentah = hasil.teks;
+      lengkap = hasil.selesai;
+      if (hasil.galat) throw hasil.galat;
+      if (!lengkap) {
+        if (parsial.trim()) {
+          // Koneksi putus di tengah: pertahankan teks parsial, jangan jalankan aksi.
+          placeholder.isi = `${parsial}\n\n[Koneksi terputus sebelum jawaban selesai.]`;
+          placeholder.loading = false;
+          renderChatPesan();
+          return;
+        }
+        // Tidak ada teks sama sekali: fallback non-stream sekali.
+        pakaiStream = false;
+        resJsonSiap = false;
+        res = null;
+      }
+    }
+    if (!pakaiStream) {
+      let resJson = resJsonSiap ? res : null;
+      if (!resJson) resJson = await kirimPermintaanChat(url, headers, pesanApi, false, signal);
+      if (!resJson.ok) throw new Error(await pesanGalatHttp(resJson));
+      const data = await resJson.json();
+      mentah = ekstrakTeksJawaban(data);
+      lengkap = true;
+    }
+    if (!lengkap) throw new Error('Koneksi stream terputus sebelum jawaban diterima.');
+
     const terurai = parseAksiChat(mentah);
     if (terurai.actions.length) {
       placeholder.isi = 'Menerapkan aksi desain…';
@@ -5022,9 +5161,13 @@ async function kirimChat() {
     const batal = e && e.name === 'AbortError';
     placeholder.role = 'error';
     placeholder.loading = false;
-    placeholder.isi = batal
-      ? 'Permintaan dibatalkan atau melewati batas waktu 90 detik.'
-      : `Gagal memanggil provider: ${e && e.message ? e.message : e}\nPeriksa endpoint, model, API key, koneksi, dan izin CORS provider.`;
+    if (batal) {
+      placeholder.isi = parsial.trim()
+        ? `${parsial}\n\n[Permintaan dibatalkan.]`
+        : 'Permintaan dibatalkan atau melewati batas waktu 90 detik.';
+    } else {
+      placeholder.isi = samarkanKunci(`Gagal memanggil provider: ${e && e.message ? e.message : e}\nPeriksa endpoint, model, API key, koneksi, dan izin CORS provider.`);
+    }
     renderChatPesan();
   } finally {
     clearTimeout(timer);
