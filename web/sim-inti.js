@@ -1,5 +1,5 @@
 // Inti simulasi partikel Flowform (tanpa DOM/three.js).
-// Dipakai ui/app.js (peramban) dan scripts/bench-partikel.mjs (benchmark CPU)
+// Dipakai web/app.js (peramban) dan scripts/bench-partikel.mjs (benchmark CPU)
 // agar fisika + tumbukan yang diukur adalah kode yang sama dengan yang berjalan.
 
 // Uraikan STL biner (mm, Z-atas) → geometri three.js (Y-atas): (x, z, -y).

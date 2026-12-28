@@ -31,6 +31,19 @@ library plugin komunitas bergaya Obsidian, dan registry modul Alir murni
 > [`docs/ui-konsep.jpg`](docs/ui-konsep.jpg) adalah konsep hasil generator;
 > tata letaknya menjadi acuan UI, teks di dalamnya bukan spesifikasi.
 
+## Struktur repo
+
+| Folder | Isi |
+|---|---|
+| `lib/`, `bin/flowform`, `modul/` | **Inti** (Alir): SDF, mesh, ukur, ekspor, CLI JSON |
+| `shell/` | **Cangkang** C: `flowformd` (HTTP 127.0.0.1) dan `flowform_mcp` (MCP stdio) |
+| `web/` | **Aplikasi web**: UI peramban (three.js lokal), plugin komunitas — lihat [`web/README.md`](web/README.md) |
+| `native/` | **Aplikasi native** (eksperimen): SDL2/GLES3 + UI Alir murni — lihat [`native/README.md`](native/README.md) |
+| `tests/` | uji inti, MCP, dan `tests/web/` (API + browser) |
+| `docs/` | ADR, keamanan, kelayakan, kontribusi |
+
+Perintah sehari-hari: `make web-data shell`, `make test-web`, `make test-web-browser`, `make native`, `make test-native`. Alias lama (`ui-data`, `test-ui`, `test-browser`) masih berjalan.
+
 ## Status fitur
 
 | Fitur | Status | Bukti |
@@ -44,21 +57,21 @@ library plugin komunitas bergaya Obsidian, dan registry modul Alir murni
 | Skill inti + pemasang OpenCode/Claude Code | **Tersedia** | `skills/install.sh`, `tests/skills.sh` |
 | Determinisme STL/OBJ/GLB GCC vs Clang | **Tersedia** | `scripts/hash-contoh.sh`, job CI `determinisme` |
 | Fuzz berkas desain (0 crash) | **Tersedia** | `tests/fuzz.py` |
-| Cangkang HTTP lokal C + API `/api/bangun|ukur|ekspor|param|bahan|mesh|pantau|graf|modul` | **Tersedia** (Fase 2–7; 127.0.0.1, batas jalur proyek; `/api/graf` whitelist generator, `/api/modul` registry modul Alir murni) | `tests/ui_api.py`, ADR 0005/0006 |
-| Viewport 3D (three.js lokal), orbit/zoom, overlay massa/volume/status, panel ala Obsidian | **Tersedia** (Fase 2; chat BYOK di tab Asisten AI) | `tests/ui_playwright.mjs`, artefak CI `ui-artefak` |
+| Cangkang HTTP lokal C + API `/api/bangun|ukur|ekspor|param|bahan|mesh|pantau|graf|modul` | **Tersedia** (Fase 2–7; 127.0.0.1, batas jalur proyek; `/api/graf` whitelist generator, `/api/modul` registry modul Alir murni) | `tests/web/api.py`, ADR 0005/0006 |
+| Viewport 3D (three.js lokal), orbit/zoom, overlay massa/volume/status, panel ala Obsidian | **Tersedia** (Fase 2; chat BYOK di tab Asisten AI) | `tests/web/playwright.mjs`, artefak CI `ui-artefak` |
 | Aplikasi native CAD (Alir murni + FFI C minimalis SDL2/GLES3/stb_truetype, engine UI Rich Obsidian Slate) | **Tersedia (tahap awal/kerangka)** — build & uji headless/Xvfb; tema Rich Obsidian Slate, font lokal, panel Modul Alir Murni (snapshot `modul/*.alir`), grid 2 lapis + clay shading Half-Lambert/rim light, label parameter dihumanisasi (`Radius Badan`), tombol utama biru khusus Generate Mesh; mesh 3D masih placeholder | `native/README.md`, `docs/adr/0007-native-cad-sdl.md`, CI `native` |
-| Sinkron slider ↔ `@param` di sumber + Graf Node ↔ kanvas/Inspector | **Tersedia** untuk slider ↔ `@param` (diuji CI) dan `/api/graf` + editor Graf Node buat/sambung/bypass/generate (diuji CI); **Dalam pengembangan (belum diuji di CI)** untuk auto-apply dua arah Graf Node ↔ kanvas/Inspector (baru uji DOM lokal jsdom) — slider menulis literal `@param` lalu bangun ulang; `/api/graf` menulis kode graf tervalidasi ke `.flowform/graf.alir` | `tests/ui_api.py`, `tests/ui_playwright.mjs`, `tests/ui_fase47_playwright.mjs`, uji DOM lokal jsdom |
-| Peringatan dinding tipis di UI + mode bangun cepat saat slider | **Dalam pengembangan (belum diuji di CI)** — implementasi ambang 2 dtk/resolusi cepat 24³ ada, tetapi belum ada uji browser CI untuk peringatan/transisi cepat | ADR 0006, `ui/app.js` |
-| Ekspor dari UI (STL/STL ASCII/OBJ/GLB) + unduh | **Dalam pengembangan (belum diuji di CI)** — tombol Ekspor/unduhan ada di UI, tetapi belum ada uji browser CI; ekspor CLI inti diuji `tests/e2e.sh` | ADR 0006, `ui/app.js` |
+| Sinkron slider ↔ `@param` di sumber + Graf Node ↔ kanvas/Inspector | **Tersedia** untuk slider ↔ `@param` (diuji CI) dan `/api/graf` + editor Graf Node buat/sambung/bypass/generate (diuji CI); **Dalam pengembangan (belum diuji di CI)** untuk auto-apply dua arah Graf Node ↔ kanvas/Inspector (baru uji DOM lokal jsdom) — slider menulis literal `@param` lalu bangun ulang; `/api/graf` menulis kode graf tervalidasi ke `.flowform/graf.alir` | `tests/web/api.py`, `tests/web/playwright.mjs`, `tests/web/playwright_fase47.mjs`, uji DOM lokal jsdom |
+| Peringatan dinding tipis di UI + mode bangun cepat saat slider | **Dalam pengembangan (belum diuji di CI)** — implementasi ambang 2 dtk/resolusi cepat 24³ ada, tetapi belum ada uji browser CI untuk peringatan/transisi cepat | ADR 0006, `web/app.js` |
+| Ekspor dari UI (STL/STL ASCII/OBJ/GLB) + unduh | **Dalam pengembangan (belum diuji di CI)** — tombol Ekspor/unduhan ada di UI, tetapi belum ada uji browser CI; ekspor CLI inti diuji `tests/e2e.sh` | ADR 0006, `web/app.js` |
 | Server MCP lokal (stdio, 10 perangkat) + log aktivitas | **Tersedia** (Fase 3) | `tests/mcp/*`, CI `mcp`; ADR 0008 |
-| Panel Aktivitas Agen di UI (status, pasang, umpan, Urungkan; tanpa chat) | **Tersedia** (Fase 3) | `tests/ui_agen_playwright.mjs` |
+| Panel Aktivitas Agen di UI (status, pasang, umpan, Urungkan; tanpa chat) | **Tersedia** (Fase 3) | `tests/web/playwright_agen.mjs` |
 | Deteksi & pemasangan agen (`flowform agen status / pasang / hapus`) | **Tersedia** (Fase 3) | `tests/mcp/uji_05_agen.py` |
-| Chat agen / BYOK (klien LLM di UI) | **Tersedia** (API key default `sessionStorage`; permanen hanya opt-in eksplisit dengan peringatan; diuji browser CI untuk penyimpanan default + opsi permanen + hapus kunci) — tab **Asisten AI** (popover Provider, composer vertikal + quick prompts, blok `{"actions":[...]}` untuk `set_param`/`set_material`/`set_mode` lalu Generate Mesh + badge `✓`); **bukan agen otonom bebas** (tanpa tool-calling/shell/edit bebas; provider harus mengizinkan CORS); agen MCP/OpenCode tetap jalur otonom | `tests/ui_fase47_playwright.mjs` (BYOK default sessionStorage, opt-in permanen, hapus kunci), `tests/ui_api.py` (`/api/bahan` ketat); uji DOM lokal jsdom untuk aksi desain/`fetch` (di luar repo) |
-| Graf node ala Houdini + bypass | **Tersedia** (Fase 4, UI web) — editor node kotak/silinder/bola/geser/ulang/gabung/kurang, hubungkan, properti, bypass, generate `.alir` diuji browser CI; `/api/graf` whitelist kode generator diuji API; drag/JSON/impor/auto-apply dan 8 preset referensi lolos `bin/flowform ukur` diuji lokal/jsdom (belum semua CI) | `tests/ui_fase47_playwright.mjs`, `tests/ui_api.py`, `ui/app.js`, `shell/flowformd.c` |
-| Mode Real Physics vs Artistic, unsur periodik | **Tersedia** (Fase 5, UI web) — Fisika/Artistik mengubah material, pencahayaan, palet, dan gaya partikel (bukan solver fisika kontinu baru); tabel periodik 118 unsur + detail teruji di browser CI; validasi data/unsur + sumber/lisensi diuji terstruktur | `tests/ui_fase47_playwright.mjs`, `tests/data_unsur.py`, `tests/ui_api.py`, `scripts/audit-lisensi.sh` |
-| Simulasi partikel/tumbukan, ekspor video, benchmark | **Tersedia** untuk partikel real-time start/stop + tumbukan spatial hash + inti `ui/sim-inti.js` + benchmark Node (diuji CI) dan fallback tombol Rekam nonaktif saat `MediaRecorder` tidak ada (diuji browser CI); **Dalam pengembangan (belum diuji di CI)** untuk perekaman video aktual `MediaRecorder` + `captureStream` → WebM/MP4 (baru diuji DOM lokal jsdom dengan tiruan; implementasi ada, tanpa encoder ffmpeg bawaan) | `tests/ui_fase47_playwright.mjs`, `tests/sim_inti.mjs`, `scripts/bench-partikel.mjs`, `docs/BENCH.md`; uji DOM lokal jsdom |
-| Registry komunitas + referensi barang + efek listrik | **Tersedia sebagian** (Fase 7, UI web) — registry lokal `ui/community/index.json` + 4 plugin modul ES bawaan, panel Community gaya Obsidian (pencarian, filter Semua/Aktif/Nonaktif, ikon kategori, toggle, notice kepercayaan), status `localStorage`, 4+4 referensi barang → Graf Node, efek busur listrik; **bukan** registry daring, tanpa sandbox JS. Registry modul Alir murni `modul/*.alir` tersedia lewat `/api/modul` dengan penyaring bersama `shell/flowform_murni.c` (juga dipakai jalur tulis/bangun MCP, kode `modul_tidak_murni`) dan ditampilkan di panel Community; penyaring leksikal **bukan** sandbox OS | `tests/ui_fase47_playwright.mjs` (toggle, persist reload, path berbahaya ditolak), `tests/ui_api.py` (`/api/modul` + MIME font + registry plugin), `tests/mcp/keamanan.py`, `modul/`, ADR 0005/0009 |
-| BYOK (kunci API model) | **Tersedia via UI web** — API key default di `sessionStorage` (hilang saat tab ditutup), penyimpanan permanen `localStorage` hanya lewat centang eksplisit dengan peringatan; belum ada penyimpanan kunci di inti Alir/server | `tests/ui_fase47_playwright.mjs` (key tidak di `localStorage` pada mode default, opt-in permanen, hapus kunci); `ui/app.js` |
+| Chat agen / BYOK (klien LLM di UI) | **Tersedia** (API key default `sessionStorage`; permanen hanya opt-in eksplisit dengan peringatan; diuji browser CI untuk penyimpanan default + opsi permanen + hapus kunci) — tab **Asisten AI** (popover Provider, composer vertikal + quick prompts, blok `{"actions":[...]}` untuk `set_param`/`set_material`/`set_mode` lalu Generate Mesh + badge `✓`); **bukan agen otonom bebas** (tanpa tool-calling/shell/edit bebas; provider harus mengizinkan CORS); agen MCP/OpenCode tetap jalur otonom | `tests/web/playwright_fase47.mjs` (BYOK default sessionStorage, opt-in permanen, hapus kunci), `tests/web/api.py` (`/api/bahan` ketat); uji DOM lokal jsdom untuk aksi desain/`fetch` (di luar repo) |
+| Graf node ala Houdini + bypass | **Tersedia** (Fase 4, UI web) — editor node kotak/silinder/bola/geser/ulang/gabung/kurang, hubungkan, properti, bypass, generate `.alir` diuji browser CI; `/api/graf` whitelist kode generator diuji API; drag/JSON/impor/auto-apply dan 8 preset referensi lolos `bin/flowform ukur` diuji lokal/jsdom (belum semua CI) | `tests/web/playwright_fase47.mjs`, `tests/web/api.py`, `web/app.js`, `shell/flowformd.c` |
+| Mode Real Physics vs Artistic, unsur periodik | **Tersedia** (Fase 5, UI web) — Fisika/Artistik mengubah material, pencahayaan, palet, dan gaya partikel (bukan solver fisika kontinu baru); tabel periodik 118 unsur + detail teruji di browser CI; validasi data/unsur + sumber/lisensi diuji terstruktur | `tests/web/playwright_fase47.mjs`, `tests/data_unsur.py`, `tests/web/api.py`, `scripts/audit-lisensi.sh` |
+| Simulasi partikel/tumbukan, ekspor video, benchmark | **Tersedia** untuk partikel real-time start/stop + tumbukan spatial hash + inti `web/sim-inti.js` + benchmark Node (diuji CI) dan fallback tombol Rekam nonaktif saat `MediaRecorder` tidak ada (diuji browser CI); **Dalam pengembangan (belum diuji di CI)** untuk perekaman video aktual `MediaRecorder` + `captureStream` → WebM/MP4 (baru diuji DOM lokal jsdom dengan tiruan; implementasi ada, tanpa encoder ffmpeg bawaan) | `tests/web/playwright_fase47.mjs`, `tests/web/sim_inti.mjs`, `scripts/bench-partikel.mjs`, `docs/BENCH.md`; uji DOM lokal jsdom |
+| Registry komunitas + referensi barang + efek listrik | **Tersedia sebagian** (Fase 7, UI web) — registry lokal `web/community/index.json` + 4 plugin modul ES bawaan, panel Community gaya Obsidian (pencarian, filter Semua/Aktif/Nonaktif, ikon kategori, toggle, notice kepercayaan), status `localStorage`, 4+4 referensi barang → Graf Node, efek busur listrik; **bukan** registry daring, tanpa sandbox JS. Registry modul Alir murni `modul/*.alir` tersedia lewat `/api/modul` dengan penyaring bersama `shell/flowform_murni.c` (juga dipakai jalur tulis/bangun MCP, kode `modul_tidak_murni`) dan ditampilkan di panel Community; penyaring leksikal **bukan** sandbox OS | `tests/web/playwright_fase47.mjs` (toggle, persist reload, path berbahaya ditolak), `tests/web/api.py` (`/api/modul` + MIME font + registry plugin), `tests/mcp/keamanan.py`, `modul/`, ADR 0005/0009 |
+| BYOK (kunci API model) | **Tersedia via UI web** — API key default di `sessionStorage` (hilang saat tab ditutup), penyimpanan permanen `localStorage` hanya lewat centang eksplisit dengan peringatan; belum ada penyimpanan kunci di inti Alir/server | `tests/web/playwright_fase47.mjs` (key tidak di `localStorage` pada mode default, opt-in permanen, hapus kunci); `web/app.js` |
 
 ## Coba cepat
 
@@ -74,14 +87,14 @@ make toolchain                      # unduh + verifikasi + bangun Alir 3.7.1
 ./bin/flowform bangun examples/braket.alir --resolusi 48 --keluar out/
 ./bin/flowform ekspor examples/braket.alir --resolusi 48 --format glb --keluar out/
 
-make shell ui-data                  # bangun build/flowformd + ui/data.json
+make shell web-data                  # bangun build/flowformd + web/data.json
 ./build/flowformd --root . --port 8765
 # buka http://127.0.0.1:8765/ di peramban (atau tanpa --port untuk port acak;
 # server mencetak FLOWFORM_URL=http://127.0.0.1:<port>/)
 
 make test                           # unit + e2e + skills + UI API
 make test-fuzz                      # fuzz berkas desain
-make test-ui                        # UI API + uji inti simulasi Node + Playwright bila terpasang
+make test-web                        # UI API + uji inti simulasi Node + Playwright bila terpasang
 node scripts/bench-partikel.mjs      # benchmark fisika/tumbukan partikel (sama dengan UI)
 make bench                          # tulis docs/BENCH.md (termasuk benchmark partikel)
 make audit-lisensi
@@ -89,12 +102,12 @@ make audit-lisensi
 
 Untuk uji browser headless secara lokal: `npm install` lalu
 `npx playwright install chromium` (hanya dependensi pengembangan, tidak
-dibundel ke aplikasi), kemudian `node tests/ui_playwright.mjs`. CI
-menjalankannya di job `ui-browser` dan mengunggah tangkapan layar +
+dibundel ke aplikasi), kemudian `node tests/web/playwright.mjs`. CI
+menjalankannya di job `web-browser` dan mengunggah tangkapan layar +
 `hasil-ui.json` sebagai artefak `ui-artefak`.
 
-Plugin komunitas ada di `ui/community/plugins/*.js` dan terdaftar di
-`ui/community/index.json` (disalin ke `ui/data.json` oleh `make ui-data`).
+Plugin komunitas ada di `web/community/plugins/*.js` dan terdaftar di
+`web/community/index.json` (disalin ke `web/data.json` oleh `make web-data`).
 Aktifkan/nonaktifkan lewat tab **Community** di UI; status disimpan di
 `localStorage` (`flowform.plugins.v1`). Plugin adalah kode JavaScript yang
 berjalan di peramban dengan hak yang sama seperti UI — hanya aktifkan plugin
@@ -254,19 +267,19 @@ inti geometri/CLI tetap Alir 3.7.1. Detail analisis, tata letak 40/230/36/
 | `lib/unsur/material.alir` | data material bersumber (diikutkan dalam gabungan inti) |
 | `bin/flowform` | peluncur CLI POSIX sh tipis |
 | `shell/flowformd.c` | cangkang HTTP lokal C11 (Fase 2) — dibangun ke `build/flowformd` |
-| `ui/fonts/` | font lokal Inter + JetBrains Mono (TTF, lisensi OFL) untuk UI tajam tanpa CDN |
+| `web/fonts/` | font lokal Inter + JetBrains Mono (TTF, lisensi OFL) untuk UI tajam tanpa CDN |
 | `shell/flowform_murni.c/.h` | penyaring leksikal modul Alir murni (ADR 0005), dipakai bersama MCP dan `/api/modul` |
-| `ui/` | UI web `index.html`, `style.css`, `app.js`, `sim-inti.js` (inti fisika/STL/tumbukan bersama benchmark), `data.json` (dibangkitkan), `vendor/three.module.min.js` (three.js r170, MIT), `community/` (registry + plugin ES lokal) |
+| `web/` | UI web `index.html`, `style.css`, `app.js`, `sim-inti.js` (inti fisika/STL/tumbukan bersama benchmark), `data.json` (dibangkitkan), `vendor/three.module.min.js` (three.js r170, MIT), `community/` (registry + plugin ES lokal) |
 | `modul/` | 2 modul Alir murni (`alat-ukur.alir`, `profil.alir`) untuk registry `/api/modul` |
 | `data/unsur.json` | dataset 118 unsur periodik (PubChem Periodic Table, NIH/NLM, PublicDomain) untuk Fase 5 |
 | `native/` | aplikasi native CAD: `ffi_os.alir`, `ui_obsidian.alir`, `app.alir`, bridge `ffi_os.c`, font Inter & JetBrains Mono (OFL-1.1), `build.sh`, `tests/` |
 | `examples/` | `botol.alir`, `braket.alir` |
 | `skills/core/` | skill `geometri-sdf`, `material`, `desain-cetak` (CC0-1.0) + `skills/install.sh` |
 | `tests/` | unit core, e2e, fuzz, skills, `ui_api.py`, `ui_playwright.mjs`, `fixtures/` |
-| `scripts/` | gabung inti, audit lisensi, hash determinisme, bench, `bench-partikel.mjs`, pembaca validasi ekspor, generator tabel MC, `gen-ui-data.py`, `bench.py` |
+| `scripts/` | gabung inti, audit lisensi, hash determinisme, bench, `bench-partikel.mjs`, pembaca validasi ekspor, generator tabel MC, `gen-web-data.py`, `bench.py` |
 | `docs/` | ADR 0001–0009, `KELAYAKAN.md`, `BENCH.md`, `KODE-GALAT.md`, `TOLERANSI.md`, `KETEBALAN.md`, `KELUARAN.md`, `ALIR-FEEDBACK.md`, `UI-REFERENSI.md`, `KEAMANAN.md`, `EVAL-AGEN.md`, `INSPIRASI-DESAIN.md`, `ui-konsep.jpg` |
 | `third_party/marching_cubes/` | sumber tabel MC (Cory Bloyd, domain publik) |
-| `third_party/stb/` | `stb_truetype.h` (Sean Barrett, MIT/Public Domain) |
+| `native/third_party/stb/` | `stb_truetype.h` (Sean Barrett, MIT/Public Domain) |
 | `package.json` | dependensi pengembangan uji browser (Playwright), tidak dibundel |
 
 ### Catatan arsitektur: mengapa inti satu berkas?
@@ -293,9 +306,9 @@ dikunci).
 
 - Kode aplikasi: **Apache-2.0** (`LICENSE`).
 - `lib/json/` dari Alir v3.7.1: **MIT** (`lib/json/LICENSE`, `lib/json/NOTICE`).
-- `ui/vendor/three.module.min.js` (three.js r170): **MIT** (`ui/vendor/LICENSE-three.txt`), disertakan lokal tanpa CDN.
+- `web/vendor/three.module.min.js` (three.js r170): **MIT** (`web/vendor/LICENSE-three.txt`), disertakan lokal tanpa CDN.
 - `third_party/marching_cubes/`: **domain publik** (Cory Bloyd; lihat berkas `LICENSE` di dalamnya).
-- `third_party/stb/stb_truetype.h`: **MIT / Public Domain** (Sean Barrett; `third_party/stb/LICENSE`).
+- `native/third_party/stb/stb_truetype.h`: **MIT / Public Domain** (Sean Barrett; `native/third_party/stb/LICENSE`).
 - `native/assets/fonts/`: **Inter** (Rasmus Andersson) & **JetBrains Mono** (JetBrains) — **SIL OFL-1.1** (`OFL-Inter.txt`, `OFL-JetBrainsMono.txt`).
 - Data material: fakta numerik dengan sumber & lisensi per baris (CC-BY-SA-4.0, atribusi Wikipedia).
 - Skill `skills/core/`: **CC0-1.0**.

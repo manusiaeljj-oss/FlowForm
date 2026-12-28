@@ -20,7 +20,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 SERVER = ROOT / "build" / "flowformd"
 WORK = ROOT / ".flowform" / "ui-test"
 DESAIN = ".flowform/ui-test/braket.alir"
@@ -128,7 +128,7 @@ def main():
         assert html.count(b"btn-primary") == 1 and b'class="btn btn-primary" id="btn-generate"' in html, "btn-primary hanya untuk Generate Mesh"
         st, hdr, raw = req(base, "GET", "/app.js")
         assert st == 200 and b"three.module.min.js" in raw and b"/api/graf" in raw
-        assert b"./sim-inti.js" in raw and b"langkahPartikel" in raw, "app.js harus memakai ui/sim-inti.js"
+        assert b"./sim-inti.js" in raw and b"langkahPartikel" in raw, "app.js harus memakai web/sim-inti.js"
         assert b"flowform.byok.v1" in raw and b"/chat/completions" in raw, "klien BYOK chat hilang dari app.js"
         assert b"/api/bahan" in raw and b"parseAksiChat" in raw and b"eksekusiAksiChat" in raw, "eksekusi aksi desain chat hilang dari app.js"
         assert b"CLAY_3D" in raw and b"0x9CA3AF" in raw, "clay shading Artistik hilang dari app.js"

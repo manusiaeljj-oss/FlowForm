@@ -112,7 +112,7 @@ def ui_bench(env):
 
 
 def partikel_bench():
-    """Ukur inti simulasi partikel ui/sim-inti.js (kode yang sama dengan peramban)."""
+    """Ukur inti simulasi partikel web/sim-inti.js (kode yang sama dengan peramban)."""
     node = shutil.which("node")
     if not node:
         return None
@@ -263,7 +263,7 @@ def main():
         lines.append("")
     if partikel_rows is not None:
         mb = partikel_rows["mesh"]
-        lines.append("## Simulasi partikel UI (`ui/sim-inti.js`, kode yang sama dengan peramban)")
+        lines.append("## Simulasi partikel UI (`web/sim-inti.js`, kode yang sama dengan peramban)")
         lines.append("")
         lines.append(
             f"Mesh `{mb['berkas']}` resolusi {mb['resolusi']}^3: {mb['segitiga']} segitiga, "
@@ -280,7 +280,7 @@ def main():
             )
         lines.append("")
         lines.append("Catatan: benchmark CPU Node (`scripts/bench-partikel.mjs`) memanggil `langkahPartikel` dan")
-        lines.append("`buatTumbukan` dari `ui/sim-inti.js` — modul yang sama yang diimpor `ui/app.js` — tanpa render")
+        lines.append("`buatTumbukan` dari `web/sim-inti.js` — modul yang sama yang diimpor `web/app.js` — tanpa render")
         lines.append("WebGL. Angka ini mengukur fisika + tumbukan spatial hash, bukan FPS GPU/peramban. Seed acak")
         lines.append("deterministik (tetap) agar hasil dapat dibandingkan antar run/mesin.")
         lines.append("")

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Cek kontras WCAG AA token teks utama terhadap permukaan pada ui/style.css."""
+"""Cek kontras WCAG AA token teks utama terhadap permukaan pada web/style.css."""
 import re
 import sys
 from pathlib import Path
 
-CSS = Path(__file__).resolve().parent.parent / "ui" / "style.css"
+CSS = Path(__file__).resolve().parent.parent / "web" / "style.css"
 
 
 def lum(h):

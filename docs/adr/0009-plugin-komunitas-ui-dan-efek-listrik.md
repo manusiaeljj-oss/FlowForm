@@ -10,7 +10,7 @@
 Pengguna meminta library plugin komunitas bergaya Obsidian **di akhir**
 pekerjaan, setelah Fase 4–6: plugin dapat menambah simulasi, referensi barang,
 dan efek listrik. UI Flowform adalah aplikasi web statis tanpa bundler dan
-tanpa jaringan; `build/flowformd` hanya menyajikan berkas di dalam `ui/`
+tanpa jaringan; `build/flowformd` hanya menyajikan berkas di dalam `web/`
 (ADR 0006). ADR 0005 sebelumnya membayangkan registry "modul murni" berupa
 program `.alir` dengan penyaring leksikal. Mekanisme itu belum dibuat, dan
 tidak cocok langsung dengan kebutuhan plugin UI yang harus menggambar efek SVG,
@@ -19,11 +19,11 @@ menambah mode simulasi three.js, dan mengisi preset graf.
 ## Keputusan
 
 1. **Registry lokal, bukan marketplace daring.**
-   - `ui/community/index.json` mendaftar plugin bawaan (id, nama, versi,
+   - `web/community/index.json` mendaftar plugin bawaan (id, nama, versi,
      penulis, kategori, deskripsi, berkas, status bawaan, izin).
-   - `scripts/gen-ui-data.py` menyalin registry ke `ui/data.json.registry`
-     saat `make ui-data`; UI tidak mengambil kode dari jaringan.
-   - Plugin bawaan adalah modul ES lokal di `ui/community/plugins/*.js`:
+   - `scripts/gen-web-data.py` menyalin registry ke `web/data.json.registry`
+     saat `make web-data`; UI tidak mengambil kode dari jaringan.
+   - Plugin bawaan adalah modul ES lokal di `web/community/plugins/*.js`:
      `busur-listrik` (efek graf + simulasi Medan Listrik, aktif bawaan),
      `referensi-mekanik` (4 referensi, aktif bawaan), `simulasi-vortex`
      (nonaktif bawaan), dan `referensi-wadah` (4 referensi, nonaktif bawaan).
@@ -79,7 +79,7 @@ menambah mode simulasi three.js, dan mengisi preset graf.
 
 ## Bukti dan pengujian
 
-- `tests/ui_api.py` memeriksa `ui/data.json` (registry, jalur plugin, status
+- `tests/web/api.py` memeriksa `web/data.json` (registry, jalur plugin, status
   sumber data unsur), memastikan setiap modul plugin disajikan sebagai
   JavaScript yang memuat `export default` + `aktifkan`, dan memeriksa
   `GET /api/modul` (modul Alir murni diterima, berkas dengan token terlarang
@@ -108,3 +108,5 @@ menambah mode simulasi three.js, dan mengisi preset graf.
   sampai ada kebutuhan registry pihak ketiga.
 - **Bundler/toolchain baru**: melanggar kesederhanaan ADR 0006; ES module
   lokal sudah cukup untuk empat plugin bawaan.
+
+> **Catatan jalur (2026-12-28):** folder `ui/` kini bernama `web/`, tes UI ada di `tests/web/`, dan `third_party/stb` pindah ke `native/third_party/stb`. Isi keputusan tidak berubah.

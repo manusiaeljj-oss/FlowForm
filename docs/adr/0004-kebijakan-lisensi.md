@@ -18,9 +18,9 @@
      Copyright (c) 2026 manusiaeljj-oss); lisensi disertakan di
      `lib/json/LICENSE`. **[S]**
    - Tidak ada dependensi runtime lain di luar libc dan compiler Alir.
-   - `ui/vendor/three.module.min.js` — three.js r170 (MIT, Copyright
+   - `web/vendor/three.module.min.js` — three.js r170 (MIT, Copyright
      2010-2024 Three.js Authors), disertakan lokal tanpa CDN; lisensi di
-     `ui/vendor/LICENSE-three.txt` (dengan baris SPDX). **[S]**
+     `web/vendor/LICENSE-three.txt` (dengan baris SPDX). **[S]**
    - Playwright (Apache-2.0) hanya dependensi pengembangan untuk uji browser
      (`package.json`, `node_modules/` tidak di-commit dan tidak dibundel ke
      aplikasi).
@@ -33,7 +33,7 @@
 5. **Dataset unsur periodik** (Fase 5) mengikuti aturan yang sama:
    `data/unsur.json` berisi 118 unsur dari PubChem Periodic Table (NIH/NLM,
    `PublicDomain`) dengan metadata `sumber`, `sumber_nama`, `lisensi`,
-   `lisensi_catatan`, dan `diambil`. `scripts/gen-ui-data.py` memeriksa nomor
+   `lisensi_catatan`, dan `diambil`. `scripts/gen-web-data.py` memeriksa nomor
    1..118 berurutan; `scripts/audit-lisensi.sh` memeriksa keberadaan,
    lisensi `PublicDomain`, sumber PubChem, dan jumlah 118 unsur. Data fakta
    unsur superberat dapat berisi nilai prediksi (dicatat di

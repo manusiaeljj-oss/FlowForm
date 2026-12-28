@@ -1,10 +1,10 @@
 {
-  "name": "flowform-ui-test",
+  "name": "flowform-web-test",
   "private": true,
   "type": "module",
   "description": "Uji browser Flowform Fase 2 (Playwright, hanya dependensi pengembangan; tidak dibundel ke aplikasi)",
   "scripts": {
-    "test:ui": "node tests/ui_playwright.mjs"
+    "test:web": "node tests/web/playwright.mjs"
   },
   "devDependencies": {
     "playwright": "^1.49.0"

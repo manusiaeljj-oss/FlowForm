@@ -59,7 +59,7 @@ Di mesin pengembangan kompilasi ulang desain mendominasi (belasan detik); di CI
 lebih cepat. Waktu aktual tiap run browser juga dicatat di artefak `ui-artefak`
 (`hasil-ui.json`).
 
-## Simulasi partikel UI (`ui/sim-inti.js`, kode yang sama dengan peramban)
+## Simulasi partikel UI (`web/sim-inti.js`, kode yang sama dengan peramban)
 
 Mesh `examples/botol.alir` resolusi 64^3: 21184 segitiga, 10570 titik, 11220 sel grid spatial hash (bangun grid 6.52 ms, radius partikel 1.387 mm).
 
@@ -71,7 +71,7 @@ Mesh `examples/botol.alir` resolusi 64^3: 21184 segitiga, 10570 titik, 11220 sel
 | 1200 | 0.492 | 2034.4 | 2441247 | 0.08 |
 
 Catatan: benchmark CPU Node (`scripts/bench-partikel.mjs`) memanggil `langkahPartikel` dan
-`buatTumbukan` dari `ui/sim-inti.js` — modul yang sama yang diimpor `ui/app.js` — tanpa render
+`buatTumbukan` dari `web/sim-inti.js` — modul yang sama yang diimpor `web/app.js` — tanpa render
 WebGL. Angka ini mengukur fisika + tumbukan spatial hash, bukan FPS GPU/peramban. Seed acak
 deterministik (tetap) agar hasil dapat dibandingkan antar run/mesin.
 

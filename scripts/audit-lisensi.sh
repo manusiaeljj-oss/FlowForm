@@ -1,6 +1,6 @@
 #!/bin/sh
 # Audit lisensi dependensi vendor dan data (ADR 0004).
-# - Semua berkas di lib/json, ui/vendor, third_party wajib punya penanda lisensi
+# - Semua berkas di lib/json, web/vendor, third_party, native/third_party wajib punya penanda lisensi
 #   yang diizinkan: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, CC0-1.0, ISC.
 # - lib/unsur/material.alir wajib punya kolom sumber dan lisensi per baris data.
 # - Dilarang ada lisensi GPL/LGPL/AGPL pada dependensi bawaan.
@@ -17,7 +17,7 @@ izin() {
 }
 
 # 1) Dependensi vendor: cari berkas LICENSE/NOTICE di dalam direktori vendor.
-for d in lib/json third_party ui/vendor; do
+for d in lib/json third_party native/third_party web/vendor; do
     [ -d "$d" ] || continue
     n=0
     for f in "$d"/LICENSE* "$d"/NOTICE* "$d"/*/LICENSE* "$d"/*/NOTICE* "$d"/*/*.spdx; do
@@ -67,7 +67,7 @@ for f in lib/unsur/*.alir; do
 done
 
 # 2b) Dataset unsur periodik (Fase 5): wajib bersumber, berlisensi domain
-#     publik, dan berisi 118 unsur (nomor 1..118 diperiksa gen-ui-data.py).
+#     publik, dan berisi 118 unsur (nomor 1..118 diperiksa gen-web-data.py).
 if [ ! -f data/unsur.json ]; then
     echo "audit-lisensi: data/unsur.json tidak ada" >&2
     gagal=1

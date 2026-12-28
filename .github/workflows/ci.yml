@@ -25,8 +25,8 @@ jobs:
           sh scripts/gabung-inti.sh --check
           python3 scripts/gen_mc_tables.py
           git diff --exit-code -- lib/src/40_mc_tabel.alir
-          make ui-data
-          git diff --exit-code -- ui/data.json
+          make web-data
+          git diff --exit-code -- web/data.json
       - name: Uji inti + e2e + skills + UI API
         run: make test CC=${{ matrix.cc }}
       - name: Fuzz berkas desain
@@ -54,7 +54,7 @@ jobs:
           cat artifacts/hash-clang/hash-clang.txt
           diff -u artifacts/hash-gcc/hash-gcc.txt artifacts/hash-clang/hash-clang.txt
 
-  ui-browser:
+  web-browser:
     needs: uji
     runs-on: ubuntu-latest
     steps:
@@ -72,19 +72,19 @@ jobs:
           npm install --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: Bangun cangkang HTTP dan data UI
-        run: make shell ui-data
+        run: make shell web-data
       - name: Uji browser headless (Playwright/Chromium)
         env:
           UI_REQUIRE_PLAYWRIGHT: '1'
-        run: node tests/ui_playwright.mjs
+        run: node tests/web/playwright.mjs
       - name: Uji panel Aktivitas Agen (Playwright)
         env:
           UI_REQUIRE_PLAYWRIGHT: '1'
-        run: node tests/ui_agen_playwright.mjs
+        run: node tests/web/playwright_agen.mjs
       - name: Uji Fase 4–7 (Graf Node, mode, periodik, partikel, plugin, rekam)
         env:
           UI_REQUIRE_PLAYWRIGHT: '1'
-        run: node tests/ui_fase47_playwright.mjs
+        run: node tests/web/playwright_fase47.mjs
       - name: Simpan artefak UI (tangkapan layar docs/screens/ + waktu bangun ulang)
         uses: actions/upload-artifact@v4
         with:
@@ -138,6 +138,6 @@ jobs:
       - name: Toolchain Alir terkunci (SHA-256)
         run: make toolchain CC=gcc
       - name: Bangun cangkang HTTP/MCP dan data UI
-        run: make shell ui-data
+        run: make shell web-data
       - name: Uji MCP (klien tiruan, keamanan, fuzz JSON-RPC)
         run: sh tests/mcp/run.sh

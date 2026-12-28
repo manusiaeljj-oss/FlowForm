@@ -74,9 +74,9 @@ EXTRA_LDFLAGS="${LDFLAGS:-}"
 
 # --- 3. bridge C tipis + stb_truetype ---
 "$CC" -std=c11 -O2 -Wall -Wextra -Werror $SDL_CFLAGS $GL_CFLAGS ${EXTRA_CFLAGS:-} \
-    -I"$ROOT/third_party/stb" -c "$NATIVE/ffi_os.c" -o "$WORK/ffi_os.o"
+    -I"$ROOT/native/third_party/stb" -c "$NATIVE/ffi_os.c" -o "$WORK/ffi_os.o"
 "$CC" -std=c11 -O2 -w ${EXTRA_CFLAGS:-} \
-    -I"$ROOT/third_party/stb" -c "$NATIVE/stb_impl.c" -o "$WORK/stb_impl.o"
+    -I"$ROOT/native/third_party/stb" -c "$NATIVE/stb_impl.c" -o "$WORK/stb_impl.o"
 
 # --- 4. link ---
 "$CC" "$WORK/flowform_native.o" "$WORK/ffi_os.o" "$WORK/stb_impl.o" \

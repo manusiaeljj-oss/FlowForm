@@ -6,7 +6,7 @@ import {
   buatTumbukan,
   acakPartikel,
   langkahPartikel,
-} from '../ui/sim-inti.js';
+} from '../../web/sim-inti.js';
 
 function stlKotak(min, max) {
   const p = [

@@ -19,8 +19,8 @@ disajikan cangkang C tipis.
 1. **`shell/flowformd.c`** (C11 + POSIX socket, tanpa dependensi pihak ketiga):
    - bind **127.0.0.1** saja; `--port 0` (acak, bawaan) atau `--port N`;
      mencetak `FLOWFORM_URL=http://127.0.0.1:<port>/` ke stdout;
-   - menyajikan `ui/` statis dengan validasi `realpath` (berkas harus di
-     dalam `ui/`, tolak `..` dan traversal ter-URL-decode);
+   - menyajikan `web/` statis dengan validasi `realpath` (berkas harus di
+     dalam `web/`, tolak `..` dan traversal ter-URL-decode);
    - meneruskan `/api/bangun`, `/api/ukur`, `/api/ekspor` ke
      `bin/flowform` lewat `fork/exec` (tanpa shell, argumen array tetap);
      stdout JSON inti dikembalikan apa adanya;
@@ -44,11 +44,11 @@ disajikan cangkang C tipis.
    dibatasi 64 KiB, sumber desain 1 MiB, keluaran anak 8 MiB. Server tidak
    pernah menerima jalur direktori keluaran dari klien (selalu
    `.flowform/ui/...`). `bin/flowform` tetap alat kompilasi tepercaya.
-3. **UI (`ui/`)**: HTML/CSS/JS tanpa bundler; acuan visual dan keputusan
+3. **UI (`web/`)**: HTML/CSS/JS tanpa bundler; acuan visual dan keputusan
    desain (termasuk revisi setelah konsep awal) dicatat di
-   `docs/UI-REFERENSI.md`; **three.js r170** (MIT) disertakan lokal `ui/vendor/three.module.min.js` + lisensi, tanpa CDN.
-   Orbit/zoom/pan ditulis sendiri (pointer + wheel). `ui/data.json`
-   dibangkitkan `scripts/gen-ui-data.py` dari `lib/unsur/material.alir` dan
+   `web/UI-REFERENSI.md`; **three.js r170** (MIT) disertakan lokal `web/vendor/three.module.min.js` + lisensi, tanpa CDN.
+   Orbit/zoom/pan ditulis sendiri (pointer + wheel). `web/data.json`
+   dibangkitkan `scripts/gen-web-data.py` dari `lib/unsur/material.alir` dan
    `skills/core/*/SKILL.md` (C tidak memuat logika domain material/skill).
    - Slider `@param` → `POST /api/param` → `POST /api/bangun` (debounce
      350 ms; `change` langsung bangun resolusi penuh). Bila `rebuildMs`
@@ -67,8 +67,8 @@ disajikan cangkang C tipis.
    `E_JALUR`, `E_PARAM_TIDAK_ADA`, `E_NILAI_TIDAK_VALID`, `E_RENTANG_PARAM`,
    `E_JSON`, `E_BODY_BESAR`, `E_BERKAS_BESAR`, `E_HTTP`, `E_TIDAK_DITEMUKAN`,
    `E_METODE` dicatat di `docs/KODE-GALAT.md`.
-5. **Uji**: `tests/ui_api.py` (API + keamanan jalur + metrik `/api/ukur` ==
-   `bin/flowform ukur`); `tests/ui_playwright.mjs` (Chromium headless:
+5. **Uji**: `tests/web/api.py` (API + keamanan jalur + metrik `/api/ukur` ==
+   `bin/flowform ukur`); `tests/web/playwright.mjs` (Chromium headless:
    muat botol, pilih braket, geser slider `panjang`, cek berkas berubah,
    mesh berubah, metrik == CLI, Export, tangkapan layar ke
    `artifacts/ui/`, waktu bangun ulang dicatat). Playwright hanya
@@ -115,5 +115,7 @@ disajikan cangkang C tipis.
 - **Di luar jangkauan**: plugin komunitas tetap JS tepercaya satu-origin
   (ADR 0009) yang dapat membaca token/DOM/storage; token bukan pertahanan
   terhadap XSS same-origin; tidak ada TLS di loopback, akun pengguna, atau rate
-  limiting. Detail dan bukti ada di `docs/KEAMANAN.md` + `tests/ui_api.py` /
-  `tests/ui_fase47_playwright.mjs`.
+  limiting. Detail dan bukti ada di `docs/KEAMANAN.md` + `tests/web/api.py` /
+  `tests/web/playwright_fase47.mjs`.
+
+> **Catatan jalur (2026-12-28):** folder `ui/` kini bernama `web/`, tes UI ada di `tests/web/`, dan `third_party/stb` pindah ke `native/third_party/stb`. Isi keputusan tidak berubah.
