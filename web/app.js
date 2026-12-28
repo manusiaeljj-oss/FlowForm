@@ -774,7 +774,7 @@ function buatDimensi(bbox, maxDim, groundY) {
 // Proyeksikan ulang jangkar label dimensi tiap frame: sudut bbox + offset 7px
 // layar (keluar dari objek) agar kotak label tidak menabrak garis tepi 3D.
 function perbaruiLabelDimensi() {
-  if (!dimGroup || !camera || typeof camera.project !== 'function') return;
+  if (!dimGroup || !camera) return;
   const vp = $('viewport');
   const w = (vp && vp.clientWidth) || 800;
   const h = (vp && vp.clientHeight) || 600;
@@ -793,7 +793,6 @@ function perbaruiLabelDimensi() {
     const lebarDunia = lebarTargetPx * worldPerPx;
     const aspek = o.userData.aspect || 3.8;
     o.scale.set(lebarDunia, lebarDunia / aspek, 1);
-    o.userData.__dbg = { target: lebarTargetPx, wpp: worldPerPx, dunia: lebarDunia, w, h };
   });
 }
 
@@ -817,8 +816,6 @@ function infoLabelDimensi() {
     hasil.push({
       teks: o.userData.teks,
       lebarPx, tinggiPx,
-      skalaX: o.scale.x, jarak: dist, worldPerPx,
-      dbg: o.userData.__dbg || null, isSprite: !!o.isSprite, hasAnchor: !!o.userData.anchor, hasOffset: !!o.userData.offsetPx,
       kiri: cx - lebarPx / 2, kanan: cx + lebarPx / 2,
       atas: cy - tinggiPx / 2, bawah: cy + tinggiPx / 2,
     });
