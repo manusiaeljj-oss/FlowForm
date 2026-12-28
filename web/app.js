@@ -5101,12 +5101,12 @@ async function kirimChat() {
     } else if (res && !res.ok && pakaiStream && [400, 404, 405, 415, 422, 501].includes(res.status)) {
       // Provider menolak mode stream: coba non-stream sekali.
       pakaiStream = false;
-      resJsonSiap = false;
+      resJsonSiap = true;
       res = await kirimPermintaanChat(url, headers, pesanApi, false, signal);
     }
     if (!res) {
       pakaiStream = false;
-      resJsonSiap = false;
+      resJsonSiap = true;
       res = await kirimPermintaanChat(url, headers, pesanApi, false, signal);
     }
     if (!res.ok) throw new Error(await pesanGalatHttp(res));
