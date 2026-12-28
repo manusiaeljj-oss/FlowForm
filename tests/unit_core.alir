@@ -336,12 +336,12 @@ fungsi uji_primitif_baru() -> int {
     ul = ff_sdf_ulir(0.0, 0.0, 10.0, 30.0, 10.0, 6.0, 2.0, 3.0);
     cek("ulir: simpul valid", ul >= 0);
     # heliks: pita ada di sudut 0 pada z=10 dan di sudut pi pada z=13
-    a = ff_sdf_nilai(ul, 11.5, 0.0, 11.0);
-    b = ff_sdf_nilai(ul, -11.5, 0.0, 11.0);
-    cek("ulir: tonjolan di sudut 0, z=11 (dalam)", a < 0.0);
-    cek("ulir: sudut pi, z=11 di luar (bukan cincin)", b > 0.5);
-    cek("ulir: tonjolan berpindah fase di sudut pi, z=13",
-        ff_sdf_nilai(ul, -11.5, 0.0, 13.0) < 0.0 && ff_sdf_nilai(ul, 11.5, 0.0, 13.0) > 0.5);
+    a = ff_sdf_nilai(ul, 11.5, 0.0, 16.0);
+    b = ff_sdf_nilai(ul, -11.5, 0.0, 16.0);
+    cek("ulir: tonjolan di sudut 0, z=16 (dalam)", a < 0.0);
+    cek("ulir: sudut pi, z=16 di luar (bukan cincin)", b > 0.5);
+    cek("ulir: tonjolan berpindah fase di sudut pi, z=19",
+        ff_sdf_nilai(ul, -11.5, 0.0, 19.0) < 0.0 && ff_sdf_nilai(ul, 11.5, 0.0, 19.0) > 0.5);
 
     bu = ff_sdf_busur(0.0, 0.0, 0.0, 10.0, 2.0, 2, 0.0, 180.0);
     cek("busur: simpul valid", bu >= 0);

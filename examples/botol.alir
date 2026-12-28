@@ -56,29 +56,43 @@ fungsi profil_luar(r_badan: float, h_badan: float, r_leher: float,
     kembali p;
 }
 
-# Profil 2D (r,z) rongga dalam; leher sengaja melewati puncak agar mulut terbuka.
-fungsi profil_dalam(r_dalam: float, rl_dalam: float, h_badan: float,
+# Profil 2D (r,z) rongga dalam: offset tegak lurus ke dalam sebesar tebal
+# dari profil luar, sehingga ketebalan dinding tetap tebal di bahu miring.
+# Leher sengaja melewati puncak agar mulut terbuka.
+fungsi profil_dalam(r_badan: float, h_badan: float, r_leher: float,
                     h_bahu: float, tebal: float, z_puncak: float) -> daftar_float {
     state p: daftar_float = daftar_f_baru();
     state i: int = 0;
     state n: int = 10;
     state t: float = 0.0;
     state s: float = 0.0;
+    state ds: float = 0.0;
     state r: float = 0.0;
     state z: float = 0.0;
+    state dr: float = 0.0;
+    state dz: float = 0.0;
+    state L: float = 0.0;
+    state r_in: float = 0.0;
+    state z_in: float = 0.0;
     daftar_f_dorong(p, 0.0); daftar_f_dorong(p, tebal);
-    daftar_f_dorong(p, r_dalam); daftar_f_dorong(p, tebal);
-    daftar_f_dorong(p, r_dalam); daftar_f_dorong(p, h_badan);
+    daftar_f_dorong(p, r_badan - tebal); daftar_f_dorong(p, tebal);
+    daftar_f_dorong(p, r_badan - tebal); daftar_f_dorong(p, h_badan);
     i = 1;
     selama (i <= n) {
         t = ke_float(i) / ke_float(n);
         s = t * t * (3.0 - 2.0 * t);
-        r = r_dalam + (rl_dalam - r_dalam) * s;
+        ds = 6.0 * t * (1.0 - t);
+        r = r_badan + (r_leher - r_badan) * s;
         z = h_badan + h_bahu * t;
-        daftar_f_dorong(p, r); daftar_f_dorong(p, z);
+        dr = (r_leher - r_badan) * ds;
+        dz = h_bahu;
+        L = akar(dr * dr + dz * dz);
+        r_in = r - tebal * dz / L;
+        z_in = z + tebal * dr / L;
+        daftar_f_dorong(p, r_in); daftar_f_dorong(p, z_in);
         i = i + 1;
     }
-    daftar_f_dorong(p, rl_dalam); daftar_f_dorong(p, z_puncak + 10.0);
+    daftar_f_dorong(p, r_leher - tebal); daftar_f_dorong(p, z_puncak + 10.0);
     daftar_f_dorong(p, 0.0); daftar_f_dorong(p, z_puncak + 10.0);
     kembali p;
 }
@@ -101,8 +115,8 @@ state luar_profil: int = ff_sdf_revolve_profil(p_luar, n_luar);
 state z_ulir_0: float = z_bahu + tinggi_leher * 0.10;
 state z_ulir_1: float = z_puncak - tinggi_leher * 0.10;
 state ulir: int = ff_sdf_ulir(0.0, 0.0, z_ulir_0, z_ulir_1,
-                              radius_leher, tebal_ulir * 3.6,
-                              tebal_ulir * 1.2, tebal_ulir * 2.0);
+                              radius_leher, tebal_ulir * 4.2,
+                              tebal_ulir * 1.5, tebal_ulir * 2.2);
 
 # Pegangan: busur setengah lingkaran di bidang XZ (sumbu Y) pada sisi +X;
 # kedua ujung busur berada di permukaan badan sehingga menyatu tanpa lubang.
@@ -115,10 +129,9 @@ state luar_1: int = ff_sdf_gabung(luar_profil, ulir);
 state luar: int = ff_sdf_gabung(luar_1, pegangan);
 
 # --- Rongga dalam (dikurangi dari luar; leher terbuka di atas) ---
-state r_dalam: float = radius_badan - tebal_dinding;
-state rl_dalam: float = radius_leher - tebal_dinding;
-state p_dalam: daftar_float = profil_dalam(r_dalam, rl_dalam, tinggi_badan,
-                                           tinggi_bahu, tebal_dinding, z_puncak);
+state p_dalam: daftar_float = profil_dalam(radius_badan, tinggi_badan,
+                                           radius_leher, tinggi_bahu,
+                                           tebal_dinding, z_puncak);
 state n_dalam: int = daftar_f_panjang(p_dalam) / 2;
 state dalam: int = ff_sdf_revolve_profil(p_dalam, n_dalam);
 

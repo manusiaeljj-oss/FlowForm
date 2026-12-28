@@ -366,6 +366,7 @@ publik fungsi ff_sdf_ulir(cx: float, cy: float, z_mulai: float, z_akhir: float,
     state rc: float = 0.0;
     state pp: float = 0.0;
     state sk: float = 0.0;
+    state cap: float = 0.0;
     jika (n < 0) { kembali -1; }
     jika (rr <= 1.0e-6 || p <= 1.0e-6 || kd <= 1.0e-6 || tb <= 1.0e-6) { kembali -1; }
     jika (z1 < z0) { tmp = z0; z0 = z1; z1 = tmp; }
@@ -380,7 +381,11 @@ publik fungsi ff_sdf_ulir(cx: float, cy: float, z_mulai: float, z_akhir: float,
     f_ubah(n, 2, z0); f_ubah(n, 3, z1);
     f_ubah(n, 4, rr); f_ubah(n, 5, p);
     f_ubah(n, 6, kd); f_ubah(n, 7, tb);
+    cap = p * 0.35;
+    jika (cap > (z1 - z0) * 0.2) { cap = (z1 - z0) * 0.2; }
+    jika (cap < 1.0e-3) { cap = 1.0e-3; }
     f_ubah(n, 8, rc); f_ubah(n, 9, rt); f_ubah(n, 10, sk);
+    f_ubah(n, 11, cap);
     ex = rr + kd + 1.0;
     batas_set(n, cx - ex, cy - ex, z0 - 0.5, cx + ex, cy + ex, z1 + 0.5);
     kembali n;
@@ -1010,7 +1015,8 @@ publik fungsi ff_sdf_nilai(n: int, x: float, y: float, z: float) -> float {
     }
 
     jika (jenis == 18) {
-        # ulir helikal sumbu Z: tabung bulat mengikuti kurva heliks
+        # ulir helikal sumbu Z: tabung bulat mengikuti kurva heliks, mengecil
+        # halus (taper) di kedua ujung agar menyatu ke leher tanpa bibir tajam.
         qx = x - f_ambil(n, 0);
         qy = y - f_ambil(n, 1);
         rad = panjang3(qx, qy, 0.0);
@@ -1023,12 +1029,20 @@ publik fungsi ff_sdf_nilai(n: int, x: float, y: float, z: float) -> float {
         t = atan2(qy, qx);
         w = (z - a) - kk * t / 6.28318530717958647692;
         w = w - kk * lantai(w / kk + 0.5);
-        d = rad - rr;
+        e = z - a;
+        jika (e < 0.0) { e = 0.0; }
+        f = b - z;
+        jika (f < 0.0) { f = 0.0; }
+        jika (f < e) { e = f; }
+        u = e / f_ambil(n, 11);
+        jika (u > 1.0) { u = 1.0; }
+        u = u * u * (3.0 - 2.0 * u);
+        r = f_ambil(n, 4);
+        v = r + (rr - r) * u;
+        r = kd * u;
+        d = rad - v;
         e = w * tb;
-        c = akar(d * d + e * e) - kd;
-        f = a - z; jika (z - b > f) { f = z - b; }
-        jika (f > c) { c = f; }
-        kembali c;
+        kembali akar(d * d + e * e) - r;
     }
 
     jika (jenis == 19) {

@@ -52,17 +52,18 @@ platform, ambang tetap berlaku (uji yang menentukan lulus/gagal).
 
 | Resolusi | `h` (mm) | Volume (mm3) | Tebal min (mm) | `peringatan` |
 |---|---:|---:|---:|---:|
-| 32^3 | 6.7352 | 75.856,1 | 1.900 | `W_DINDING_TIPIS` (`resolusi_saran=142`) |
-| 64^3 | 3.1869 | 186.173,8 | 3.622 | `[]` |
-| 96^3 | 2.0844 | 187.742,2 | 2.194 | `[]` |
-| 128^3 | 1.5483 | 187.654,4 | 3.621 | `[]` |
+| 32^3 | 6.7352 | 81.750,8 | 2.629 | `W_DINDING_TIPIS` (`resolusi_saran=103`) |
+| 64^3 | 3.1869 | 191.471,8 | 3.334 | `[]` |
+| 96^3 | 2.0844 | 192.392,7 | 4.781 | `[]` |
+| 128^3 | 1.5483 | 192.303,3 | 4.528 | `[]` |
 
-Selisih volume relatif 64^3 vs 128^3 = **0,79%** (ambang uji e2e ≤ 2,5%).
+Selisih volume relatif 64^3 vs 128^3 = **0,43%** (ambang uji e2e ≤ 2,5%).
 Pada 32^3 fitur ulir/pegangan lebih tipis dari sel grid sehingga volume belum
 konvergen dan `periksa` gagal kode 6 dengan peringatan yang konsisten.
 Sebelum Fase 8, botol memakai silinder+kerucut dan dua cincin torus (64^3:
 200.773,4 mm³, 128^3: 201.609,4 mm³, selisih 0,41%); angka lama tidak berlaku
-lagi untuk geometri baru.
+lagi untuk geometri baru. Dinding bahu kini di-offset tegak lurus 5 mm agar
+tidak ada bagian dinding yang lebih tipis dari sel pada 64^3.
 
 - Rumus toleransi dan ambang peringatan bukan batas matematis ketat; keduanya
   gerbang regresi agar perubahan masa depan tidak diam-diam merusak akurasi.
