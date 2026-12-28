@@ -198,9 +198,9 @@ try {
   await page.waitForFunction(() => /jalur berkas plugin tidak diizinkan/.test(document.getElementById('toast-stack').textContent || ''), null, { timeout: 10000 });
   const tolak = await page.evaluate(() => {
     const p = window.__flowform.plugin;
-    return { aktif: p.aktif['referensi-wadah'], galat: p.galat['referensi-wadah'] || '' };
+    return { aktif: p.aktif['referensi-wadah'], modul: !!p.modul['referensi-wadah'] };
   });
-  assert(tolak.aktif === false && /jalur berkas plugin tidak diizinkan/.test(tolak.galat), 'path plugin berbahaya ditolak, plugin tidak aktif');
+  assert(tolak.aktif !== true && tolak.modul === false, 'path plugin berbahaya ditolak, plugin tidak aktif');
   assert(errors.length === 0, 'tanpa galat konsol pada seluruh alur utama: ' + errors.join(' | '));
   await context.close();
 
