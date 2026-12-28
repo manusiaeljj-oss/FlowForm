@@ -815,6 +815,62 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
 #viewport { position: absolute; inset: 0; }
 #viewport canvas { display: block; width: 100%; height: 100%; outline: none; }
 
+/* Indikator membangun mesh di viewport (Fase 8 B3) */
+.viewport-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(22, 23, 26, 0.52);
+  pointer-events: none;
+}
+.viewport-loading[hidden] { display: none; }
+.viewport-loading-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: min(320px, calc(100% - 8px));
+  padding: 12px 14px;
+  background: #1D1F23;
+  border: 1px solid #2E323B;
+  border-radius: 4px;
+  color: #E2E8F0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.viewport-spinner {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border: 2px solid #343943;
+  border-top-color: #FFFFFF;
+  border-radius: 50%;
+  animation: ff-spin 0.8s linear infinite;
+}
+.viewport-loading-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.viewport-loading-copy strong { font-size: 12.5px; font-weight: 500; color: #F4F5F7; }
+.viewport-loading-copy > span:not(.viewport-skeleton) {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.viewport-skeleton { display: flex; gap: 4px; margin-top: 6px; }
+.viewport-skeleton i {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: #3A3F4A;
+  animation: ff-pulse 1.2s ease-in-out infinite;
+}
+.viewport-skeleton i:nth-child(1) { width: 64px; }
+.viewport-skeleton i:nth-child(2) { width: 42px; animation-delay: 0.15s; }
+.viewport-skeleton i:nth-child(3) { width: 52px; animation-delay: 0.3s; }
+@keyframes ff-spin { to { transform: rotate(360deg); } }
+@keyframes ff-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.85; } }
+
 .viewport-toolbar {
   position: absolute;
   top: 34px;
@@ -1413,7 +1469,7 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
 .hud-status.is-error strong { color: var(--danger-text); }
 .hud-thickness { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-faint); }
 #hud-dimensi { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); }
-.status-warning { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--warn-text); font-size: 10.5px; }
+.status-warning { display: flex; align-items: center; flex: none; min-width: 0; overflow: hidden; color: var(--warn-text); font-size: 10.5px; }
 .status-warning span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status-warning span + span { display: none; }
 #status-tris, #status-bahan, #build-info { font-family: var(--font-mono); font-size: 11px; }
@@ -1481,7 +1537,20 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
   .chat-messages { flex: none; max-height: 48vh; }
   .section-grow { overflow: visible; }
   .param-foot { white-space: normal; overflow-wrap: anywhere; }
-  .status-dims, .status-massa { display: none; }
+  .status-dims, .status-massa, .status-build { display: none; }
+  .statusbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    row-gap: 2px;
+    height: auto;
+    min-height: var(--statusbar-h);
+    padding: 2px 8px;
+  }
+  .status-group { flex-wrap: wrap; row-gap: 2px; }
+  .status-left { overflow: visible; flex: 1 1 auto; }
+  .status-right { flex: 0 1 auto; justify-content: flex-start; }
   .toast-stack { bottom: 10px; }
 }
 
@@ -1575,12 +1644,14 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
   .param-number { height: 24px; line-height: 22px; }
   .export-section { padding: 8px 10px 10px !important; }
 
-  .statusbar { gap: 6px; padding: 0 6px; font-size: 11px; }
-  .status-mesh .status-key, .hud-status, .status-massa, .status-dims, .status-build { display: none; }
-  .status-vol .status-key { display: none; }
-  .status-item { padding: 0 6px; }
+  .statusbar { gap: 4px 6px; padding: 2px 6px; font-size: 11px; }
+  .status-mesh, .status-massa, .status-dims, .status-build, .hud-thickness { display: none; }
+  .status-vol .status-key, .status-bahan .status-key, .status-mode .status-key { display: none; }
+  .status-item { padding: 0 5px; height: 17px; }
   .status-left .status-item:first-child { padding-left: 0; }
-  .status-warning { padding-right: 6px; }
+  .status-warning { padding-right: 4px; }
+  .viewport-loading-card { padding: 10px 12px; }
+  .viewport-loading-copy strong { font-size: 12px; }
 }
 
 @media (max-width: 430px) {
@@ -1621,6 +1692,8 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .viewport-spinner, .viewport-skeleton i { animation: none; }
+  .viewport-skeleton i { opacity: 0.5; }
   :root {
     --motion-press-scale: 1;
     --motion-press-scale-icon: 1;
@@ -2082,7 +2155,6 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
   .unsur-search { flex-basis: 160px; }
 }
 @media (max-width: 699px) {
-  .status-mode { display: none; }
   .unsur-modal { padding: 8px; }
   .unsur-sub { display: none; }
   .unsur-search { flex-basis: 120px; }
