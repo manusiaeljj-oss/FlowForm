@@ -74,7 +74,7 @@ def stl_ascii(path):
 
 
 def obj(path):
-    nv = nf = 0
+    nv = nf = nn = 0
     faces = []
     for l in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
         if l.startswith("v "):
@@ -82,18 +82,36 @@ def obj(path):
             if len(p) != 4 or not all(math.isfinite(float(x)) for x in p[1:]):
                 fail("baris v tidak valid")
             nv += 1
+        elif l.startswith("vn "):
+            p = l.split()
+            if len(p) != 4 or not all(math.isfinite(float(x)) for x in p[1:]):
+                fail("baris vn tidak valid")
+            n = [float(x) for x in p[1:]]
+            if abs(math.sqrt(sum(x * x for x in n)) - 1.0) > 1e-4:
+                fail("vn tidak satuan")
+            nn += 1
         elif l.startswith("f "):
             p = l.split()
             if len(p) != 4:
                 fail("hanya mendukung f segitiga")
-            idx = [int(x.split("/")[0]) for x in p[1:]]
-            if any(i < 1 or i > nv for i in idx) or len(set(idx)) != 3:
+            idx = []
+            for tok in p[1:]:
+                bagian = tok.split("/")
+                if len(bagian) != 3 or bagian[2] == "":
+                    fail("f harus berformat v//vn")
+                v_i, n_i = int(bagian[0]), int(bagian[2])
+                if v_i < 1 or v_i > nv or n_i < 1 or n_i > nn:
+                    fail("indeks f/vn tidak valid")
+                idx.append(v_i)
+            if len(set(idx)) != 3:
                 fail("indeks f tidak valid")
             faces.append(idx)
             nf += 1
     if nv == 0 or nf == 0:
         fail("OBJ kosong")
-    return {"ok": True, "format": "obj", "titik": nv, "segitiga": nf}
+    if nn != nv:
+        fail("jumlah vn harus sama dengan jumlah v")
+    return {"ok": True, "format": "obj", "titik": nv, "segitiga": nf, "normal": nn}
 
 
 def glb(path):
@@ -167,8 +185,25 @@ def glb(path):
         amax = max(p[ax] for p in pos)
         if struct.pack("<f", amin) != struct.pack("<f", pos_a["min"][ax]) or struct.pack("<f", amax) != struct.pack("<f", pos_a["max"][ax]):
             fail(f"min/max accessor sumbu {ax} tidak cocok data float32")
+    normal_ok = False
+    if "NORMAL" in prim["attributes"]:
+        nrm_a = acc[prim["attributes"]["NORMAL"]]
+        if nrm_a["componentType"] != 5126 or nrm_a["type"] != "VEC3" or nrm_a["count"] != nvp:
+            fail("NORMAL bukan float32 VEC3 dengan jumlah sama dengan POSITION")
+        nv_bv = bv[nrm_a["bufferView"]]
+        noff = nv_bv.get("byteOffset", 0)
+        if nv_bv["byteLength"] != nvp * 12 or noff + nvp * 12 > blen or noff % 4:
+            fail("bufferView NORMAL tidak valid")
+        for i in range(nvp):
+            n = struct.unpack_from("<3f", binb, noff + i * 12)
+            if not all(math.isfinite(v) for v in n):
+                fail("normal tidak terhingga")
+            if abs(math.sqrt(sum(v * v for v in n)) - 1.0) > 1e-3:
+                fail(f"normal titik {i} tidak satuan")
+        normal_ok = True
     return {
         "ok": True, "format": "glb", "titik": nvp, "segitiga": nvi // 3,
+        "normal": normal_ok,
         "min": [min(p[i] for p in pos) for i in range(3)],
         "max": [max(p[i] for p in pos) for i in range(3)],
     }

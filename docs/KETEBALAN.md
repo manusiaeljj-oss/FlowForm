@@ -27,8 +27,11 @@ Fungsi: `ff_mesh_tebal_min(root, jumlah_sampel, kedalaman_maks)` di
   terwakili; ketebalan yang terdeteksi bisa jauh di bawah nominal atau hilang.
   Contoh: botol lama berdinding 2.5 mm pada 64^3 (h ≈ 3.2 mm) menghasilkan
   volume kurang dari setengah nilai konvergen dan ketebalan 0.58–1.08 mm.
-  Contoh `examples/botol.alir` sekarang memakai dinding 5 mm + ulir 2.2 mm
-  sehingga 64^3 dan 128^3 sama-sama lolos tanpa peringatan.
+  Contoh `examples/botol.alir` sekarang memakai dinding 5 mm yang di-offset
+  tegak lurus di bahu S-curve, ulir helikal (pitch 9,24 mm, kedalaman 3,3 mm,
+  diameter pita 4,84 mm, ujung taper) dan pegangan busur parsial sehingga
+  64^3 dan 128^3 sama-sama lolos tanpa peringatan (tebal min terukur 3,334 mm
+  dan 4,528 mm).
 
 ## Peringatan `W_DINDING_TIPIS` (sejak perbaikan konvergensi)
 
@@ -57,8 +60,10 @@ CLI menghitung `rasio = tebal_min / h` (h = `M_H`). Bila `tebal_min > 0` dan
 - `tests/fixtures/tipis.alir` (cangkang bola `r=12`, tebal 0.6 mm): pada 24^3
   memunculkan `W_DINDING_TIPIS` dengan `resolusi_saran=114`; `periksa` gagal
   kode 6; pada 96^3 peringatan hilang dan `lulus:true`.
-- Botol 64^3 dan 128^3: `peringatan == []`, `periksa` lulus, selisih volume
-  relatif ≤ 2.5% (terukur 0.41%).
+- Botol 32^3/64^3/96^3/128^3: 64^3, 96^3, 128^3 tertutup & manifold tanpa
+  sisi batas dan `peringatan == []`; 32^3 memicu `W_DINDING_TIPIS` dengan
+  `resolusi_saran=103`; selisih volume 64^3 vs 128^3 terukur 0,43% (ambang
+  uji e2e ≤ 2,5%).
 
 Angka ini adalah **aproksimasi**, bukan pengganti analisis dinding atau
 pemeriksaan cetak penuh (Fase 5).

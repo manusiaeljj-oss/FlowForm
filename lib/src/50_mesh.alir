@@ -16,6 +16,8 @@ state FIELD: float[4173281];
 
 publik state MESH_V: daftar_float = daftar_f_baru();
 publik state MESH_F: daftar_int = daftar_baru();
+# Normal satuan per titik dari gradien SDF (beda hingga tengah), 3 float/titik.
+publik state MESH_N: daftar_float = daftar_f_baru();
 publik state MESH_NV: int = 0;
 publik state MESH_NF: int = 0;
 publik state M_STATUS: int = 0;
@@ -78,6 +80,21 @@ fungsi isi_grid(root: int, ns: int, x0: float, y0: float, z0: float, h: float) -
     state y: float = 0.0;
     state z: float = 0.0;
     state ns2: int = ns * ns;
+    state mnx: float = 0.0;
+    state mny: float = 0.0;
+    state mnz: float = 0.0;
+    state mxx: float = 0.0;
+    state mxy: float = 0.0;
+    state mxz: float = 0.0;
+    state margin: float = 0.0;
+    state dx: float = 0.0;
+    state dy: float = 0.0;
+    state dz: float = 0.0;
+    mnx = g_batas_min(root, 0); mny = g_batas_min(root, 1); mnz = g_batas_min(root, 2);
+    mxx = g_batas_maks(root, 0); mxy = g_batas_maks(root, 1); mxz = g_batas_maks(root, 2);
+    margin = h * 2.0 + 1.0e-9;
+    mnx = mnx - margin; mny = mny - margin; mnz = mnz - margin;
+    mxx = mxx + margin; mxy = mxy + margin; mxz = mxz + margin;
     k = 0;
     selama (k < ns) {
         z = z0 + ke_float(k) * h;
@@ -88,7 +105,17 @@ fungsi isi_grid(root: int, ns: int, x0: float, y0: float, z0: float, h: float) -
             selama (i < ns) {
                 x = x0 + ke_float(i) * h;
                 idx = k * ns2 + j * ns + i;
-                FIELD[idx] = ff_sdf_nilai(root, x, y, z);
+                jika (x < mnx || x > mxx || y < mny || y > mxy || z < mnz || z > mxz) {
+                    # Jauh di luar kotak pembatas akar: cukup nilai positif
+                    # (jarak ke kotak) karena tidak ada tepi grid yang memotong nol.
+                    dx = 0.0; dy = 0.0; dz = 0.0;
+                    jika (x < mnx) { dx = mnx - x; } selain jika (x > mxx) { dx = x - mxx; }
+                    jika (y < mny) { dy = mny - y; } selain jika (y > mxy) { dy = y - mxy; }
+                    jika (z < mnz) { dz = mnz - z; } selain jika (z > mxz) { dz = z - mxz; }
+                    FIELD[idx] = akar(dx * dx + dy * dy + dz * dz) + margin;
+                } selain {
+                    FIELD[idx] = ff_sdf_nilai(root, x, y, z);
+                }
                 i = i + 1;
             }
             j = j + 1;
@@ -746,6 +773,134 @@ publik fungsi ff_mesh_metrik() -> int {
     kembali 0;
 }
 
+# ---------- Normal gradien SDF ----------
+# Normal dihitung dari gradien SDF (selisih tengah) di setiap titik mesh,
+# bukan dari normal segitiga, sehingga shading halus tanpa menambah segitiga.
+# Bila gradien nol (titik di medial axis), dipakai cadangan normal geometris
+# (jumlah normal segitiga berbobot luas di sekitar titik).
+publik fungsi ff_mesh_hitung_normal(root: int) -> int {
+    state nv: int = daftar_f_panjang(MESH_V) / 3;
+    state nt: int = daftar_panjang(MESH_F) / 3;
+    state i: int = 0;
+    state ia: int = 0;
+    state ib: int = 0;
+    state ic: int = 0;
+    state x: float = 0.0;
+    state y: float = 0.0;
+    state z: float = 0.0;
+    state gx: float = 0.0;
+    state gy: float = 0.0;
+    state gz: float = 0.0;
+    state gl: float = 0.0;
+    state eps: float = 0.0;
+    state deg: int = 0;
+    state x0: float = 0.0;
+    state y0: float = 0.0;
+    state z0: float = 0.0;
+    state x1: float = 0.0;
+    state y1: float = 0.0;
+    state z1: float = 0.0;
+    state x2: float = 0.0;
+    state y2: float = 0.0;
+    state z2: float = 0.0;
+    state ex1: float = 0.0;
+    state ey1: float = 0.0;
+    state ez1: float = 0.0;
+    state ex2: float = 0.0;
+    state ey2: float = 0.0;
+    state ez2: float = 0.0;
+    state nx: float = 0.0;
+    state ny: float = 0.0;
+    state nz: float = 0.0;
+    state acc: daftar_float = daftar_f_baru();
+
+    jika (daftar_f_panjang(MESH_N) > 0) {
+        daftar_f_bebas(MESH_N);
+        MESH_N = daftar_f_baru();
+    }
+    jika (root < 0 || nv <= 0) {
+        daftar_f_bebas(acc);
+        kembali 0;
+    }
+    eps = M_H * 0.05;
+    jika (eps < 1.0e-5) { eps = 1.0e-5; }
+    i = 0;
+    selama (i < nv) {
+        x = daftar_f_ambil(MESH_V, i * 3);
+        y = daftar_f_ambil(MESH_V, i * 3 + 1);
+        z = daftar_f_ambil(MESH_V, i * 3 + 2);
+        gx = ff_sdf_nilai(root, x + eps, y, z) - ff_sdf_nilai(root, x - eps, y, z);
+        gy = ff_sdf_nilai(root, x, y + eps, z) - ff_sdf_nilai(root, x, y - eps, z);
+        gz = ff_sdf_nilai(root, x, y, z + eps) - ff_sdf_nilai(root, x, y, z - eps);
+        gl = akar(gx * gx + gy * gy + gz * gz);
+        jika (gl > 1.0e-15) {
+            daftar_f_dorong(MESH_N, gx / gl);
+            daftar_f_dorong(MESH_N, gy / gl);
+            daftar_f_dorong(MESH_N, gz / gl);
+        } selain {
+            daftar_f_dorong(MESH_N, 0.0);
+            daftar_f_dorong(MESH_N, 0.0);
+            daftar_f_dorong(MESH_N, 0.0);
+            deg = deg + 1;
+        }
+        i = i + 1;
+    }
+    jika (deg > 0) {
+        i = 0;
+        selama (i < nv * 3) {
+            daftar_f_dorong(acc, 0.0);
+            i = i + 1;
+        }
+        i = 0;
+        selama (i < nt) {
+            ia = daftar_ambil(MESH_F, i * 3);
+            ib = daftar_ambil(MESH_F, i * 3 + 1);
+            ic = daftar_ambil(MESH_F, i * 3 + 2);
+            x0 = daftar_f_ambil(MESH_V, ia * 3); y0 = daftar_f_ambil(MESH_V, ia * 3 + 1); z0 = daftar_f_ambil(MESH_V, ia * 3 + 2);
+            x1 = daftar_f_ambil(MESH_V, ib * 3); y1 = daftar_f_ambil(MESH_V, ib * 3 + 1); z1 = daftar_f_ambil(MESH_V, ib * 3 + 2);
+            x2 = daftar_f_ambil(MESH_V, ic * 3); y2 = daftar_f_ambil(MESH_V, ic * 3 + 1); z2 = daftar_f_ambil(MESH_V, ic * 3 + 2);
+            ex1 = x1 - x0; ey1 = y1 - y0; ez1 = z1 - z0;
+            ex2 = x2 - x0; ey2 = y2 - y0; ez2 = z2 - z0;
+            nx = ey1 * ez2 - ez1 * ey2;
+            ny = ez1 * ex2 - ex1 * ez2;
+            nz = ex1 * ey2 - ey1 * ex2;
+            daftar_f_ubah(acc, ia * 3, daftar_f_ambil(acc, ia * 3) + nx);
+            daftar_f_ubah(acc, ia * 3 + 1, daftar_f_ambil(acc, ia * 3 + 1) + ny);
+            daftar_f_ubah(acc, ia * 3 + 2, daftar_f_ambil(acc, ia * 3 + 2) + nz);
+            daftar_f_ubah(acc, ib * 3, daftar_f_ambil(acc, ib * 3) + nx);
+            daftar_f_ubah(acc, ib * 3 + 1, daftar_f_ambil(acc, ib * 3 + 1) + ny);
+            daftar_f_ubah(acc, ib * 3 + 2, daftar_f_ambil(acc, ib * 3 + 2) + nz);
+            daftar_f_ubah(acc, ic * 3, daftar_f_ambil(acc, ic * 3) + nx);
+            daftar_f_ubah(acc, ic * 3 + 1, daftar_f_ambil(acc, ic * 3 + 1) + ny);
+            daftar_f_ubah(acc, ic * 3 + 2, daftar_f_ambil(acc, ic * 3 + 2) + nz);
+            i = i + 1;
+        }
+        i = 0;
+        selama (i < nv) {
+            nx = daftar_f_ambil(MESH_N, i * 3);
+            ny = daftar_f_ambil(MESH_N, i * 3 + 1);
+            nz = daftar_f_ambil(MESH_N, i * 3 + 2);
+            jika (nx * nx + ny * ny + nz * nz < 0.25) {
+                gx = daftar_f_ambil(acc, i * 3);
+                gy = daftar_f_ambil(acc, i * 3 + 1);
+                gz = daftar_f_ambil(acc, i * 3 + 2);
+                gl = akar(gx * gx + gy * gy + gz * gz);
+                jika (gl > 1.0e-15) {
+                    nx = gx / gl; ny = gy / gl; nz = gz / gl;
+                } selain {
+                    nx = 0.0; ny = 0.0; nz = 1.0;
+                }
+                daftar_f_ubah(MESH_N, i * 3, nx);
+                daftar_f_ubah(MESH_N, i * 3 + 1, ny);
+                daftar_f_ubah(MESH_N, i * 3 + 2, nz);
+            }
+            i = i + 1;
+        }
+    }
+    daftar_f_bebas(acc);
+    kembali 0;
+}
+
 # ---------- Ketebalan dinding minimum (aproksimasi via SDF) ----------
 # Untuk titik sampel di permukaan, berjalan ke dalam sepanjang -gradien SDF
 # sampai field kembali >= 0. Galat: (a) jarak langkah dt, (b) gradien beda
@@ -913,6 +1068,7 @@ publik fungsi ff_mesh_bangun(root: int, resolusi: int) -> int {
         ff_mesh_cek_tutup();
     }
     ff_mesh_metrik();
+    ff_mesh_hitung_normal(root);
     jika (M_TERTUTUP == 0) {
         M_STATUS = 6;
         kembali 6;

@@ -48,17 +48,22 @@ platform, ambang tetap berlaku (uji yang menentukan lulus/gagal).
   `W_DINDING_TIPIS` (lihat `docs/KETEBALAN.md`). Contoh `examples/botol.alir`
   memakai dinding 5 mm + ulir 2.2 mm agar konvergen di 64^3 dan 128^3.
 
-## Konvergensi contoh botol (setelah perbaikan)
+## Konvergensi contoh botol (Fase 8: profil putar + ulir helikal + busur)
 
 | Resolusi | `h` (mm) | Volume (mm3) | Tebal min (mm) | `peringatan` |
-|---|---:|---:|---:|---|
-| 64^3 | 3.1869 | 200.773,4 | 4.021 | `[]` |
-| 128^3 | 1.5483 | 201.609,4 | 4.196 | `[]` |
+|---|---:|---:|---:|---:|
+| 32^3 | 6.7352 | 81.750,8 | 2.629 | `W_DINDING_TIPIS` (`resolusi_saran=103`) |
+| 64^3 | 3.1869 | 191.471,8 | 3.334 | `[]` |
+| 96^3 | 2.0844 | 192.392,7 | 4.781 | `[]` |
+| 128^3 | 1.5483 | 192.303,3 | 4.528 | `[]` |
 
-Selisih volume relatif 64^3 vs 128^3 = **0,41%** (ambang uji e2e ≤ 2,5%).
-Sebelum perbaikan, botol berdinding 2.5 mm menghasilkan 48.438,7 mm³ (64^3)
-vs 104.701,9 mm³ (128^3) — belum konvergen dan sekarang akan memicu
-`W_DINDING_TIPIS` pada kedua resolusi tersebut karena `tebal_min < h`.
+Selisih volume relatif 64^3 vs 128^3 = **0,43%** (ambang uji e2e ≤ 2,5%).
+Pada 32^3 fitur ulir/pegangan lebih tipis dari sel grid sehingga volume belum
+konvergen dan `periksa` gagal kode 6 dengan peringatan yang konsisten.
+Sebelum Fase 8, botol memakai silinder+kerucut dan dua cincin torus (64^3:
+200.773,4 mm³, 128^3: 201.609,4 mm³, selisih 0,41%); angka lama tidak berlaku
+lagi untuk geometri baru. Dinding bahu kini di-offset tegak lurus 5 mm agar
+tidak ada bagian dinding yang lebih tipis dari sel pada 64^3.
 
 - Rumus toleransi dan ambang peringatan bukan batas matematis ketat; keduanya
   gerbang regresi agar perubahan masa depan tidak diam-diam merusak akurasi.

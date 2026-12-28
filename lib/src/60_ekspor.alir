@@ -162,13 +162,17 @@ publik fungsi ff_ekspor_obj(path: teks) -> int {
     state pb: perakit = pb_baru();
     state nv: int = daftar_f_panjang(MESH_V) / 3;
     state nt: int = daftar_panjang(MESH_F) / 3;
+    state nn: int = daftar_f_panjang(MESH_N) / 3;
     state i: int = 0;
     state a: int = 0;
     state b: int = 0;
     state c: int = 0;
+    state nx: float = 0.0;
+    state ny: float = 0.0;
+    state nz: float = 0.0;
     state hasil: int = 0;
 
-    pb_tambah_teks(pb, "# Flowform 0.2.0 OBJ (mm, Z-atas)\no mesh\n");
+    pb_tambah_teks(pb, "# Flowform 0.2.0 OBJ (mm, Z-atas, vn = gradien SDF)\no mesh\n");
     i = 0;
     selama (i < nv) {
         pb_tambah_teks(pb, "v ");
@@ -179,14 +183,30 @@ publik fungsi ff_ekspor_obj(path: teks) -> int {
         i = i + 1;
     }
     i = 0;
+    selama (i < nv) {
+        jika (i < nn) {
+            nx = daftar_f_ambil(MESH_N, i * 3);
+            ny = daftar_f_ambil(MESH_N, i * 3 + 1);
+            nz = daftar_f_ambil(MESH_N, i * 3 + 2);
+        } selain {
+            nx = 0.0; ny = 0.0; nz = 1.0;
+        }
+        pb_tambah_teks(pb, "vn ");
+        ex_angka(pb, nx); pb_tambah_byte(pb, 32);
+        ex_angka(pb, ny); pb_tambah_byte(pb, 32);
+        ex_angka(pb, nz);
+        pb_tambah_byte(pb, 10);
+        i = i + 1;
+    }
+    i = 0;
     selama (i < nt) {
         a = daftar_ambil(MESH_F, i * 3) + 1;
         b = daftar_ambil(MESH_F, i * 3 + 1) + 1;
         c = daftar_ambil(MESH_F, i * 3 + 2) + 1;
         pb_tambah_teks(pb, "f ");
-        pb_tambah_int(pb, a); pb_tambah_byte(pb, 32);
-        pb_tambah_int(pb, b); pb_tambah_byte(pb, 32);
-        pb_tambah_int(pb, c);
+        pb_tambah_int(pb, a); pb_tambah_teks(pb, "//"); pb_tambah_int(pb, a); pb_tambah_byte(pb, 32);
+        pb_tambah_int(pb, b); pb_tambah_teks(pb, "//"); pb_tambah_int(pb, b); pb_tambah_byte(pb, 32);
+        pb_tambah_int(pb, c); pb_tambah_teks(pb, "//"); pb_tambah_int(pb, c);
         pb_tambah_byte(pb, 10);
         i = i + 1;
     }
@@ -195,10 +215,11 @@ publik fungsi ff_ekspor_obj(path: teks) -> int {
     kembali hasil;
 }
 
-# GLB 2.0: POSITION float32 (meter, Y-atas) + indices uint32.
+# GLB 2.0: POSITION + NORMAL float32 (meter, Y-atas) + indices uint32.
 publik fungsi ff_ekspor_glb(path: teks) -> int {
     state nv: int = daftar_f_panjang(MESH_V) / 3;
     state nt: int = daftar_panjang(MESH_F) / 3;
+    state nn: int = daftar_f_panjang(MESH_N) / 3;
     state bin: perakit = pb_baru();
     state js: perakit = pb_baru();
     state out: perakit = pb_baru();
@@ -206,6 +227,9 @@ publik fungsi ff_ekspor_glb(path: teks) -> int {
     state gx: float = 0.0;
     state gy: float = 0.0;
     state gz: float = 0.0;
+    state gnx: float = 0.0;
+    state gny: float = 0.0;
+    state gnz: float = 0.0;
     state fv: float = 0.0;
     state mnx: float = 0.0;
     state mny: float = 0.0;
@@ -240,6 +264,21 @@ publik fungsi ff_ekspor_glb(path: teks) -> int {
         ex_f32(bin, gz);
         i = i + 1;
     }
+    # Normal (meter, Y-atas) menyusul setelah posisi.
+    i = 0;
+    selama (i < nv) {
+        jika (i < nn) {
+            gnx = daftar_f_ambil(MESH_N, i * 3);
+            gny = daftar_f_ambil(MESH_N, i * 3 + 2);
+            gnz = 0.0 - daftar_f_ambil(MESH_N, i * 3 + 1);
+        } selain {
+            gnx = 0.0; gny = 1.0; gnz = 0.0;
+        }
+        ex_f32(bin, gnx);
+        ex_f32(bin, gny);
+        ex_f32(bin, gnz);
+        i = i + 1;
+    }
     idx_bytes = nt * 3 * 4;
     i = 0;
     selama (i < nt * 3) {
@@ -265,8 +304,9 @@ publik fungsi ff_ekspor_glb(path: teks) -> int {
     json_pb_kunci(js, "meshes"); json_pb_array_awal(js);
     json_pb_objek_awal(js); json_pb_kunci(js, "primitives"); json_pb_array_awal(js);
     json_pb_objek_awal(js); json_pb_kunci(js, "attributes"); json_pb_objek_awal(js);
-    json_pb_kunci(js, "POSITION"); json_pb_int(js, 0); json_pb_objek_tutup(js); json_pb_koma(js);
-    json_pb_kunci(js, "indices"); json_pb_int(js, 1); json_pb_koma(js);
+    json_pb_kunci(js, "POSITION"); json_pb_int(js, 0); json_pb_koma(js);
+    json_pb_kunci(js, "NORMAL"); json_pb_int(js, 1); json_pb_objek_tutup(js); json_pb_koma(js);
+    json_pb_kunci(js, "indices"); json_pb_int(js, 2); json_pb_koma(js);
     json_pb_kunci(js, "mode"); json_pb_int(js, 4);
     json_pb_objek_tutup(js); json_pb_array_tutup(js); json_pb_objek_tutup(js);
     json_pb_array_tutup(js); json_pb_koma(js);
@@ -283,6 +323,12 @@ publik fungsi ff_ekspor_glb(path: teks) -> int {
     json_pb_objek_awal(js);
     json_pb_kunci(js, "buffer"); json_pb_int(js, 0); json_pb_koma(js);
     json_pb_kunci(js, "byteOffset"); json_pb_int(js, nv * 12); json_pb_koma(js);
+    json_pb_kunci(js, "byteLength"); json_pb_int(js, nv * 12); json_pb_koma(js);
+    json_pb_kunci(js, "target"); json_pb_int(js, 34962);
+    json_pb_objek_tutup(js); json_pb_koma(js);
+    json_pb_objek_awal(js);
+    json_pb_kunci(js, "buffer"); json_pb_int(js, 0); json_pb_koma(js);
+    json_pb_kunci(js, "byteOffset"); json_pb_int(js, nv * 24); json_pb_koma(js);
     json_pb_kunci(js, "byteLength"); json_pb_int(js, idx_bytes); json_pb_koma(js);
     json_pb_kunci(js, "target"); json_pb_int(js, 34963);
     json_pb_objek_tutup(js);
@@ -302,6 +348,12 @@ publik fungsi ff_ekspor_glb(path: teks) -> int {
     json_pb_objek_tutup(js); json_pb_koma(js);
     json_pb_objek_awal(js);
     json_pb_kunci(js, "bufferView"); json_pb_int(js, 1); json_pb_koma(js);
+    json_pb_kunci(js, "componentType"); json_pb_int(js, 5126); json_pb_koma(js);
+    json_pb_kunci(js, "count"); json_pb_int(js, nv); json_pb_koma(js);
+    json_pb_kunci(js, "type"); json_pb_teks(js, "VEC3");
+    json_pb_objek_tutup(js); json_pb_koma(js);
+    json_pb_objek_awal(js);
+    json_pb_kunci(js, "bufferView"); json_pb_int(js, 2); json_pb_koma(js);
     json_pb_kunci(js, "componentType"); json_pb_int(js, 5125); json_pb_koma(js);
     json_pb_kunci(js, "count"); json_pb_int(js, nt * 3); json_pb_koma(js);
     json_pb_kunci(js, "type"); json_pb_teks(js, "SCALAR");

@@ -9,11 +9,26 @@
 # daftar-struct Alir 3.8 mudah (ADR 0001/0002).
 # Satuan kanonik: mm.
 
-publik state NODE_I: daftar_int = daftar_baru();
-publik state NODE_F: daftar_float = daftar_f_baru();
+# Array tetap (bukan daftar handle) agar evaluasi SDF di dalam grid cepat.
+publik state FF_NODE_MAKS: int = 16384;
+publik state FF_PROFIL_MAKS: int = 8192;
+publik state GEOM_JUMLAH: int = 0;
+publik state NODE_I: int[81920];
+publik state NODE_F: float[327680];
+# Segmen profil 2D (r,z) untuk simpul revolve_profil; offset/count di NODE_I.
+# Data segmen (titik awal, akhir, vektor tepi, 1/|e|^2) dihitung sekali saat
+# simpul dibuat agar evaluasi SDF tidak membagi/menghitung ulang tiap sampel.
+publik state PROF_AX: float[8192];
+publik state PROF_AY: float[8192];
+publik state PROF_BX: float[8192];
+publik state PROF_BY: float[8192];
+publik state PROF_EX: float[8192];
+publik state PROF_EY: float[8192];
+publik state PROF_INV: float[8192];
+publik state PROFIL_N: int = 0;
 
 publik fungsi ff_geom_jumlah() -> int {
-    kembali daftar_panjang(NODE_I) / 5;
+    kembali GEOM_JUMLAH;
 }
 
 publik fungsi ff_geom_atom_jenis() -> int { kembali 1; }
@@ -32,22 +47,25 @@ publik fungsi ff_geom_atom_geser() -> int { kembali 13; }
 publik fungsi ff_geom_atom_putar() -> int { kembali 14; }
 publik fungsi ff_geom_atom_skala() -> int { kembali 15; }
 publik fungsi ff_geom_atom_ulang() -> int { kembali 16; }
+publik fungsi ff_geom_atom_revolve() -> int { kembali 17; }
+publik fungsi ff_geom_atom_ulir() -> int { kembali 18; }
+publik fungsi ff_geom_atom_busur() -> int { kembali 19; }
 
 fungsi i_ambil(n: int, slot: int) -> int {
-    kembali daftar_ambil(NODE_I, n * 5 + slot);
+    kembali NODE_I[n * 5 + slot];
 }
 
 fungsi f_ambil(n: int, slot: int) -> float {
-    kembali daftar_f_ambil(NODE_F, n * 20 + slot);
+    kembali NODE_F[n * 20 + slot];
 }
 
 fungsi f_ubah(n: int, slot: int, v: float) -> int {
-    daftar_f_ubah(NODE_F, n * 20 + slot, v);
+    NODE_F[n * 20 + slot] = v;
     kembali 0;
 }
 
 fungsi i_ubah(n: int, slot: int, v: int) -> int {
-    daftar_ubah(NODE_I, n * 5 + slot, v);
+    NODE_I[n * 5 + slot] = v;
     kembali 0;
 }
 
@@ -55,16 +73,17 @@ fungsi i_ubah(n: int, slot: int, v: int) -> int {
 fungsi node_baru(jenis: int) -> int {
     state idx: int = 0;
     state k: int = 0;
-    jika (ff_geom_jumlah() >= 65536) { kembali -1; }
-    idx = ff_geom_jumlah();
-    daftar_dorong(NODE_I, jenis);
-    daftar_dorong(NODE_I, -1);
-    daftar_dorong(NODE_I, -1);
-    daftar_dorong(NODE_I, -1);
-    daftar_dorong(NODE_I, -1);
+    jika (GEOM_JUMLAH >= FF_NODE_MAKS) { kembali -1; }
+    idx = GEOM_JUMLAH;
+    GEOM_JUMLAH = idx + 1;
+    NODE_I[idx * 5] = jenis;
+    NODE_I[idx * 5 + 1] = -1;
+    NODE_I[idx * 5 + 2] = -1;
+    NODE_I[idx * 5 + 3] = -1;
+    NODE_I[idx * 5 + 4] = -1;
     k = 0;
     selama (k < 20) {
-        daftar_f_dorong(NODE_F, 0.0);
+        NODE_F[idx * 20 + k] = 0.0;
         k = k + 1;
     }
     kembali idx;
@@ -265,6 +284,137 @@ publik fungsi ff_sdf_torus(cx: float, cy: float, cz: float,
     mn[a] = k_aksial(cx, cy, cz, a) - rr;
     mx[a] = k_aksial(cx, cy, cz, a) + rr;
     batas_set(n, mn[0], mn[1], mn[2], mx[0], mx[1], mx[2]);
+    kembali n;
+}
+
+# Benda putar dari profil 2D tertutup (r,z) di bidang meridian, diputar
+# mengelilingi sumbu Z. Profil dibaca sebagai poligon tertutup (rn, zn) ...
+# jumlah titik >= 3; titik sumbu r=0 diizinkan. Jarak SDF = jarak bertanda
+# ke poligon di bidang (radial,z) — akurat untuk bentuk axisimetris.
+publik fungsi ff_sdf_revolve_profil(profil: daftar_float, jumlah: int) -> int {
+    state n: int = node_baru(17);
+    state i: int = 0;
+    state j: int = 0;
+    state off: int = 0;
+    state vix: float = 0.0;
+    state viy: float = 0.0;
+    state vjx: float = 0.0;
+    state vjy: float = 0.0;
+    state ex: float = 0.0;
+    state ey: float = 0.0;
+    state den: float = 0.0;
+    state inv: float = 0.0;
+    state rmax: float = 0.0;
+    state zmin: float = 0.0;
+    state zmax: float = 0.0;
+    jika (n < 0) { kembali -1; }
+    jika (jumlah < 3 || jumlah > 256) { kembali -1; }
+    jika (daftar_f_panjang(profil) < jumlah * 2) { kembali -1; }
+    off = PROFIL_N;
+    jika (off + jumlah > FF_PROFIL_MAKS) { kembali -1; }
+    i = 0;
+    selama (i < jumlah) {
+        j = i - 1;
+        jika (j < 0) { j = jumlah - 1; }
+        vix = mutlak(daftar_f_ambil(profil, i * 2));
+        viy = daftar_f_ambil(profil, i * 2 + 1);
+        vjx = mutlak(daftar_f_ambil(profil, j * 2));
+        vjy = daftar_f_ambil(profil, j * 2 + 1);
+        ex = vjx - vix;
+        ey = vjy - viy;
+        den = ex * ex + ey * ey;
+        inv = 0.0;
+        jika (den > 1.0e-18) { inv = 1.0 / den; }
+        PROF_AX[off + i] = vix; PROF_AY[off + i] = viy;
+        PROF_BX[off + i] = vjx; PROF_BY[off + i] = vjy;
+        PROF_EX[off + i] = ex; PROF_EY[off + i] = ey;
+        PROF_INV[off + i] = inv;
+        jika (i == 0 || vix > rmax) { rmax = vix; }
+        jika (i == 0 || viy < zmin) { zmin = viy; }
+        jika (i == 0 || viy > zmax) { zmax = viy; }
+        i = i + 1;
+    }
+    PROFIL_N = off + jumlah;
+    i_ubah(n, 1, off);
+    i_ubah(n, 2, jumlah);
+    batas_set(n, 0.0 - rmax, 0.0 - rmax, zmin, rmax, rmax, zmax);
+    kembali n;
+}
+
+# Ulir helikal pada leher (sumbu Z) dalam rentang z_mulai..z_akhir.
+# pitch = jarak antar-putaran; kedalaman = tonjolan radial dari r; tebal = lebar
+# aksial pita ulir. Bukan cincin torus: pita mengikuti fase heliks atan2(y,x).
+publik fungsi ff_sdf_ulir(cx: float, cy: float, z_mulai: float, z_akhir: float,
+                          r: float, pitch: float, kedalaman: float, tebal: float) -> int {
+    state n: int = node_baru(18);
+    state rr: float = mutlak(r);
+    state p: float = mutlak(pitch);
+    state kd: float = mutlak(kedalaman);
+    state tb: float = mutlak(tebal);
+    state z0: float = z_mulai;
+    state z1: float = z_akhir;
+    state ex: float = 0.0;
+    state tmp: float = 0.0;
+    state rt: float = 0.0;
+    state rc: float = 0.0;
+    state pp: float = 0.0;
+    state sk: float = 0.0;
+    state cap: float = 0.0;
+    jika (n < 0) { kembali -1; }
+    jika (rr <= 1.0e-6 || p <= 1.0e-6 || kd <= 1.0e-6 || tb <= 1.0e-6) { kembali -1; }
+    jika (z1 < z0) { tmp = z0; z0 = z1; z1 = tmp; }
+    # Tabung helikal bulat: jari-jari penampang rt, pusat di rc agar tonjolan
+    # radial luar = kd; rt diperbesar bila perlu agar menempel ke leher.
+    rt = tb * 0.5;
+    jika (rt < kd * 0.6) { rt = kd * 0.6; }
+    rc = rr + kd - rt;
+    pp = p / 6.28318530717958647692;
+    sk = rc / akar(rc * rc + pp * pp);
+    f_ubah(n, 0, cx); f_ubah(n, 1, cy);
+    f_ubah(n, 2, z0); f_ubah(n, 3, z1);
+    f_ubah(n, 4, rr); f_ubah(n, 5, p);
+    f_ubah(n, 6, kd); f_ubah(n, 7, tb);
+    cap = p * 0.35;
+    jika (cap > (z1 - z0) * 0.2) { cap = (z1 - z0) * 0.2; }
+    jika (cap < 1.0e-3) { cap = 1.0e-3; }
+    f_ubah(n, 8, rc); f_ubah(n, 9, rt); f_ubah(n, 10, sk);
+    f_ubah(n, 11, cap);
+    ex = rr + kd + 1.0;
+    batas_set(n, cx - ex, cy - ex, z0 - 0.5, cx + ex, cy + ex, z1 + 0.5);
+    kembali n;
+}
+
+# Busur torus parsial (pegangan): cincin jari-jari R, tabung r, pada bidang
+# tegak lurus sumbu (0=x,1=y,2=z), dari sudut_mulai..sudut_akhir derajat.
+# Ujung busur dibulatkan (sphere cap) sehingga aman disatukan ke badan.
+publik fungsi ff_sdf_busur(cx: float, cy: float, cz: float, R: float, r: float,
+                           sumbu: int, sudut_mulai: float, sudut_akhir: float) -> int {
+    state n: int = node_baru(19);
+    state RR: float = mutlak(R);
+    state rr: float = mutlak(r);
+    state ex: float = RR + rr;
+    state a: int = sumbu;
+    state a0: float = sudut_mulai * 3.14159265358979323846 / 180.0;
+    state a1: float = sudut_akhir * 3.14159265358979323846 / 180.0;
+    state tmp: float = 0.0;
+    state mnx: float = 0.0;
+    state mny: float = 0.0;
+    state mnz: float = 0.0;
+    state mxx: float = 0.0;
+    state mxy: float = 0.0;
+    state mxz: float = 0.0;
+    jika (n < 0) { kembali -1; }
+    jika (a < 0 || a > 2) { a = 2; }
+    jika (a1 < a0) { tmp = a0; a0 = a1; a1 = tmp; }
+    f_ubah(n, 0, cx); f_ubah(n, 1, cy); f_ubah(n, 2, cz);
+    f_ubah(n, 3, RR); f_ubah(n, 4, rr); f_ubah(n, 5, ke_float(a));
+    f_ubah(n, 6, a0); f_ubah(n, 7, a1);
+    mnx = cx - ex; mny = cy - ex; mnz = cz - ex;
+    mxx = cx + ex; mxy = cy + ex; mxz = cz + ex;
+    jika (a == 0) { mnx = cx - rr; mxx = cx + rr; }
+    selain jika (a == 1) { mny = cy - rr; mxy = cy + rr; }
+    selain { mnz = cz - rr; mxz = cz + rr; }
+    batas_set(n, mnx, mny, mnz, mxx, mxy, mxz);
     kembali n;
 }
 
@@ -537,6 +687,65 @@ publik fungsi ff_sdf_ulang(a: int, ox: float, oy: float, oz: float,
 }
 
 # ---------- Evaluasi SDF ----------
+fungsi geo_sd_poligon2(off: int, n: int, px: float, py: float) -> float {
+    state d: float = 1.0e30;
+    state s: float = 1.0;
+    state i: int = 0;
+    state vix: float = 0.0;
+    state viy: float = 0.0;
+    state vjy: float = 0.0;
+    state ex: float = 0.0;
+    state ey: float = 0.0;
+    state wx: float = 0.0;
+    state wy: float = 0.0;
+    state t: float = 0.0;
+    state bx: float = 0.0;
+    state by: float = 0.0;
+    state ds: float = 0.0;
+    state c1: int = 0;
+    state c2: int = 0;
+    state c3: int = 0;
+    selama (i < n) {
+        vix = PROF_AX[off + i];
+        viy = PROF_AY[off + i];
+        vjy = PROF_BY[off + i];
+        ex = PROF_EX[off + i];
+        ey = PROF_EY[off + i];
+        wx = px - vix;
+        wy = py - viy;
+        t = (wx * ex + wy * ey) * PROF_INV[off + i];
+        jika (t < 0.0) { t = 0.0; }
+        jika (t > 1.0) { t = 1.0; }
+        bx = wx - ex * t;
+        by = wy - ey * t;
+        ds = bx * bx + by * by;
+        jika (ds < d) { d = ds; }
+        c1 = 0; jika (py >= viy) { c1 = 1; }
+        c2 = 0; jika (py < vjy) { c2 = 1; }
+        c3 = 0; jika (ex * wy > ey * wx) { c3 = 1; }
+        jika ((c1 == 1 && c2 == 1 && c3 == 1) || (c1 == 0 && c2 == 0 && c3 == 0)) {
+            s = 0.0 - s;
+        }
+        i = i + 1;
+    }
+    kembali s * akar(d);
+}
+
+# Jarak ke kotak pembatas simpul (batas bawah jarak ke bentuk; 0 bila di dalam).
+fungsi geo_jarak_kotak(n: int, x: float, y: float, z: float) -> float {
+    state dx: float = 0.0;
+    state dy: float = 0.0;
+    state dz: float = 0.0;
+    state v: float = 0.0;
+    jika (n < 0 || n >= ff_geom_jumlah()) { kembali 0.0; }
+    v = f_ambil(n, 12); jika (x < v) { dx = v - x; }
+    v = f_ambil(n, 15); jika (x > v) { dx = x - v; }
+    v = f_ambil(n, 13); jika (y < v) { dy = v - y; }
+    v = f_ambil(n, 16); jika (y > v) { dy = y - v; }
+    v = f_ambil(n, 14); jika (z < v) { dz = v - z; }
+    v = f_ambil(n, 17); jika (z > v) { dz = z - v; }
+    kembali panjang3(dx, dy, dz);
+}
 
 fungsi bulat_terdekat(t: float) -> int {
     jika (t >= 0.0) { kembali ke_int(lantai(t + 0.5)); }
@@ -585,6 +794,8 @@ publik fungsi ff_sdf_nilai(n: int, x: float, y: float, z: float) -> float {
     state sn: float = 0.0;
     state rr: float = 0.0;
     state kk: float = 0.0;
+    state kd: float = 0.0;
+    state tb: float = 0.0;
 
     jika (n < 0 || n >= ff_geom_jumlah()) { kembali 1.0e30; }
     jenis = i_ambil(n, 0);
@@ -674,16 +885,19 @@ publik fungsi ff_sdf_nilai(n: int, x: float, y: float, z: float) -> float {
     }
 
     jika (jenis == 7) {
-        # gabung
+        # gabung: pangkas anak yang kotak pembatasnya lebih jauh dari nilai anak pertama
         a = ff_sdf_nilai(i_ambil(n, 1), x, y, z);
+        jika (geo_jarak_kotak(i_ambil(n, 2), x, y, z) > a) { kembali a; }
         b = ff_sdf_nilai(i_ambil(n, 2), x, y, z);
         jika (a < b) { kembali a; }
         kembali b;
     }
 
     jika (jenis == 8) {
-        # kurang: a - b
+        # kurang: max(a, -b); pangkas b bila titik di luar kotak b dan a >= -jarak
         a = ff_sdf_nilai(i_ambil(n, 1), x, y, z);
+        r = geo_jarak_kotak(i_ambil(n, 2), x, y, z);
+        jika (r > 0.0 && a >= 0.0 - r) { kembali a; }
         b = ff_sdf_nilai(i_ambil(n, 2), x, y, z);
         b = 0.0 - b;
         jika (a > b) { kembali a; }
@@ -701,12 +915,15 @@ publik fungsi ff_sdf_nilai(n: int, x: float, y: float, z: float) -> float {
     jika (jenis == 10) {
         # gabung halus (polynomial smin)
         a = ff_sdf_nilai(i_ambil(n, 1), x, y, z);
-        b = ff_sdf_nilai(i_ambil(n, 2), x, y, z);
         kk = f_ambil(n, 0);
         jika (kk <= 0.0) {
+            jika (geo_jarak_kotak(i_ambil(n, 2), x, y, z) > a) { kembali a; }
+            b = ff_sdf_nilai(i_ambil(n, 2), x, y, z);
             jika (a < b) { kembali a; }
             kembali b;
         }
+        jika (geo_jarak_kotak(i_ambil(n, 2), x, y, z) > a + kk) { kembali a; }
+        b = ff_sdf_nilai(i_ambil(n, 2), x, y, z);
         h = jepit(0.5 + 0.5 * (b - a) / kk, 0.0, 1.0);
         kembali b * (1.0 - h) + a * h - kk * h * (1.0 - h);
     }
@@ -782,6 +999,78 @@ publik fungsi ff_sdf_nilai(n: int, x: float, y: float, z: float) -> float {
         qy = y - (f_ambil(n, 4) + ke_float(iy) * sy);
         qz = z - (f_ambil(n, 5) + ke_float(iz) * sz);
         kembali ff_sdf_nilai(i_ambil(n, 1), qx, qy, qz);
+    }
+
+    jika (jenis == 17) {
+        # benda putar profil (r,z) keliling sumbu Z
+        rad = panjang3(x, y, 0.0);
+        kembali geo_sd_poligon2(i_ambil(n, 1), i_ambil(n, 2), rad, z);
+    }
+
+    jika (jenis == 18) {
+        # ulir helikal sumbu Z: tabung bulat mengikuti kurva heliks, mengecil
+        # halus (taper) di kedua ujung agar menyatu ke leher tanpa bibir tajam.
+        qx = x - f_ambil(n, 0);
+        qy = y - f_ambil(n, 1);
+        rad = panjang3(qx, qy, 0.0);
+        a = f_ambil(n, 2);
+        b = f_ambil(n, 3);
+        kk = f_ambil(n, 5);
+        rr = f_ambil(n, 8);   # jari-jari pusat heliks
+        kd = f_ambil(n, 9);   # jari-jari tabung
+        tb = f_ambil(n, 10);  # faktor miring heliks
+        t = atan2(qy, qx);
+        w = (z - a) - kk * t / 6.28318530717958647692;
+        w = w - kk * lantai(w / kk + 0.5);
+        e = z - a;
+        jika (e < 0.0) { e = 0.0; }
+        f = b - z;
+        jika (f < 0.0) { f = 0.0; }
+        jika (f < e) { e = f; }
+        u = e / f_ambil(n, 11);
+        jika (u > 1.0) { u = 1.0; }
+        u = u * u * (3.0 - 2.0 * u);
+        r = f_ambil(n, 4);
+        v = r + (rr - r) * u;
+        r = kd * u;
+        d = rad - v;
+        e = w * tb;
+        kembali akar(d * d + e * e) - r;
+    }
+
+    jika (jenis == 19) {
+        # busur torus parsial (pegangan)
+        ax = ke_int(f_ambil(n, 5));
+        qx = x - f_ambil(n, 0); qy = y - f_ambil(n, 1); qz = z - f_ambil(n, 2);
+        w = k_aksial(qx, qy, qz, ax);
+        u = k_rad1(qx, qy, qz, ax);
+        v = k_rad2(qx, qy, qz, ax);
+        rr = f_ambil(n, 3);
+        kd = f_ambil(n, 4);
+        a = f_ambil(n, 6);
+        b = f_ambil(n, 7);
+        rad = panjang3(u, v, 0.0);
+        t = atan2(v, u);
+        jika (b - a >= 6.28318530717958647692 - 1.0e-12) {
+            ex = rad - rr;
+            kembali panjang3(ex, w, 0.0) - kd;
+        }
+        jika (t < a) { t = t + 6.28318530717958647692; }
+        jika (t >= a && t <= b) {
+            ex = rad - rr;
+            kembali panjang3(ex, w, 0.0) - kd;
+        }
+        # Di luar busur: jarak ke ujung busur terdekat (dengan tutup bola).
+        cs = cos(a); sn = sin(a);
+        ex = u - rr * cs;
+        ey = v - rr * sn;
+        c = panjang3(ex, ey, w) - kd;
+        cs = cos(b); sn = sin(b);
+        ex = u - rr * cs;
+        ey = v - rr * sn;
+        d = panjang3(ex, ey, w) - kd;
+        jika (d < c) { kembali d; }
+        kembali c;
     }
 
     kembali 1.0e30;

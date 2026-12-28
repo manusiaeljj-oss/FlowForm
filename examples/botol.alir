@@ -1,6 +1,7 @@
-# examples/botol.alir — botol PET berdinding tebal, leher berulir sederhana,
-# pegangan. Dinding 5 mm dipilih agar contoh konvergen antara 64^3 dan 128^3
-# (sel ~3.2 mm di 64^3; dinding < 1 sel memicu W_DINDING_TIPIS).
+# examples/botol.alir — botol PET berdinding tebal dengan profil putar mulus
+# (badan–bahu S-curve–leher), ulir helikal di leher, dan pegangan busur parsial
+# yang menempel ke badan. Dinding 5 mm dipilih agar contoh konvergen antara
+# 64^3 dan 128^3 (sel ~3.2 mm di 64^3; dinding < 1 sel memicu W_DINDING_TIPIS).
 # Satuan mm; Z ke atas, dasar botol di z = 0.
 # Jalankan: flowform ukur examples/botol.alir --resolusi 64
 #           flowform bangun examples/botol.alir --resolusi 128 --keluar out/
@@ -27,43 +28,112 @@ state tebal_ulir: float = 2.2;
 
 ff_bahan("PET");
 
-# --- Geometri luar ---
+# Profil 2D (r,z) benda putar tertutup untuk badan–bahu–leher luar.
+# Bahu memakai kurva halus smoothstep (S-curve), bukan sambungan silinder+kerucut.
+fungsi profil_luar(r_badan: float, h_badan: float, r_leher: float,
+                   h_bahu: float, z_puncak: float) -> daftar_float {
+    state p: daftar_float = daftar_f_baru();
+    state i: int = 0;
+    state n: int = 10;
+    state t: float = 0.0;
+    state s: float = 0.0;
+    state r: float = 0.0;
+    state z: float = 0.0;
+    daftar_f_dorong(p, 0.0); daftar_f_dorong(p, 0.0);
+    daftar_f_dorong(p, r_badan); daftar_f_dorong(p, 0.0);
+    daftar_f_dorong(p, r_badan); daftar_f_dorong(p, h_badan);
+    i = 1;
+    selama (i <= n) {
+        t = ke_float(i) / ke_float(n);
+        s = t * t * (3.0 - 2.0 * t);
+        r = r_badan + (r_leher - r_badan) * s;
+        z = h_badan + h_bahu * t;
+        daftar_f_dorong(p, r); daftar_f_dorong(p, z);
+        i = i + 1;
+    }
+    daftar_f_dorong(p, r_leher); daftar_f_dorong(p, z_puncak);
+    daftar_f_dorong(p, 0.0); daftar_f_dorong(p, z_puncak);
+    kembali p;
+}
+
+# Profil 2D (r,z) rongga dalam: offset tegak lurus ke dalam sebesar tebal
+# dari profil luar, sehingga ketebalan dinding tetap tebal di bahu miring.
+# Leher sengaja melewati puncak agar mulut terbuka.
+fungsi profil_dalam(r_badan: float, h_badan: float, r_leher: float,
+                    h_bahu: float, tebal: float, z_puncak: float) -> daftar_float {
+    state p: daftar_float = daftar_f_baru();
+    state i: int = 0;
+    state n: int = 10;
+    state t: float = 0.0;
+    state s: float = 0.0;
+    state ds: float = 0.0;
+    state r: float = 0.0;
+    state z: float = 0.0;
+    state dr: float = 0.0;
+    state dz: float = 0.0;
+    state L: float = 0.0;
+    state r_in: float = 0.0;
+    state z_in: float = 0.0;
+    daftar_f_dorong(p, 0.0); daftar_f_dorong(p, tebal);
+    daftar_f_dorong(p, r_badan - tebal); daftar_f_dorong(p, tebal);
+    daftar_f_dorong(p, r_badan - tebal); daftar_f_dorong(p, h_badan);
+    i = 1;
+    selama (i <= n) {
+        t = ke_float(i) / ke_float(n);
+        s = t * t * (3.0 - 2.0 * t);
+        ds = 6.0 * t * (1.0 - t);
+        r = r_badan + (r_leher - r_badan) * s;
+        z = h_badan + h_bahu * t;
+        dr = (r_leher - r_badan) * ds;
+        dz = h_bahu;
+        L = akar(dr * dr + dz * dz);
+        r_in = r - tebal * dz / L;
+        z_in = z + tebal * dr / L;
+        daftar_f_dorong(p, r_in); daftar_f_dorong(p, z_in);
+        i = i + 1;
+    }
+    daftar_f_dorong(p, r_leher - tebal); daftar_f_dorong(p, z_puncak + 10.0);
+    daftar_f_dorong(p, 0.0); daftar_f_dorong(p, z_puncak + 10.0);
+    kembali p;
+}
+
+fungsi batas_pegangan(h_badan: float, lebar: float) -> float {
+    state r: float = lebar;
+    jika (r > h_badan * 0.38) { r = h_badan * 0.38; }
+    kembali r;
+}
+
 state z_bahu: float = tinggi_badan + tinggi_bahu;          # 160
 state z_puncak: float = z_bahu + tinggi_leher;             # 185
 
-state badan_luar: int = ff_sdf_silinder(0.0, 0.0, tinggi_badan * 0.5,
-                                        radius_badan, tinggi_badan, 2);
-state bahu_luar: int = ff_sdf_kerucut(0.0, 0.0, tinggi_badan + tinggi_bahu * 0.5,
-                                      radius_badan, radius_leher, tinggi_bahu, 2);
-state leher_luar: int = ff_sdf_silinder(0.0, 0.0, z_bahu + tinggi_leher * 0.5,
-                                        radius_leher, tinggi_leher, 2);
-state ulir_1: int = ff_sdf_torus(0.0, 0.0, z_bahu + tinggi_leher * 0.35,
-                                 radius_leher + tebal_ulir, tebal_ulir, 2);
-state ulir_2: int = ff_sdf_torus(0.0, 0.0, z_bahu + tinggi_leher * 0.70,
-                                 radius_leher + tebal_ulir, tebal_ulir, 2);
-# Pegangan: cincin di bidang XZ (sumbu Y) yang menyatu dengan dinding botol.
-state pegangan: int = ff_sdf_torus(radius_badan + lebar_pegangan * 0.8, 0.0,
-                                   tinggi_badan * 0.66,
-                                   lebar_pegangan, tebal_pegangan, 1);
+# --- Geometri luar: benda putar profil + ulir helikal + pegangan busur parsial ---
+state p_luar: daftar_float = profil_luar(radius_badan, tinggi_badan,
+                                         radius_leher, tinggi_bahu, z_puncak);
+state n_luar: int = daftar_f_panjang(p_luar) / 2;
+state luar_profil: int = ff_sdf_revolve_profil(p_luar, n_luar);
 
-state luar_1: int = ff_sdf_gabung(badan_luar, bahu_luar);
-state luar_2: int = ff_sdf_gabung(luar_1, leher_luar);
-state luar_3: int = ff_sdf_gabung(luar_2, ulir_1);
-state luar_4: int = ff_sdf_gabung(luar_3, ulir_2);
-state luar: int = ff_sdf_gabung(luar_4, pegangan);
+state z_ulir_0: float = z_bahu + tinggi_leher * 0.10;
+state z_ulir_1: float = z_puncak - tinggi_leher * 0.10;
+state ulir: int = ff_sdf_ulir(0.0, 0.0, z_ulir_0, z_ulir_1,
+                              radius_leher, tebal_ulir * 4.2,
+                              tebal_ulir * 1.5, tebal_ulir * 2.2);
+
+# Pegangan: busur setengah lingkaran di bidang XZ (sumbu Y) pada sisi +X;
+# kedua ujung busur berada di permukaan badan sehingga menyatu tanpa lubang.
+state pegangan_R: float = batas_pegangan(tinggi_badan, lebar_pegangan);
+state pegangan: int = ff_sdf_busur(radius_badan, 0.0, tinggi_badan * 0.5,
+                                   pegangan_R, tebal_pegangan * 0.5,
+                                   1, 0.0 - 90.0, 90.0);
+
+state luar_1: int = ff_sdf_gabung(luar_profil, ulir);
+state luar: int = ff_sdf_gabung(luar_1, pegangan);
 
 # --- Rongga dalam (dikurangi dari luar; leher terbuka di atas) ---
-state r_dalam: float = radius_badan - tebal_dinding;
-state rl_dalam: float = radius_leher - tebal_dinding;
-state badan_dalam: int = ff_sdf_silinder(0.0, 0.0, (tinggi_badan + tebal_dinding) * 0.5,
-                                         r_dalam, tinggi_badan - tebal_dinding, 2);
-state bahu_dalam: int = ff_sdf_kerucut(0.0, 0.0, tinggi_badan + tinggi_bahu * 0.5,
-                                       r_dalam, rl_dalam, tinggi_bahu, 2);
-# Leher dalam sengaja diperpanjang melewati puncak agar mulut botol terbuka.
-state leher_dalam: int = ff_sdf_silinder(0.0, 0.0, z_bahu + tinggi_leher * 0.5 + 5.0,
-                                         rl_dalam, tinggi_leher + 10.0, 2);
-state dalam_1: int = ff_sdf_gabung(badan_dalam, bahu_dalam);
-state dalam: int = ff_sdf_gabung(dalam_1, leher_dalam);
+state p_dalam: daftar_float = profil_dalam(radius_badan, tinggi_badan,
+                                           radius_leher, tinggi_bahu,
+                                           tebal_dinding, z_puncak);
+state n_dalam: int = daftar_f_panjang(p_dalam) / 2;
+state dalam: int = ff_sdf_revolve_profil(p_dalam, n_dalam);
 
 state akar: int = ff_sdf_kurang(luar, dalam);
 
