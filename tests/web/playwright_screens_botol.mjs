@@ -62,12 +62,25 @@ try {
   const hasil = [];
   for (const res of [64, 96, 128]) {
     if (res !== 64) {
+      await page.waitForFunction(() => window.__flowform && window.__flowform.state && window.__flowform.state.sibuk === false, null, { timeout: 60000 });
       const volLama = await page.evaluate(() => document.body.dataset.volumeMm3);
       await page.selectOption('#resolusi', String(res));
-      await page.waitForFunction(({ r, v }) => {
-        const b = document.body.dataset;
-        return b.sibuk === '0' && b.resolusi === String(r) && b.volumeMm3 && b.volumeMm3 !== v;
-      }, { r: res, v: volLama }, { timeout: 300000 });
+      try {
+        await page.waitForFunction(({ r, v }) => {
+          const b = document.body.dataset;
+          return b.sibuk === '0' && b.resolusi === String(r) && b.volumeMm3 && b.volumeMm3 !== v;
+        }, { r: res, v: volLama }, { timeout: 120000 });
+      } catch (e) {
+        const dbg = await page.evaluate(() => ({
+          dataset: { ...document.body.dataset },
+          sibuk: window.__flowform && window.__flowform.state ? window.__flowform.state.sibuk : null,
+          select: document.getElementById('resolusi') ? document.getElementById('resolusi').value : null,
+          toast: document.getElementById('toast-stack') ? document.getElementById('toast-stack').textContent : '',
+          buildInfo: document.getElementById('build-info') ? document.getElementById('build-info').textContent : '',
+        })).catch(() => null);
+        console.error('ui-botol-res: diagnosa', res, JSON.stringify({ dbg, errors }));
+        throw e;
+      }
     }
     const info = await page.evaluate(() => ({
       normalSumber: document.body.dataset.normalSumber || '',
@@ -89,7 +102,7 @@ try {
   await context.close();
   log('SEMUA LULUS');
 } catch (e) {
-  console.error('ui-botol-res: GAGAL:', e && e.stack ? e.stack : e);
+  console.error('ui-botol-res: GAGAL:', e && e.stack ? e.stack : e, 'errors=', JSON.stringify(errors));
   process.exitCode = 1;
 } finally {
   if (browser) await browser.close().catch(() => {});
