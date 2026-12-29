@@ -42,6 +42,7 @@ test-web-browser:
 	@UI_REQUIRE_PLAYWRIGHT=1 node tests/web/playwright_ux_poles.mjs
 	@UI_REQUIRE_PLAYWRIGHT=1 node tests/web/playwright_chat_streaming.mjs
 	@UI_REQUIRE_PLAYWRIGHT=1 node tests/web/playwright_screens_botol.mjs
+	@UI_REQUIRE_PLAYWRIGHT=1 node tests/web/playwright_status_bar.mjs
 
 test-browser: test-web-browser   # alias lama
 
