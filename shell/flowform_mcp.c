@@ -3137,9 +3137,9 @@ static int agen_pasang_hapus(int hapus, int argc, char **argv) {
             char a[PATH_MAX + 64], b[PATH_MAX + 64];
             snprintf(a, sizeof(a), "%s/opencode.jsonc", d);
             snprintf(b, sizeof(b), "%s/opencode.json", d);
-            if (file_ada(a)) snprintf(cfg, sizeof(cfg), "%s", a);
-            else if (file_ada(b)) snprintf(cfg, sizeof(cfg), "%s", b);
-            else snprintf(cfg, sizeof(cfg), "%s", a);
+            if (file_ada(a)) salin_cap(cfg, sizeof(cfg), a);
+            else if (file_ada(b)) salin_cap(cfg, sizeof(cfg), b);
+            else salin_cap(cfg, sizeof(cfg), a);
         } else {
             const char *cd = getenv("CLAUDE_CONFIG_DIR");
             const char *home = getenv("HOME");
