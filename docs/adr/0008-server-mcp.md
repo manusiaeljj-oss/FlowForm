@@ -169,9 +169,16 @@ Rincian ada di `docs/KEAMANAN.md`; ringkas:
   (`$XDG_CONFIG_HOME/opencode` atau `~/.config/opencode`; `$CLAUDE_CONFIG_DIR`
   atau `~/.claude`), status skill Flowform di proyek, dan entri MCP Flowform
   di `opencode.jsonc|opencode.json` / `.mcp.json`.
-- `flowform agen pasang <opencode|claude> [--proyek DIR] [--dry-run] [--ya]`:
-  memanggil `skills/install.sh --proyek DIR --agen=<...>` (atau global? Fase
-  ini proyek saja) lalu mendaftarkan MCP lokal.
+- `flowform agen pasang <opencode|claude> [--proyek DIR] [--global] [--dry-run] [--ya]`:
+  memanggil `skills/install.sh --proyek DIR --agen=<...>` lalu mendaftarkan
+  MCP lokal. Dengan `--global` (Fase 9) hanya konfigurasi tingkat pengguna yang
+  diubah: OpenCode `$XDG_CONFIG_HOME/opencode/opencode.jsonc` (atau
+  `~/.config/opencode/opencode.jsonc`), Claude `~/.claude.json` (atau
+  `$CLAUDE_CONFIG_DIR/.claude.json`); skill proyek tidak diubah, konfirmasi
+  eksplisit tetap wajib (`--ya`), berkas lama dicadangkan ke `.bak.<waktu>`
+  dan penanda `.flowform-global` mencatat cadangan; `agen hapus ... --global`
+  memulihkan berkas persis seperti sebelum `pasang` (menghapus berkas bila
+  sebelumnya tidak ada).
   - **OpenCode** **[S: <https://opencode.ai/docs/mcp-servers/>, dibaca
     2026-12-26]**: konfigurasi proyek `opencode.jsonc`/`opencode.json`;
     V2 memakai objek `mcp.servers.<nama>` (bukan nama langsung di `mcp`);
