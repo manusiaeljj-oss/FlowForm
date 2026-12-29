@@ -56,6 +56,23 @@ antara lain: `E_JALUR`, `E_EKSTENSI`, `E_TULIS_DILARANG`, `modul_tidak_murni`,
 `saran` sebelum mencoba lagi; jangan mengulang panggilan yang sama tanpa
 perubahan.
 
+## Pemilihan jalur: MCP vs CLI
+
+- **Pakai MCP bila tersedia** (`daftar_proyek`, `baca_berkas`, `bangun`,
+  `pratinjau`, `ukur`, `periksa`, `tulis_berkas`, `atur_param`, `ekspor`,
+  dll.): jalur ini aman karena punya sandbox jalur proyek (realpath, tolak
+  symlink keluar), batas waktu/memori, log aktivitas, dan penyaring modul
+  murni untuk `.alir`.
+- **Bila MCP tidak tersedia**, pakai CLI `flowform ... --json`
+  (mis. `flowform bangun ... --json`, `flowform ukur ... --json`,
+  `flowform periksa ... --json`, `flowform pratinjau ... --keluar out/ --json`);
+  baca `flowform --help` atau `flowform <perintah> --help` yang singkat (≤25
+  baris) dan periksa kode keluarnya (0 hanya jika lulus; `periksa` gagal = 6).
+- **Jangan memakai shell bebas untuk mengubah berkas proyek** (redirection
+  `>`, `sed -i`, `cat >`, dsb.). Untuk mengubah `.alir` gunakan
+  `tulis_berkas`/`atur_param` MCP; CLI lewat shell tidak punya sandbox MCP dan
+  haknya sama dengan pengguna shell (lihat `docs/KEAMANAN.md`).
+
 ## Larangan
 
 - Jangan meminta/menulis kunci API atau rahasia ke proyek, argumen, atau log.

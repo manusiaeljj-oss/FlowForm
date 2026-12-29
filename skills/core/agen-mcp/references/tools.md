@@ -20,3 +20,8 @@ gagal. Argumen tidak dikenal ditolak (`additionalProperties:false`).
 
 Contoh argumen: `{"berkas":"examples/botol.alir","resolusi":64}`;
 `{"berkas":"examples/braket.alir","nilai":{"panjang":100.5}}`.
+
+Jalur: pakai MCP ini bila tersedia (sandbox jalur + penyaring modul murni);
+bila MCP tidak tersedia, pakai CLI `flowform <perintah> ... --json` (lihat
+`flowform --help`, ≤25 baris). Jangan memakai shell bebas untuk mengubah
+berkas proyek.

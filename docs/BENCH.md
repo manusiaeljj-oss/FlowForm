@@ -99,6 +99,32 @@ sidecar `mesh.nrm` + `/api/normal`.
   "Pratinjau kasar" dan ekspor memakai resolusi saran; 96^3 & 128^3 bebas
   peringatan.
 
+## Biaya konteks agen: MCP vs CLI
+
+Diukur oleh `scripts/ukur-token-agen.py` pada 2026-12-29 03:56 UTC (mesin pengembangan).
+Perkiraan token = `ceil(karakter/4)`; metode kasar tanpa tokenizer model, lihat catatan batas di bawah.
+
+| Jalur | Komponen | Byte | Karakter | Perkiraan token |
+|---|---|---:|---:|---:|
+| MCP | `tools/list` (11 perangkat: nama+deskripsi+skema) sebelum E2 (main 41a8221) | 6265 | 6265 | 1567 |
+| MCP | `tools/list` (11 perangkat: nama+deskripsi+skema) sesudah E2 | 3673 | 3673 | 919 |
+| CLI | `flowform --help` | 1026 | 1026 | 257 |
+| CLI | `flowform bangun --help` | 278 | 278 | 70 |
+| CLI | `flowform ukur --help` | 277 | 277 | 70 |
+| CLI | `flowform periksa --help` | 360 | 360 | 90 |
+| CLI | `flowform pratinjau --help` | 388 | 388 | 97 |
+| CLI | siklus `bangun` JSON (`--json`) | 871 | 871 | 218 |
+| CLI | siklus `ukur` JSON (`--json`) | 729 | 729 | 183 |
+| CLI | siklus `periksa` JSON (`--json`) | 975 | 975 | 244 |
+| CLI | siklus `pratinjau` JSON (`--json`) | 411 | 411 | 103 |
+| CLI | **Total help + siklus** | **5315** | **5315** | **1332** |
+
+Perampingan E2: MCP `tools/list` 6265 -> 3673 byte (41.4% lebih kecil), 1567 -> 919 token perkiraan.
+
+Catatan: siklus memakai `examples/braket.alir` resolusi 48^3; instruksi `initialize` MCP (438 byte) tidak termasuk baris `tools/list`.
+
+Batas metode: perkiraan karakter/4 bukan tokenizer model (absolut bisa berbeda ±20–30%); tidak menghitung prompt sistem/skill, framing transport, atau hasil `tools/call` MCP; CLI mengasumsikan agen membaca bantuan root + empat perintah sekali. Perbandingan relatif MCP vs CLI memakai metode yang sama.
+
 ## Interpretasi jujur
 
 - Tidak ada klaim "ringan" di README; gunakan angka tabel ini.

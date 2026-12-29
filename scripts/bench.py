@@ -284,6 +284,16 @@ def main():
         lines.append("WebGL. Angka ini mengukur fisika + tumbukan spatial hash, bukan FPS GPU/peramban. Seed acak")
         lines.append("deterministik (tetap) agar hasil dapat dibandingkan antar run/mesin.")
         lines.append("")
+    try:
+        tok = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "ukur-token-agen.py"), "--markdown"],
+            cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=600, check=True,
+        )
+        lines.extend(tok.stdout.strip().splitlines())
+        lines.append("")
+    except Exception as e:
+        lines.append(f"_Pengukuran biaya konteks agen dilewati: {e}_")
+        lines.append("")
     lines.append("## Interpretasi jujur")
     lines.append("")
     lines.append("- Tidak ada klaim \"ringan\" di README; gunakan angka tabel ini.")

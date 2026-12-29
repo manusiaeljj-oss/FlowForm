@@ -48,6 +48,11 @@ Selain angka `ukur`/`periksa`, agen dapat memeriksa bentuk secara visual:
 4. Perangkat ini hanya membaca mesh dan menulis PNG di `.flowform` proyek;
    tidak ada jalur argumen bebas dan tautan simbolik keluar ditolak.
 
+Bila MCP tidak tersedia, siklus CLI setara: `flowform bangun ... --keluar out/
+--json` → `flowform ukur ... --json` → `flowform periksa ... --json` →
+`flowform pratinjau ... --keluar out/ --json`; jangan memakai shell bebas untuk
+mengubah berkas proyek (lihat skill `agen-mcp` dan `docs/KEAMANAN.md`).
+
 Status: perangkat + PNG deterministik + sandbox diuji otomatis di
 `tests/mcp/uji_06_pratinjau.py` dan job CI `mcp`; hash PNG GCC vs Clang
 dibandingkan di job `determinisme` (lewat `scripts/hash-contoh.sh`). Penggunaan
