@@ -15,23 +15,24 @@ hasil="$work/hasil.txt"
 : > "$hasil"
 
 hash_satu() {
-    label=$1; file=$2
-    if [ ! -f "$file" ]; then echo "hash-contoh: berkas hilang: $file" >&2; exit 1; fi
-    h=$(sha256sum "$file" | awk '{print $1}')
-    printf '%s  %s\n' "$h" "$label" >> "$hasil"
+    nama_h=$1; berkas_h=$2
+    if [ ! -f "$berkas_h" ]; then echo "hash-contoh: berkas hilang: $berkas_h" >&2; exit 1; fi
+    h=$(sha256sum "$berkas_h" | awk '{print $1}')
+    printf '%s  %s\n' "$h" "$nama_h" >> "$hasil"
 }
 
 keluaran() {
-    desain=$1; res=$2; dir=$3; label=$4
-    mkdir -p "$dir"
-    ./bin/flowform ukur "$desain" --resolusi "$res" --keluar "$dir" > "$dir/ukur.json"
-    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["ok"] and d["mesh"]["tertutup"], d' "$dir/ukur.json"
-    ./bin/flowform ekspor "$desain" --resolusi "$res" --format obj --keluar "$dir" > /dev/null
-    ./bin/flowform ekspor "$desain" --resolusi "$res" --format glb --keluar "$dir" > /dev/null
-    ./bin/flowform bangun "$desain" --resolusi "$res" --keluar "$dir" > /dev/null
-    hash_satu "$label/mesh.stl" "$dir/mesh.stl"
-    hash_satu "$label/mesh.obj" "$dir/mesh.obj"
-    hash_satu "$label/mesh.glb" "$dir/mesh.glb"
+    desain_k=$1; res_k=$2; dir_k=$3; nama_k=$4
+    mkdir -p "$dir_k"
+    ./bin/flowform ukur "$desain_k" --resolusi "$res_k" --keluar "$dir_k" > "$dir_k/ukur.json"
+    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["ok"] and d["mesh"]["tertutup"], d' "$dir_k/ukur.json"
+    ./bin/flowform ekspor "$desain_k" --resolusi "$res_k" --format obj --keluar "$dir_k" > /dev/null
+    ./bin/flowform ekspor "$desain_k" --resolusi "$res_k" --format glb --keluar "$dir_k" > /dev/null
+    ./bin/flowform bangun "$desain_k" --resolusi "$res_k" --keluar "$dir_k" > /dev/null
+    hash_satu "$nama_k/mesh.stl" "$dir_k/mesh.stl"
+    hash_satu "$nama_k/mesh.nrm" "$dir_k/mesh.nrm"
+    hash_satu "$nama_k/mesh.obj" "$dir_k/mesh.obj"
+    hash_satu "$nama_k/mesh.glb" "$dir_k/mesh.glb"
 }
 
 keluaran examples/braket.alir 32 "$work/braket" braket

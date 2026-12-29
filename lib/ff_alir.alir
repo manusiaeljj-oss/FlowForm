@@ -362,30 +362,24 @@ publik fungsi ff_sdf_ulir(cx: float, cy: float, z_mulai: float, z_akhir: float,
     state z1: float = z_akhir;
     state ex: float = 0.0;
     state tmp: float = 0.0;
-    state rt: float = 0.0;
-    state rc: float = 0.0;
-    state pp: float = 0.0;
-    state sk: float = 0.0;
+    state hw: float = 0.0;
     state cap: float = 0.0;
     jika (n < 0) { kembali -1; }
     jika (rr <= 1.0e-6 || p <= 1.0e-6 || kd <= 1.0e-6 || tb <= 1.0e-6) { kembali -1; }
     jika (z1 < z0) { tmp = z0; z0 = z1; z1 = tmp; }
-    # Tabung helikal bulat: jari-jari penampang rt, pusat di rc agar tonjolan
-    # radial luar = kd; rt diperbesar bila perlu agar menempel ke leher.
-    rt = tb * 0.5;
-    jika (rt < kd * 0.6) { rt = kd * 0.6; }
-    rc = rr + kd - rt;
-    pp = p / 6.28318530717958647692;
-    sk = rc / akar(rc * rc + pp * pp);
+    # Ulir sebagai rusuk helikal radial (bukan tabung tempel): permukaan
+    # R(theta,z) = r + kedalaman * taper(z) * bump(fase heliks).
+    # Lebar rusuk tb dibatasi < pitch agar antar-putaran tidak menutup.
+    hw = tb * 0.5;
+    jika (hw > p * 0.49) { hw = p * 0.49; }
+    cap = p * 0.20;
+    jika (cap > (z1 - z0) * 0.2) { cap = (z1 - z0) * 0.2; }
+    jika (cap < 1.0e-3) { cap = 1.0e-3; }
     f_ubah(n, 0, cx); f_ubah(n, 1, cy);
     f_ubah(n, 2, z0); f_ubah(n, 3, z1);
     f_ubah(n, 4, rr); f_ubah(n, 5, p);
     f_ubah(n, 6, kd); f_ubah(n, 7, tb);
-    cap = p * 0.35;
-    jika (cap > (z1 - z0) * 0.2) { cap = (z1 - z0) * 0.2; }
-    jika (cap < 1.0e-3) { cap = 1.0e-3; }
-    f_ubah(n, 8, rc); f_ubah(n, 9, rt); f_ubah(n, 10, sk);
-    f_ubah(n, 11, cap);
+    f_ubah(n, 8, cap); f_ubah(n, 9, hw);
     ex = rr + kd + 1.0;
     batas_set(n, cx - ex, cy - ex, z0 - 0.5, cx + ex, cy + ex, z1 + 0.5);
     kembali n;
@@ -1015,34 +1009,38 @@ publik fungsi ff_sdf_nilai(n: int, x: float, y: float, z: float) -> float {
     }
 
     jika (jenis == 18) {
-        # ulir helikal sumbu Z: tabung bulat mengikuti kurva heliks, mengecil
-        # halus (taper) di kedua ujung agar menyatu ke leher tanpa bibir tajam.
+        # ulir helikal sumbu Z: rusuk radial halus R(theta,z) = r + kd*tau*bump.
         qx = x - f_ambil(n, 0);
         qy = y - f_ambil(n, 1);
         rad = panjang3(qx, qy, 0.0);
         a = f_ambil(n, 2);
         b = f_ambil(n, 3);
+        rr = f_ambil(n, 4);
         kk = f_ambil(n, 5);
-        rr = f_ambil(n, 8);   # jari-jari pusat heliks
-        kd = f_ambil(n, 9);   # jari-jari tabung
-        tb = f_ambil(n, 10);  # faktor miring heliks
+        kd = f_ambil(n, 6);
+        tb = f_ambil(n, 9);   # setengah lebar rusuk
         t = atan2(qy, qx);
         w = (z - a) - kk * t / 6.28318530717958647692;
         w = w - kk * lantai(w / kk + 0.5);
+        # taper halus di ujung z agar rusuk menyatu ke leher tanpa bibir tajam
         e = z - a;
         jika (e < 0.0) { e = 0.0; }
         f = b - z;
         jika (f < 0.0) { f = 0.0; }
         jika (f < e) { e = f; }
-        u = e / f_ambil(n, 11);
+        u = e / f_ambil(n, 8);
         jika (u > 1.0) { u = 1.0; }
         u = u * u * (3.0 - 2.0 * u);
-        r = f_ambil(n, 4);
-        v = r + (rr - r) * u;
-        r = kd * u;
-        d = rad - v;
-        e = w * tb;
-        kembali akar(d * d + e * e) - r;
+        c = 0.0;
+        jika (mutlak(w) < tb) {
+            c = 0.5 * (1.0 + cos(3.14159265358979323846 * w / tb));
+        }
+        r = rr + kd * u * c;
+        d = rad - r;
+        f = a - z;
+        jika (z - b > f) { f = z - b; }
+        jika (f > d) { d = f; }
+        kembali d;
     }
 
     jika (jenis == 19) {
@@ -1081,6 +1079,45 @@ publik fungsi ff_sdf_nilai(n: int, x: float, y: float, z: float) -> float {
     }
 
     kembali 1.0e30;
+}
+
+# --- Pemindaian fitur untuk peringatan resolusi (CLI periksa/ukur) ---
+# Kedalaman minimum simpul ulir (jenis 18); 0 bila tidak ada.
+publik fungsi ff_geom_ulir_kedalaman_min() -> float {
+    state i: int = 0;
+    state jenis: int = 0;
+    state v: float = 0.0;
+    state minv: float = 0.0;
+    state ada: int = 0;
+    selama (i < GEOM_JUMLAH) {
+        jenis = NODE_I[i * 5];
+        jika (jenis == 18) {
+            v = mutlak(NODE_F[i * 20 + 6]);
+            jika (ada == 0 || v < minv) { minv = v; ada = 1; }
+        }
+        i = i + 1;
+    }
+    jika (ada == 0) { kembali 0.0; }
+    kembali minv;
+}
+
+# Diameter tabung minimum simpul busur/pegangan (jenis 19); 0 bila tidak ada.
+publik fungsi ff_geom_busur_diameter_min() -> float {
+    state i: int = 0;
+    state jenis: int = 0;
+    state v: float = 0.0;
+    state minv: float = 0.0;
+    state ada: int = 0;
+    selama (i < GEOM_JUMLAH) {
+        jenis = NODE_I[i * 5];
+        jika (jenis == 19) {
+            v = 2.0 * mutlak(NODE_F[i * 20 + 4]);
+            jika (ada == 0 || v < minv) { minv = v; ada = 1; }
+        }
+        i = i + 1;
+    }
+    jika (ada == 0) { kembali 0.0; }
+    kembali minv;
 }
 
 # Gradien SDF lewat beda hingga tengah (untuk normal/ketebalan).
@@ -3424,6 +3461,48 @@ publik fungsi ff_ekspor_stl_ascii(path: teks) -> int {
     kembali hasil;
 }
 
+# Sampingan normal gradien SDF untuk web: header "FFNRM1" + 2 byte 0 +
+# uint32 LE jumlah segitiga, lalu 9 float32 LE per segitiga (normal 3 sudut
+# dalam urutan segitiga STL biner, koordinat mesh mm Z-atas).
+publik fungsi ff_ekspor_nrm(path: teks) -> int {
+    state pb: perakit = pb_baru();
+    state nt: int = daftar_panjang(MESH_F) / 3;
+    state nn: int = daftar_f_panjang(MESH_N) / 3;
+    state i: int = 0;
+    state k: int = 0;
+    state vi: int = 0;
+    state nx: float = 0.0;
+    state ny: float = 0.0;
+    state nz: float = 0.0;
+    state hasil: int = 0;
+    pb_tambah_teks(pb, "FFNRM1");
+    pb_tambah_byte(pb, 0);
+    pb_tambah_byte(pb, 0);
+    ex_u32(pb, nt);
+    i = 0;
+    selama (i < nt) {
+        k = 0;
+        selama (k < 3) {
+            vi = daftar_ambil(MESH_F, i * 3 + k);
+            jika (vi >= 0 && vi < nn) {
+                nx = daftar_f_ambil(MESH_N, vi * 3);
+                ny = daftar_f_ambil(MESH_N, vi * 3 + 1);
+                nz = daftar_f_ambil(MESH_N, vi * 3 + 2);
+            } selain {
+                nx = 0.0; ny = 0.0; nz = 1.0;
+            }
+            ex_f32(pb, nx);
+            ex_f32(pb, ny);
+            ex_f32(pb, nz);
+            k = k + 1;
+        }
+        i = i + 1;
+    }
+    hasil = pb_tulis_file(path, pb);
+    pb_bebas(pb);
+    kembali hasil;
+}
+
 publik fungsi ff_ekspor_obj(path: teks) -> int {
     state pb: perakit = pb_baru();
     state nv: int = daftar_f_panjang(MESH_V) / 3;
@@ -3875,6 +3954,14 @@ publik fungsi ff_cli_main() -> int {
     state rasio_tebal: float = 0.0;
     state tipis: int = 0;
     state resolusi_saran: int = 0;
+    state fitur_halus: int = 0;
+    state pegangan_tipis: int = 0;
+    state saran_fitur: int = 0;
+    state saran_pegangan: int = 0;
+    state kd_ulir: float = 0.0;
+    state dia_pegangan: float = 0.0;
+    state rasio_fitur: float = 0.0;
+    state rasio_pegangan: float = 0.0;
 
     jika (argc() < 2) {
         pb_bebas(pb);
@@ -3965,6 +4052,9 @@ publik fungsi ff_cli_main() -> int {
     jika (teks_eq(perintah, "bangun")) {
         tulis = cli_ekspor_berkas("stl", keluar);
         menulis = 1;
+        jika (tulis == 0) {
+            jika (ff_ekspor_nrm(cli_gabung_jalur(keluar, "mesh.nrm")) < 0) { tulis = -2; }
+        }
     } selain jika (teks_eq(perintah, "ekspor")) {
         tulis = cli_ekspor_berkas(format, keluar);
         menulis = 1;
@@ -3995,10 +4085,36 @@ publik fungsi ff_cli_main() -> int {
         }
     }
 
+    # Peringatan fitur di bawah batas resolusi: kedalaman ulir < 2 sel,
+    # diameter pegangan (busur) < 3 sel. Masing-masing punya resolusi_saran.
+    saran_fitur = resolusi;
+    saran_pegangan = resolusi;
+    kd_ulir = ff_geom_ulir_kedalaman_min();
+    jika (kd_ulir > 0.0 && M_H > 0.0) {
+        rasio_fitur = kd_ulir / M_H;
+        jika (rasio_fitur < 2.0) {
+            fitur_halus = 1;
+            saran_fitur = ke_int(langit(ke_float(resolusi) * 2.0 * M_H / kd_ulir));
+            jika (saran_fitur < resolusi) { saran_fitur = resolusi; }
+            jika (saran_fitur > FF_RES_MAKS) { saran_fitur = FF_RES_MAKS; }
+        }
+    }
+    dia_pegangan = ff_geom_busur_diameter_min();
+    jika (dia_pegangan > 0.0 && M_H > 0.0) {
+        rasio_pegangan = dia_pegangan / M_H;
+        jika (rasio_pegangan < 3.0) {
+            pegangan_tipis = 1;
+            saran_pegangan = ke_int(langit(ke_float(resolusi) * 3.0 * M_H / dia_pegangan));
+            jika (saran_pegangan < resolusi) { saran_pegangan = resolusi; }
+            jika (saran_pegangan > FF_RES_MAKS) { saran_pegangan = FF_RES_MAKS; }
+        }
+    }
+
     rho = ff_material_kerapatan(FF_BAHAN);
     lulus = 0;
     jika (M_TERTUTUP == 1 && M_MANIFOLD == 1 && M_ORIENTASI == 1 &&
-         M_SEGITIGA_DEGENERAT == 0 && tebal > 0.0 && tipis == 0) {
+         M_SEGITIGA_DEGENERAT == 0 && tebal > 0.0 && tipis == 0 &&
+         fitur_halus == 0 && pegangan_tipis == 0) {
         lulus = 1;
     }
 
@@ -4029,6 +4145,34 @@ publik fungsi ff_cli_main() -> int {
         json_pb_kunci(pb, "resolusi_saran"); json_pb_int(pb, resolusi_saran);
         json_pb_objek_tutup(pb);
     }
+    jika (fitur_halus == 1) {
+        jika (tipis == 1) { json_pb_koma(pb); }
+        json_pb_objek_awal(pb);
+        json_pb_kunci(pb, "kode"); json_pb_teks(pb, "W_FITUR_HALUS"); json_pb_koma(pb);
+        json_pb_kunci(pb, "fitur"); json_pb_teks(pb, "ulir"); json_pb_koma(pb);
+        json_pb_kunci(pb, "pesan");
+        json_pb_teks(pb, "kedalaman ulir lebih kecil dari 2 sel grid; ulir dapat tampak kasar pada resolusi ini");
+        json_pb_koma(pb);
+        json_pb_kunci(pb, "ukuran_mm"); ex_angka_tetap(pb, kd_ulir, 4); json_pb_koma(pb);
+        json_pb_kunci(pb, "sel_mm"); ex_angka_tetap(pb, M_H, 4); json_pb_koma(pb);
+        json_pb_kunci(pb, "rasio_sel"); ex_angka_tetap(pb, rasio_fitur, 4); json_pb_koma(pb);
+        json_pb_kunci(pb, "resolusi_saran"); json_pb_int(pb, saran_fitur);
+        json_pb_objek_tutup(pb);
+    }
+    jika (pegangan_tipis == 1) {
+        jika (tipis == 1 || fitur_halus == 1) { json_pb_koma(pb); }
+        json_pb_objek_awal(pb);
+        json_pb_kunci(pb, "kode"); json_pb_teks(pb, "W_PEGANGAN_TIPIS"); json_pb_koma(pb);
+        json_pb_kunci(pb, "fitur"); json_pb_teks(pb, "pegangan"); json_pb_koma(pb);
+        json_pb_kunci(pb, "pesan");
+        json_pb_teks(pb, "diameter pegangan lebih kecil dari 3 sel grid; pegangan dapat tipis atau bergerigi pada resolusi ini");
+        json_pb_koma(pb);
+        json_pb_kunci(pb, "ukuran_mm"); ex_angka_tetap(pb, dia_pegangan, 4); json_pb_koma(pb);
+        json_pb_kunci(pb, "sel_mm"); ex_angka_tetap(pb, M_H, 4); json_pb_koma(pb);
+        json_pb_kunci(pb, "rasio_sel"); ex_angka_tetap(pb, rasio_pegangan, 4); json_pb_koma(pb);
+        json_pb_kunci(pb, "resolusi_saran"); json_pb_int(pb, saran_pegangan);
+        json_pb_objek_tutup(pb);
+    }
     json_pb_array_tutup(pb);
     jika (tulis == 0 && menulis == 1) {
         json_pb_koma(pb);
@@ -4049,7 +4193,8 @@ publik fungsi ff_cli_main() -> int {
         json_pb_kunci(pb, "tanpa_segitiga_degenerat"); json_pb_bool(pb, M_SEGITIGA_DEGENERAT == 0); json_pb_koma(pb);
         json_pb_kunci(pb, "bahan_dikenal"); json_pb_bool(pb, benar); json_pb_koma(pb);
         json_pb_kunci(pb, "tebal_dinding_terdeteksi"); json_pb_bool(pb, tebal > 0.0); json_pb_koma(pb);
-        json_pb_kunci(pb, "tanpa_peringatan_dinding_tipis"); json_pb_bool(pb, tipis == 0);
+        json_pb_kunci(pb, "tanpa_peringatan_dinding_tipis"); json_pb_bool(pb, tipis == 0); json_pb_koma(pb);
+        json_pb_kunci(pb, "tanpa_peringatan_fitur"); json_pb_bool(pb, fitur_halus == 0 && pegangan_tipis == 0);
         json_pb_objek_tutup(pb);
     }
     json_pb_objek_tutup(pb);

@@ -109,12 +109,20 @@ v64, v128 = d64["metrik"]["volume_mm3"], m["volume_mm3"]
 rel = abs(v64 - v128) / v128
 assert rel <= 0.025, (v64, v128, rel)
 # 32^3: dinding/fitur lebih tipis dari sel -> peringatan akurat + resolusi_saran konsisten
-w32 = d32["peringatan"]
-assert len(w32) == 1 and w32[0]["kode"] == "W_DINDING_TIPIS", w32
-w = w32[0]
+w32 = {w["kode"]: w for w in d32["peringatan"]}
+assert set(w32) == {"W_DINDING_TIPIS", "W_FITUR_HALUS", "W_PEGANGAN_TIPIS"}, w32
+w = w32["W_DINDING_TIPIS"]
 assert w["tebal_min_mm"] < w["sel_mm"] and w["rasio_tebal_sel"] < 1.0, w
 saran = min(160, max(32, math.ceil(32 * 1.25 * w["sel_mm"] / w["tebal_min_mm"])))
 assert w["resolusi_saran"] == saran and saran > 32, (w, saran)
+wf = w32["W_FITUR_HALUS"]
+assert wf["fitur"] == "ulir" and wf["ukuran_mm"] < 2.0 * wf["sel_mm"], wf
+saran_f = min(160, max(32, math.ceil(32 * 2.0 * wf["sel_mm"] / wf["ukuran_mm"])))
+assert wf["resolusi_saran"] == saran_f, (wf, saran_f)
+wp = w32["W_PEGANGAN_TIPIS"]
+assert wp["fitur"] == "pegangan" and wp["ukuran_mm"] < 3.0 * wp["sel_mm"], wp
+saran_p = min(160, max(32, math.ceil(32 * 3.0 * wp["sel_mm"] / wp["ukuran_mm"])))
+assert wp["resolusi_saran"] == saran_p, (wp, saran_p)
 assert d32["metrik"]["volume_mm3"] < 0.6 * v128, (d32["metrik"]["volume_mm3"], v128)
 print("e2e: botol 32/64/96/128 OK", round(v64, 1), round(v128, 1), "selisih", f"{rel*100:.2f}%", "saran32", saran)
 PYEOF2
@@ -126,6 +134,69 @@ assert nama == ["radius_badan", "tinggi_badan", "tebal_dinding", "radius_leher",
                 "tinggi_leher", "tinggi_bahu", "lebar_pegangan", "tebal_pegangan", "tebal_ulir"], nama
 print("e2e: 9 @param botol tetap OK")
 PYEOF3
+
+# --- Fase 9 A4: kualitas mesh objektif (komponen, genus, normal SDF, dimensi) ---
+for res in 64 96 128; do
+    mkdir -p "$work/kualitas$res"
+    ./bin/flowform bangun examples/botol.alir --resolusi "$res" --keluar "$work/kualitas$res" > "$work/kualitas$res/bangun.json" || fail "bangun kualitas botol $res exit $?"
+    ./bin/flowform ekspor examples/botol.alir --resolusi "$res" --format obj --keluar "$work/kualitas$res" > "$work/kualitas$res/ekspor.json" || fail "ekspor obj kualitas botol $res exit $?"
+    [ -f "$work/kualitas$res/mesh.nrm" ] || fail "mesh.nrm tidak dibuat untuk botol $res"
+    python3 scripts/kualitas_mesh.py "$work/kualitas$res/mesh.stl" "$work/kualitas$res/mesh.obj" "$work/botol$res.json" "$res" > "$work/kualitas$res/hasil.json" || fail "kualitas mesh botol $res gagal"
+done
+python3 - "$work" <<'PYEOF_KUALITAS'
+import json, struct, sys
+from pathlib import Path
+w = Path(sys.argv[1])
+for res in (64, 96, 128):
+    h = json.load(open(w / f"kualitas{res}/hasil.json"))
+    assert h["ok"] and h["komponen"] == 1 and h["genus"] == 1.0 and h["tepi_tak_manifold"] == 0, h
+    assert h["normal_p95_derajat"] < h["ambang_p95_derajat"], h
+    # sidecar normal: header FFNRM1\0\0 + uint32 nt + 9 float32 per segitiga, semua satuan
+    stl = (w / f"kualitas{res}/mesh.stl").read_bytes()
+    nrm = (w / f"kualitas{res}/mesh.nrm").read_bytes()
+    nt = struct.unpack_from("<I", stl, 80)[0]
+    assert nrm[:8] == b"FFNRM1\x00\x00", nrm[:8]
+    assert struct.unpack_from("<I", nrm, 8)[0] == nt, (res, nt)
+    assert len(nrm) == 12 + nt * 36, (res, len(nrm), nt)
+    for i in range(0, min(nt * 9, 900), 3):
+        nx, ny, nz = struct.unpack_from("<3f", nrm, 12 + i * 4)
+        assert abs((nx * nx + ny * ny + nz * nz) ** 0.5 - 1.0) < 2e-3, (res, i)
+    print(f"e2e: kualitas botol {res}^3 OK p95={h['normal_p95_derajat']} genus={h['genus']}")
+PYEOF_KUALITAS
+
+# --- Fase 9 A3: peringatan spesifik pegangan tipis & fitur ulir halus ---
+python3 - <<'PYEOF_FITUR'
+from pathlib import Path
+src = Path("examples/botol.alir").read_text(encoding="utf-8").replace('impor "../lib/ff_alir.alir";', 'impor "../../lib/ff_alir.alir";')
+Path(".flowform/e2e/botol_pegangan_tipis.alir").write_text(src.replace("state tebal_pegangan: float = 7.0;", "state tebal_pegangan: float = 3.0;"), encoding="utf-8")
+Path(".flowform/e2e/botol_ulir_halus.alir").write_text(src.replace("state tebal_ulir: float = 2.2;", "state tebal_ulir: float = 1.0;"), encoding="utf-8")
+PYEOF_FITUR
+set +e
+./bin/flowform periksa .flowform/e2e/botol_pegangan_tipis.alir --resolusi 64 > "$work/peg_tipis.json"
+rc_p=$?
+./bin/flowform periksa .flowform/e2e/botol_ulir_halus.alir --resolusi 64 > "$work/ulir_halus.json"
+rc_u=$?
+set -e
+[ "$rc_p" = "6" ] || fail "periksa pegangan tipis seharusnya kode 6, dapat $rc_p"
+[ "$rc_u" = "6" ] || fail "periksa ulir halus seharusnya kode 6, dapat $rc_u"
+python3 - "$work/peg_tipis.json" "$work/ulir_halus.json" <<'PYEOF_FITUR2'
+import json, math, sys
+dp = json.load(open(sys.argv[1])); du = json.load(open(sys.argv[2]))
+assert dp["lulus"] is False and du["lulus"] is False
+wp = {w["kode"]: w for w in dp["peringatan"]}
+assert "W_PEGANGAN_TIPIS" in wp, wp
+w = wp["W_PEGANGAN_TIPIS"]
+assert w["fitur"] == "pegangan" and abs(w["ukuran_mm"] - 6.0) < 0.01, w
+saran = min(160, max(64, math.ceil(64 * 3.0 * w["sel_mm"] / w["ukuran_mm"])))
+assert w["resolusi_saran"] == saran and saran > 64, (w, saran)
+wu = {w["kode"]: w for w in du["peringatan"]}
+assert "W_FITUR_HALUS" in wu, wu
+w = wu["W_FITUR_HALUS"]
+assert w["fitur"] == "ulir" and abs(w["ukuran_mm"] - 3.0) < 0.01, w
+saran = min(160, max(64, math.ceil(64 * 2.0 * w["sel_mm"] / w["ukuran_mm"])))
+assert w["resolusi_saran"] == saran and saran > 64, (w, saran)
+print("e2e: peringatan W_PEGANGAN_TIPIS & W_FITUR_HALUS OK")
+PYEOF_FITUR2
 
 # --- peringatan dinding tipis: cangkang 0.6 mm pada resolusi rendah ---
 ./bin/flowform ukur tests/fixtures/tipis.alir --resolusi 24 > "$work/tipis24.json" || fail "ukur tipis 24 exit $?"

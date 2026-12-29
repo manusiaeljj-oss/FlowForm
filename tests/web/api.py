@@ -272,7 +272,10 @@ def main():
         import struct
         nt = struct.unpack_from("<I", raw, 80)[0]
         assert nt == b["mesh"]["segitiga"], (nt, b["mesh"])
-        print("ui-api: /api/bangun + /api/mesh OK")
+        st, hdr, nraw = req(base, "GET", "/api/normal")
+        assert st == 200 and nraw[:8] == b"FFNRM1\x00\x00", (st, nraw[:8])
+        assert struct.unpack_from("<I", nraw, 8)[0] == nt and len(nraw) == 12 + nt * 36, (nt, len(nraw))
+        print("ui-api: /api/bangun + /api/mesh + /api/normal OK")
 
         # 8) ekspor + unduh
         for fmt, nama_file, magic in [("glb", "mesh.glb", b"glTF"), ("obj", "mesh.obj", b"# Flowform")]:

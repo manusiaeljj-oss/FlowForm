@@ -2201,6 +2201,8 @@ static void tangani_klien(int fd, const char *root_real, const char *ui_root_rea
         api_cli_post(fd, root_real, body, "ekspor");
     } else if (strcmp(pathdec, "/api/mesh") == 0 && is_get) {
         sajikan_berkas_hasil(fd, root_real, ".flowform/ui/last/mesh.stl", "model/stl", NULL);
+    } else if (strcmp(pathdec, "/api/normal") == 0 && is_get) {
+        sajikan_berkas_hasil(fd, root_real, ".flowform/ui/last/mesh.nrm", "application/octet-stream", NULL);
     } else if (strcmp(pathdec, "/api/unduh") == 0 && is_get) {
         char fmt[32];
         int q = query_get(query, "format", fmt, sizeof(fmt));
