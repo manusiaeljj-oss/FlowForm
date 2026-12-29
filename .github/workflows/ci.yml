@@ -99,6 +99,10 @@ jobs:
         env:
           UI_REQUIRE_PLAYWRIGHT: '1'
         run: node tests/web/playwright_screens_botol.mjs
+      - name: Uji status bar jujur + label/tombol (3 ukuran layar)
+        env:
+          UI_REQUIRE_PLAYWRIGHT: '1'
+        run: node tests/web/playwright_status_bar.mjs
       - name: Simpan artefak UI (tangkapan layar docs/screens/ + waktu bangun ulang)
         uses: actions/upload-artifact@v4
         with:
