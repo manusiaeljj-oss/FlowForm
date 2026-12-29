@@ -1,4 +1,5 @@
 # lib/unsur/pot_tanaman.alir — pot bunga bercangkang terbuka + 4 lubang drainase.
+# @SUMBER-DATA: resep asli Flowform (Apache-2.0); tanpa data pihak ketiga.
 impor "../ff_alir.alir";
 
 # @param diameter_atas min=50 maks=72 langkah=1 satuan=mm grup=pot

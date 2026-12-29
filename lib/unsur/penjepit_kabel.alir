@@ -1,4 +1,5 @@
 # lib/unsur/penjepit_kabel.alir — klip C untuk kabel dengan tab sekrup.
+# @SUMBER-DATA: resep asli Flowform (Apache-2.0); tanpa data pihak ketiga.
 impor "../ff_alir.alir";
 
 # @param radius_dalam min=5 maks=9 langkah=0.25 satuan=mm grup=klip

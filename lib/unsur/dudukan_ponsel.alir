@@ -1,4 +1,5 @@
 # lib/unsur/dudukan_ponsel.alir — dudukan ponsel bersandar (PLA/PETG).
+# @SUMBER-DATA: resep asli Flowform (Apache-2.0); tanpa data pihak ketiga.
 # Basis bulat, sandaran miring dengan pivot di dasar, dan bibir depan.
 impor "../ff_alir.alir";
 

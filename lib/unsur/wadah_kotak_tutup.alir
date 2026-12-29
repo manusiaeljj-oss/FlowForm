@@ -1,4 +1,5 @@
 # lib/unsur/wadah_kotak_tutup.alir — resep kotak terbuka + tutup terpisah
+# @SUMBER-DATA: resep asli Flowform (Apache-2.0); tanpa data pihak ketiga.
 # (print-in-place, celah 3 mm) dengan tepi bulat. Dinding >= 4 mm.
 impor "../ff_alir.alir";
 

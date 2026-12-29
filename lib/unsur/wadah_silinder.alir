@@ -1,4 +1,5 @@
 # lib/unsur/wadah_silinder.alir — resep wadah silinder terbuka (PET).
+# @SUMBER-DATA: resep asli Flowform (Apache-2.0); tanpa data pihak ketiga.
 # Parameter @param dengan pagar pengaman: dinding >= 3.5 mm (>= 2 voxel di
 # resolusi bawaan 48 untuk bbox <= 80 mm). Jalankan:
 #   flowform periksa lib/unsur/wadah_silinder.alir --resolusi 48
