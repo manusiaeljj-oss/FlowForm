@@ -77,7 +77,7 @@ cangkang C yang sudah ada (`build/flowformd`), tanpa logika domain CAD.
 
 ## Perangkat (tools)
 
-Hanya 10 perangkat tetap; tidak ada perangkat perintah bebas. Semua
+Hanya 11 perangkat tetap; tidak ada perangkat perintah bebas. Semua
 `inputSchema` bertipe object dengan `additionalProperties: false`, batas
 rentang, dan deskripsi singkat Bahasa Indonesia.
 
@@ -90,6 +90,7 @@ rentang, dan deskripsi singkat Bahasa Indonesia.
 | `ukur` | `{berkas, resolusi?, nilai?}` | `flowform ukur`; keluaran JSON inti apa adanya + `durasi_ms` |
 | `periksa` | `{berkas, resolusi?, nilai?}` | `flowform periksa` (kode keluar 6 = `lulus:false`, `isError:true`, JSON tetap utuh) |
 | `ekspor` | `{berkas, format, resolusi?, nilai?}` | `flowform ekspor --format ... --keluar keluaran/` (hanya `keluaran/` di dalam proyek) |
+| `pratinjau` | `{}` | render PNG isometrik 640×480 mesh `bangun` terakhir (`.flowform/mcp/keluaran/mesh.stl`) ke `.flowform/pratinjau/mesh.png`; software integer deterministik tanpa browser; sandbox `.flowform` |
 | `atur_param` | `{berkas, nilai}` | logika `@param` yang sama dengan UI (ADR 0003): validasi jenis/rentang, tulis atomik, riwayat, hash |
 | `daftar_skill` | `{}` | daftar `skills/core/*/SKILL.md` (judul, deskripsi, nama) |
 | `baca_skill` | `{nama, referensi?}` | baca `SKILL.md` atau `references/*.md` di dalam `skills/core/<nama>` (hanya baca) |
@@ -198,7 +199,7 @@ Rincian ada di `docs/KEAMANAN.md`; ringkas:
 | Server MCP di Alir | Tidak ada stdin per baris/proses/soket di 3.7.1. |
 | Implementasi revisi stateless 2026-07-28 | Klien mapan (OpenCode/Claude Code) masih mendukung handshake 2025-06-18; menambah dua jalur protokol di fase awal menambah risiko. |
 | Pustaka JSON eksternal (cJSON/jsonsl) | Cukup parser DOM kecil internal (~300 baris) tanpa dependensi baru; menghindari audit lisensi tambahan. |
-| Perangkat `jalankan_perintah` / shell bebas | Melanggar batas keamanan; semua akses hanya lewat 10 perangkat tetap. |
+| Perangkat `jalankan_perintah` / shell bebas | Melanggar batas keamanan; semua akses hanya lewat 11 perangkat tetap. |
 | Batch JSON-RPC | Skema MCP 2025-06-18 memakai pesan tunggal; batch ditolak `-32600` agar loop sinkron sederhana dan teruji fuzz. |
 | `pratinjau` PNG di Fase 3 | Perender headless → PNG tidak murah (butuh GL/software raster); ditunda ke ROADMAP. |
 | Kunci API/BYOK/chat di UI | Di luar lingkup Fase 3; agen memakai kunci/model sendiri. |
@@ -218,7 +219,7 @@ Rincian ada di `docs/KEAMANAN.md`; ringkas:
 ## Status implementasi (F3.7)
 
 - Server: `shell/flowform_mcp.c` + `shell/flowformd.c` (mode `mcp`, `agen`),
-  `bin/flowform` meneruskan `mcp`/`agen`; 10 perangkat aktif, tanpa port.
+  `bin/flowform` meneruskan `mcp`/`agen`; 11 perangkat aktif, tanpa port.
 - Uji: `tests/mcp/` (klien tiruan, keamanan, fuzz JSON-RPC, batas sumber
   daya, agen) masuk job CI `mcp`; `tests/web/playwright_agen.mjs` di job
   `web-browser`.

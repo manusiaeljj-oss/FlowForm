@@ -60,7 +60,7 @@
   "skill": [
     {
       "nama": "agen-mcp",
-      "deskripsi": "Menggunakan perangkat MCP lokal Flowform (daftar_proyek, baca_berkas, tulis_berkas, bangun, ukur, periksa, ekspor, atur_param, daftar_skill, baca_skill) dengan alur baca-tulis-bangun-ukur-periksa-perbaiki dan batas keamanan.",
+      "deskripsi": "Menggunakan perangkat MCP lokal Flowform (daftar_proyek, baca_berkas, tulis_berkas, bangun, ukur, periksa, ekspor, pratinjau, atur_param, daftar_skill, baca_skill) dengan alur baca-tulis-bangun-pratinjau-ukur-periksa-perbaiki dan batas keamanan.",
       "path": "skills/core/agen-mcp"
     },
     {

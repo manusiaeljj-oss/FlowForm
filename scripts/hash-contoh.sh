@@ -14,6 +14,11 @@ trap 'rm -rf "$work"' EXIT INT TERM
 hasil="$work/hasil.txt"
 : > "$hasil"
 
+# Renderer pratinjau deterministik (aritmetika bilangan bulat) — bandingkan
+# hash PNG antar-toolchain yang sama dengan CC job CI.
+prat_bin="$work/ff-pratinjau"
+"${CC:-cc}" -std=c11 -O2 -DFLOWFORM_PRATINJAU_MAIN shell/flowform_pratinjau.c -o "$prat_bin"
+
 hash_satu() {
     nama_h=$1; berkas_h=$2
     if [ ! -f "$berkas_h" ]; then echo "hash-contoh: berkas hilang: $berkas_h" >&2; exit 1; fi
@@ -31,6 +36,8 @@ keluaran() {
     ./bin/flowform bangun "$desain_k" --resolusi "$res_k" --keluar "$dir_k" > /dev/null
     hash_satu "$nama_k/mesh.stl" "$dir_k/mesh.stl"
     hash_satu "$nama_k/mesh.nrm" "$dir_k/mesh.nrm"
+    "$prat_bin" "$dir_k/mesh.stl" "$dir_k/pratinjau.png"
+    hash_satu "$nama_k/pratinjau.png" "$dir_k/pratinjau.png"
     hash_satu "$nama_k/mesh.obj" "$dir_k/mesh.obj"
     hash_satu "$nama_k/mesh.glb" "$dir_k/mesh.glb"
 }

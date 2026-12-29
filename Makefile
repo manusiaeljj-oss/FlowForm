@@ -25,9 +25,9 @@ toolchain: $(ALIR_V3)
 
 shell: build/flowformd
 
-build/flowformd: shell/flowformd.c shell/flowform_mcp.c shell/flowform_murni.c shell/flowform_murni.h
+build/flowformd: shell/flowformd.c shell/flowform_mcp.c shell/flowform_murni.c shell/flowform_murni.h shell/flowform_pratinjau.c shell/flowform_pratinjau.h
 	@mkdir -p build
-	$(CC) -std=c11 -O2 -Wall -Wextra -Werror shell/flowformd.c shell/flowform_mcp.c shell/flowform_murni.c -o $@
+	$(CC) -std=c11 -O2 -Wall -Wextra -Werror shell/flowformd.c shell/flowform_mcp.c shell/flowform_murni.c shell/flowform_pratinjau.c -o $@
 
 # Web (antarmuka peramban di web/)
 web-data:

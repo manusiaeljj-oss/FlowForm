@@ -32,6 +32,28 @@ eksekusi nyata. Kolom kosong berarti belum dijalankan.
   diuji Playwright di CI (`tests/web/playwright_agen.mjs`, artefak
   `docs-screens`).
 
+## Kasus pratinjau visual (Fase 9 C3)
+
+Selain angka `ukur`/`periksa`, agen dapat memeriksa bentuk secara visual:
+
+1. Setelah `bangun`, panggil perangkat MCP `pratinjau` (`{}`) — tanpa argumen.
+2. Server merender PNG isometrik 640×480 dari mesh terakhir ke
+   `.flowform/pratinjau/mesh.png` (software C deterministik, tanpa browser) dan
+   mengembalikan `{ok, path, lebar, tinggi, byte, sha256}`.
+3. Agen membaca berkas PNG tersebut dengan alat tampilan gambarnya, lalu
+   membandingkannya dengan tujuan desain (proporsi tinggi/lebar, ulir leher,
+   pegangan, lubang, simetri). Bila `ukur`/`periksa` memberi
+   `W_FITUR_HALUS`/`W_PEGANGAN_TIPIS`, naikkan resolusi sesuai
+   `resolusi_saran` sebelum menilai detail halus.
+4. Perangkat ini hanya membaca mesh dan menulis PNG di `.flowform` proyek;
+   tidak ada jalur argumen bebas dan tautan simbolik keluar ditolak.
+
+Status: perangkat + PNG deterministik + sandbox diuji otomatis di
+`tests/mcp/uji_06_pratinjau.py` dan job CI `mcp`; hash PNG GCC vs Clang
+dibandingkan di job `determinisme` (lewat `scripts/hash-contoh.sh`). Penggunaan
+langsung dengan OpenCode/Claude Code mengikuti langkah "Cara menjalankan" di
+bawah dan belum dicatat sebagai eksekusi manual baru.
+
 ## 10 tugas desain baku
 
 Jalankan satu per satu di proyek bersih (salinan `lib/ff_alir.alir` +

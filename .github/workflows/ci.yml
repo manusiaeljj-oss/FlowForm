@@ -32,6 +32,8 @@ jobs:
       - name: Fuzz berkas desain
         run: make test-fuzz CC=${{ matrix.cc }}
       - name: Simpan hash determinisme
+        env:
+          CC: ${{ matrix.cc }}
         run: |
           mkdir -p artifacts
           sh scripts/hash-contoh.sh > artifacts/hash-${{ matrix.cc }}.txt

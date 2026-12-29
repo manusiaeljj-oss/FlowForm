@@ -10,7 +10,7 @@ SERVER = os.path.join(ROOT, "build", "flowformd")
 
 ALAT_WAJIB = [
     "daftar_proyek", "baca_berkas", "tulis_berkas", "bangun", "ukur",
-    "periksa", "ekspor", "atur_param", "daftar_skill", "baca_skill",
+    "periksa", "ekspor", "pratinjau", "atur_param", "daftar_skill", "baca_skill",
 ]
 
 
