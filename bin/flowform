@@ -23,33 +23,90 @@ galat() {
 
 usage() {
     cat <<'EOF'
-pemakaian: flowform <perintah> <desain.alir> [opsi]
+pemakaian: flowform <perintah> <desain.alir> [opsi] [--json]
 
 perintah:
-  bangun   bangun mesh dan tulis STL biner (mesh.stl) ke --keluar
-  ukur     bangun mesh dan laporkan metrik (JSON)
-  periksa  bangun mesh dan periksa tertutup/manifold/orientasi/ketebalan
-  ekspor   ekspor mesh sesuai --format (stl, stl-ascii, obj, glb)
+  bangun    bangun mesh + tulis STL biner (mesh.stl) ke --keluar
+  ukur      bangun mesh + laporkan metrik (JSON)
+  periksa   bangun mesh + periksa tertutup/manifold/orientasi/ketebalan
+  ekspor    ekspor mesh sesuai --format (stl, stl-ascii, obj, glb)
+  pratinjau render PNG 640x480 dari <keluar>/mesh.stl ke <keluar>/mesh.png
+  mcp       server MCP stdio (flowform mcp --proyek DIR)
+  agen      status|pasang|hapus konfigurasi agen
 
 opsi:
   --resolusi N    resolusi grid 8..160 (bawaan 48)
   --keluar DIR    direktori keluaran (bawaan .)
-  --format F      format ekspor untuk perintah ekspor (bawaan stl)
-
-lain:
+  --format F      format ekspor (bawaan stl)
+  --json          keluaran JSON (bawaan; diterima semua perintah)
   --versi         tampilkan versi Flowform dan Alir
-  --help          bantuan ini
+  --help          bantuan ini atau: flowform <perintah> --help
 
 Contoh:
-  flowform ukur examples/braket.alir --resolusi 48
+  flowform ukur examples/braket.alir --resolusi 48 --json
   flowform bangun examples/botol.alir --resolusi 64 --keluar out/
-  flowform ekspor examples/braket.alir --format glb --keluar out/
+  flowform pratinjau examples/botol.alir --keluar out/
 EOF
 }
 
+usage_perintah() {
+    case "$1" in
+    bangun)
+        cat <<'EOF'
+pemakaian: flowform bangun <desain.alir> [--resolusi N] [--keluar DIR] [--json]
+Bangun mesh lalu tulis mesh.stl + mesh.nrm ke --keluar (bawaan .).
+Opsi: --resolusi 8..160 (bawaan 48), --keluar DIR, --json.
+Contoh: flowform bangun examples/botol.alir --resolusi 64 --keluar out/
+EOF
+        ;;
+    ukur)
+        cat <<'EOF'
+pemakaian: flowform ukur <desain.alir> [--resolusi N] [--keluar DIR] [--json]
+Bangun mesh dan cetak metrik JSON (volume, massa, pusat, kotak, tebal min).
+Opsi: --resolusi 8..160 (bawaan 48), --keluar DIR, --json.
+Contoh: flowform ukur examples/braket.alir --resolusi 48 --json
+EOF
+        ;;
+    periksa)
+        cat <<'EOF'
+pemakaian: flowform periksa <desain.alir> [--resolusi N] [--keluar DIR] [--json]
+Periksa tertutup, manifold, orientasi, degenerat, dan peringatan ketebalan.
+Kode keluar: 0 lulus, 6 lulus:false, 2/3/4/5 galat argumen/desain/mesh/tulis.
+Opsi: --resolusi 8..160 (bawaan 48), --keluar DIR, --json.
+Contoh: flowform periksa examples/botol.alir --resolusi 96 --json
+EOF
+        ;;
+    ekspor)
+        cat <<'EOF'
+pemakaian: flowform ekspor <desain.alir> --format F [--resolusi N] [--keluar DIR] [--json]
+Ekspor mesh ke --keluar (bawaan .): stl (mesh.stl), stl-ascii, obj, glb.
+Opsi: --resolusi 8..160 (bawaan 48), --format stl|stl-ascii|obj|glb, --keluar DIR, --json.
+Contoh: flowform ekspor examples/braket.alir --format glb --keluar out/
+EOF
+        ;;
+    pratinjau)
+        cat <<'EOF'
+pemakaian: flowform pratinjau <desain.alir> [--keluar DIR] [--json]
+Render PNG isometrik 640x480 dari <keluar>/mesh.stl hasil bangun sebelumnya
+ke <keluar>/mesh.png (software deterministik, tanpa browser).
+Opsi: --keluar DIR (bawaan .), --resolusi N (divalidasi), --json.
+Contoh: flowform bangun examples/braket.alir --keluar out/ && flowform pratinjau examples/braket.alir --keluar out/
+EOF
+        ;;
+    esac
+}
+
+# --json boleh diletakkan sebelum perintah; CLI selalu JSON untuk hasil perintah.
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --json) shift ;;
+        *) break ;;
+    esac
+done
+
 if [ $# -lt 1 ]; then
     usage >&2
-    galat "E_ARGUMEN" "perintah tidak diberikan" "pakai: flowform <bangun|ukur|periksa|ekspor> <desain.alir>" 2
+    galat "E_ARGUMEN" "perintah tidak diberikan" "pakai: flowform <bangun|ukur|periksa|ekspor|pratinjau|mcp|agen> <desain.alir>" 2
 fi
 
 case "$1" in
@@ -72,8 +129,14 @@ case "$perintah" in
         fi
         exec "$root/build/flowformd" "$perintah" "$@"
         ;;
-    bangun|ukur|periksa|ekspor) ;;
-    *) galat "E_PERINTAH" "perintah tidak dikenal: $perintah" "pakai: bangun | ukur | periksa | ekspor | mcp | agen" 2 ;;
+    bangun|ukur|periksa|ekspor|pratinjau)
+        for arg_help in "$@"; do
+            case "$arg_help" in
+                --help|-h) usage_perintah "$perintah"; exit 0 ;;
+            esac
+        done
+        ;;
+    *) galat "E_PERINTAH" "perintah tidak dikenal: $perintah" "pakai: bangun | ukur | periksa | ekspor | pratinjau | mcp | agen" 2 ;;
 esac
 
 desain=""
@@ -97,6 +160,8 @@ while [ $# -gt 0 ]; do
             format=$2; shift 2 ;;
         --format=*)
             format=${1#--format=}; shift ;;
+        --json)
+            shift ;;
         --)
             shift
             while [ $# -gt 0 ]; do
@@ -104,7 +169,7 @@ while [ $# -gt 0 ]; do
                 shift
             done
             ;;
-        -*) galat "E_OPTION" "opsi tidak dikenal: $1" "opsi: --resolusi N --keluar DIR --format F" 2 ;;
+        -*) galat "E_OPTION" "opsi tidak dikenal: $1" "opsi: --resolusi N --keluar DIR --format F --json" 2 ;;
         *)
             if [ -z "$desain" ]; then desain=$1; else galat "E_ARGUMEN" "argumen berlebih: $1" "hanya satu berkas desain" 2; fi
             shift ;;
@@ -120,9 +185,6 @@ esac
 
 desain_dir=$(CDPATH='' cd -- "$(dirname -- "$desain")" && pwd) || galat "E_DESAIN_TIDAK_ADA" "direktori desain tidak dapat diakses: $desain" "periksa izin direktori" 3
 desain_abs="$desain_dir/$(basename -- "$desain")"
-core="$root/lib/ff_alir.alir"
-[ -f "$core" ] || galat "E_TOOLCHAIN" "pustaka inti tidak ditemukan: lib/ff_alir.alir" "jalankan dari akar repo Flowform" 1
-[ -x "$alir_v3" ] || galat "E_TOOLCHAIN" "compiler Alir $alir_versi belum dibangun" "jalankan: make toolchain" 1
 
 # Validasi nilai opsi di sini agar tidak perlu mengompilasi untuk argumen salah.
 if [ -n "$resolusi" ]; then
@@ -136,6 +198,19 @@ fi
 if [ -n "$keluar" ]; then
     mkdir -p -- "$keluar" 2>/dev/null || galat "E_TULIS" "tidak dapat membuat direktori keluaran: $keluar" "periksa jalur dan izin" 5
 fi
+
+# Pratinjau CLI: renderer C soft-deterministik di build/flowformd (tanpa compiler Alir).
+if [ "$perintah" = "pratinjau" ]; then
+    [ -x "$root/build/flowformd" ] || galat "E_TOOLCHAIN" "cangkang build/flowformd belum dibangun" "jalankan: make shell" 1
+    keluar_dir=${keluar:-.}
+    keluar_dir=${keluar_dir%/}
+    [ -n "$keluar_dir" ] || keluar_dir=/
+    exec "$root/build/flowformd" pratinjau --mesh "$keluar_dir/mesh.stl" --png "$keluar_dir/mesh.png" --json
+fi
+
+core="$root/lib/ff_alir.alir"
+[ -f "$core" ] || galat "E_TOOLCHAIN" "pustaka inti tidak ditemukan: lib/ff_alir.alir" "jalankan dari akar repo Flowform" 1
+[ -x "$alir_v3" ] || galat "E_TOOLCHAIN" "compiler Alir $alir_versi belum dibangun" "jalankan: make toolchain" 1
 
 # Hitung kunci cache dari isi inti + desain + versi compiler + versi CC.
 kunci=$( {

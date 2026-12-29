@@ -2253,7 +2253,7 @@ int flowform_subperintah(int argc, char **argv);
 void flowform_sha256_hex(const void *data, size_t n, char out[65]);
 
 int main(int argc, char **argv) {
-    if (argc >= 2 && (strcmp(argv[1], "mcp") == 0 || strcmp(argv[1], "agen") == 0)) {
+    if (argc >= 2 && (strcmp(argv[1], "mcp") == 0 || strcmp(argv[1], "agen") == 0 || strcmp(argv[1], "pratinjau") == 0)) {
         return flowform_subperintah(argc - 1, argv + 1);
     }
     const char *root_arg = NULL, *ui_arg = NULL;

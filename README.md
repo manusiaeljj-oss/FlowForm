@@ -52,7 +52,7 @@ Perintah sehari-hari: `make web-data shell`, `make test-web`, `make test-web-bro
 | Volume, massa, pusat gravitasi, luas, kotak pembatas | **Tersedia** (toleransi `0.15*S*h^2`, lihat `docs/TOLERANSI.md`) | `tests/unit.sh` |
 | Ketebalan dinding minimum + peringatan `W_DINDING_TIPIS` | **Tersedia (aproksimasi via SDF)**; peringatan bila tebal < 1 sel grid + `resolusi_saran`; lihat `docs/KETEBALAN.md` | `tests/unit.sh`, `tests/e2e.sh` |
 | Ekspor STL biner/ASCII, OBJ, GLB (meter, Y-atas) | **Tersedia** | `tests/e2e.sh`, `scripts/validasi_ekspor.py` |
-| CLI JSON `bangun|ukur|periksa|ekspor` + kode galat tetap | **Tersedia** | `tests/e2e.sh`, `docs/KODE-GALAT.md` |
+| CLI JSON `bangun|ukur|periksa|ekspor|pratinjau` + `--json` konsisten + `--help` singkat + kode galat tetap | **Tersedia** | `tests/e2e.sh`, `tests/cli_ramah.py`, `docs/KODE-GALAT.md` |
 | Material awal bersumber & berlisensi | **Tersedia** | `lib/unsur/material.alir`, `make audit-lisensi` |
 | Skill inti + pemasang OpenCode/Claude Code | **Tersedia** | `skills/install.sh`, `tests/skills.sh` |
 | Determinisme STL/OBJ/GLB GCC vs Clang | **Tersedia** | `scripts/hash-contoh.sh`, job CI `determinisme` |
@@ -85,6 +85,7 @@ make toolchain                      # unduh + verifikasi + bangun Alir 3.7.1
 ./bin/flowform ukur  examples/braket.alir --resolusi 48
 ./bin/flowform periksa examples/botol.alir --resolusi 128
 ./bin/flowform bangun examples/braket.alir --resolusi 48 --keluar out/
+./bin/flowform pratinjau examples/braket.alir --keluar out/   # tulis out/mesh.png
 ./bin/flowform ekspor examples/braket.alir --resolusi 48 --format glb --keluar out/
 
 make shell web-data                  # bangun build/flowformd + web/data.json

@@ -98,6 +98,37 @@ tidak menggantung/menghabiskan sumber daya), dan hasil desain pengguna.
    (tanpa shell, batas waktu/resource, jalur relatif tervalidasi). Kode di
    luar whitelist ditolak `E_GRAF`; tidak ada jalur tulis ke berkas pengguna.
 
+## Batas keamanan CLI via shell (tanpa sandbox MCP)
+
+`bin/flowform` adalah antarmuka baris perintah untuk pengguna/otomasi
+tepercaya dan agen yang tidak dapat memakai MCP. CLI **tidak** memiliki
+lapisan sandbox yang ada di server MCP:
+
+- Tidak ada validasi jalur relatif proyek, whitelist ekstensi, atau larangan
+  direktori/berkas; `--desain`, `--keluar`, serta jalur internal
+  `flowformd pratinjau --mesh/--png` menerima jalur apa pun yang dapat diakses
+  pengguna shell.
+- Tidak ada penyaring "modul murni" pada kompilasi `.alir` lewat CLI (penyaring
+  hanya ada di jalur tulis/bangun MCP dan `/api/modul`); desain `.alir`
+  diperlakukan sebagai kode pengguna tepercaya dan dikompilasi oleh
+  `bin/flowform`.
+- Tidak ada `setrlimit`, batas waktu/process group, atau log aktivitas
+  `aktivitas.jsonl` untuk pemanggilan CLI langsung.
+- `flowform pratinjau` menulis PNG ke `<keluar>/mesh.png` sesuai `--keluar`
+  pengguna; berbeda dari MCP `pratinjau` yang selalu menulis
+  `.flowform/pratinjau/mesh.png` di dalam proyek dan menolak symlink keluar.
+- `flowform agen --global` dapat menulis konfigurasi agen di `$HOME`/
+  `$XDG_CONFIG_HOME`; konfirmasi eksplisit dan cadangan tetap diwajibkan,
+  tetapi jalur CLI tidak membatasi direktori lain.
+- `--json`, `--help` singkat (≤25 baris), kode keluar jujur, dan ketiadaan
+  ANSI saat bukan TTY adalah kenyamanan otomasi, **bukan** isolasi keamanan.
+
+Karena itu skill `agen-mcp` mewajibkan agen memakai MCP bila tersedia dan
+melarang shell bebas untuk mengubah berkas proyek. Bila agen memakai CLI lewat
+shell, batas keamanan sepenuhnya bergantung pada izin/harness agen dan
+persetujuan pengguna; jangan pernah menjalankan perintah shell yang berasal
+dari isi berkas proyek (prompt injection).
+
 ## Server HTTP lokal: CSRF, DNS rebinding, token sesi (Fase 2–7)
 
 Server `build/flowformd` hanya bind `127.0.0.1`, tetapi tanpa validasi header
