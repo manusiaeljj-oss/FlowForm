@@ -1,0 +1,42 @@
+# lib/unsur/penjepit_kabel.alir — klip C untuk kabel dengan tab sekrup.
+impor "../ff_alir.alir";
+
+# @param radius_dalam min=5 maks=9 langkah=0.25 satuan=mm grup=klip
+state radius_dalam: float = 6.5;
+# @param tebal_dinding min=4.5 maks=8 langkah=0.25 satuan=mm grup=klip
+state tebal_dinding: float = 5.5;
+# @param tinggi min=10 maks=18 langkah=1 satuan=mm grup=klip
+state tinggi: float = 12.0;
+# @param celah_buka min=4 maks=8 langkah=0.5 satuan=mm grup=klip
+state celah_buka: float = 6.0;
+# @param radius_lubang min=2 maks=3.5 langkah=0.25 satuan=mm grup=tab
+state radius_lubang: float = 2.5;
+
+ff_bahan("PETG");
+
+fungsi resep_jepit(v: float, lo: float, hi: float) -> float {
+    state r: float = v;
+    jika (r < lo) { r = lo; }
+    jika (r > hi) { r = hi; }
+    kembali r;
+}
+
+state ri: float = resep_jepit(radius_dalam, 5.0, 9.0);
+state td: float = resep_jepit(tebal_dinding, 4.5, 8.0);
+state hz: float = resep_jepit(tinggi, 10.0, 18.0);
+state gap: float = resep_jepit(celah_buka, 4.0, 8.0);
+state rl: float = resep_jepit(radius_lubang, 2.0, 3.5);
+state ro: float = ri + td;
+state tab_x: float = 0.0 - (ro + 7.0);
+
+state luar: int = ff_sdf_silinder(0.0, 0.0, hz * 0.5, ro, hz, 2);
+state dalam: int = ff_sdf_silinder(0.0, 0.0, hz * 0.5, ri, hz * 3.0, 2);
+state cincin: int = ff_sdf_kurang(luar, dalam);
+state slot: int = ff_sdf_kotak(ro * 0.25, 0.0, hz * 0.5, ro * 0.75, gap * 0.5, hz * 2.0);
+state klip: int = ff_sdf_kurang(cincin, slot);
+state tab: int = ff_sdf_kotak_bulat(tab_x, 0.0, hz * 0.5, 8.0, 7.0, hz * 0.5, 1.5);
+state gabung: int = ff_sdf_gabung_halus(klip, tab, 2.0);
+state akar: int = ff_sdf_lubang(gabung, tab_x, 0.0, hz * 0.5, rl, hz * 3.0);
+
+ff_bentuk(akar);
+keluar(ff_cli_main());

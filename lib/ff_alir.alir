@@ -57,6 +57,12 @@ publik fungsi ff_geom_atom_ulang() -> int { kembali 16; }
 publik fungsi ff_geom_atom_revolve() -> int { kembali 17; }
 publik fungsi ff_geom_atom_ulir() -> int { kembali 18; }
 publik fungsi ff_geom_atom_busur() -> int { kembali 19; }
+publik fungsi ff_geom_atom_kotak_bulat() -> int { kembali 20; }
+publik fungsi ff_geom_atom_kotak_chamfer() -> int { kembali 21; }
+publik fungsi ff_geom_atom_cangkang_terbuka() -> int { kembali 22; }
+publik fungsi ff_geom_atom_cermin() -> int { kembali 23; }
+publik fungsi ff_geom_atom_pola_linear() -> int { kembali 24; }
+publik fungsi ff_geom_atom_pola_melingkar() -> int { kembali 25; }
 
 fungsi i_ambil(n: int, slot: int) -> int {
     kembali NODE_I[n * 5 + slot];
@@ -419,6 +425,59 @@ publik fungsi ff_sdf_busur(cx: float, cy: float, cz: float, R: float, r: float,
     kembali n;
 }
 
+# Kotak bertepi bulat (fillet) dengan setengah-ukuran hx,hy,hz dan radius r.
+# Rumus SDF standar: q = |p-c| - (h - r); length(max(q,0)) + min(max(q),0) - r.
+publik fungsi ff_sdf_kotak_bulat(cx: float, cy: float, cz: float,
+                                 hx: float, hy: float, hz: float, r: float) -> int {
+    state n: int = node_baru(20);
+    state ax: float = mutlak(hx);
+    state ay: float = mutlak(hy);
+    state az: float = mutlak(hz);
+    state rr: float = mutlak(r);
+    state mh: float = ax;
+    jika (n < 0) { kembali -1; }
+    jika (ay < mh) { mh = ay; }
+    jika (az < mh) { mh = az; }
+    jika (rr > mh * 0.98) { rr = mh * 0.98; }
+    jika (rr < 0.0) { rr = 0.0; }
+    f_ubah(n, 0, cx); f_ubah(n, 1, cy); f_ubah(n, 2, cz);
+    f_ubah(n, 3, ax); f_ubah(n, 4, ay); f_ubah(n, 5, az);
+    f_ubah(n, 6, rr);
+    batas_set(n, cx - ax, cy - ay, cz - az, cx + ax, cy + ay, cz + az);
+    kembali n;
+}
+
+publik fungsi ff_sdf_bulat_tepi_kotak(cx: float, cy: float, cz: float,
+                                      hx: float, hy: float, hz: float, r: float) -> int {
+    kembali ff_sdf_kotak_bulat(cx, cy, cz, hx, hy, hz, r);
+}
+
+# Kotak dengan chamfer sisi c (potong diagonal 45 derajat pada 12 rusuk).
+publik fungsi ff_sdf_kotak_chamfer(cx: float, cy: float, cz: float,
+                                   hx: float, hy: float, hz: float, c: float) -> int {
+    state n: int = node_baru(21);
+    state ax: float = mutlak(hx);
+    state ay: float = mutlak(hy);
+    state az: float = mutlak(hz);
+    state cc: float = mutlak(c);
+    state mh: float = ax;
+    jika (n < 0) { kembali -1; }
+    jika (ay < mh) { mh = ay; }
+    jika (az < mh) { mh = az; }
+    jika (cc > mh * 0.9) { cc = mh * 0.9; }
+    jika (cc < 0.0) { cc = 0.0; }
+    f_ubah(n, 0, cx); f_ubah(n, 1, cy); f_ubah(n, 2, cz);
+    f_ubah(n, 3, ax); f_ubah(n, 4, ay); f_ubah(n, 5, az);
+    f_ubah(n, 6, cc);
+    batas_set(n, cx - ax, cy - ay, cz - az, cx + ax, cy + ay, cz + az);
+    kembali n;
+}
+
+publik fungsi ff_sdf_chamfer_kotak(cx: float, cy: float, cz: float,
+                                   hx: float, hy: float, hz: float, c: float) -> int {
+    kembali ff_sdf_kotak_chamfer(cx, cy, cz, hx, hy, hz, c);
+}
+
 # ---------- Operasi ----------
 
 fungsi gabung_batas(n: int, a: int, b: int) -> int {
@@ -687,6 +746,154 @@ publik fungsi ff_sdf_ulang(a: int, ox: float, oy: float, oz: float,
     kembali n;
 }
 
+# ---------- Operasi/pola Fase 10 ----------
+
+# Fillet: untuk simpul kotak (jenis 2) dibangun ulang sebagai kotak_bulat dengan
+# radius tetap (tepi tervariasi tetap di dalam dimensi); untuk bentuk lain
+# memakai offset keluar (rounding tepi cembung via SDF offset).
+publik fungsi ff_sdf_fillet(a: int, r: float) -> int {
+    state jenis: int = -1;
+    jika (a >= 0 && a < ff_geom_jumlah()) { jenis = i_ambil(a, 0); }
+    jika (jenis == 2) {
+        kembali ff_sdf_kotak_bulat(f_ambil(a, 0), f_ambil(a, 1), f_ambil(a, 2),
+                                   f_ambil(a, 3), f_ambil(a, 4), f_ambil(a, 5), mutlak(r));
+    }
+    kembali ff_sdf_offset(a, mutlak(r));
+}
+
+publik fungsi ff_sdf_bulat_tepi(a: int, r: float) -> int {
+    kembali ff_sdf_fillet(a, r);
+}
+
+# Chamfer: untuk kotak memakai kotak_chamfer; bentuk lain di-inset via offset
+# -c (aproksimasi bevel seragam; gunakan kotak_chamfer untuk hasil presisi).
+publik fungsi ff_sdf_chamfer(a: int, c: float) -> int {
+    state jenis: int = -1;
+    state cc: float = mutlak(c);
+    jika (a >= 0 && a < ff_geom_jumlah()) { jenis = i_ambil(a, 0); }
+    jika (jenis == 2) {
+        kembali ff_sdf_kotak_chamfer(f_ambil(a, 0), f_ambil(a, 1), f_ambil(a, 2),
+                                     f_ambil(a, 3), f_ambil(a, 4), f_ambil(a, 5), cc);
+    }
+    kembali ff_sdf_offset(a, 0.0 - cc);
+}
+
+# Cangkang berongga dengan satu muka terbuka pada arah +sumbu (0=x,1=y,2=z).
+# Rongga = erosi bentuk oleh tebal, digabung salinan erosi yang digeser
+# 1.5*tebal ke arah buka sehingga menembus muka atas.
+publik fungsi ff_sdf_cangkang_terbuka(a: int, tebal: float, sumbu: int) -> int {
+    state n: int = node_baru(22);
+    state t: float = mutlak(tebal);
+    state ax: int = sumbu;
+    jika (n < 0) { kembali -1; }
+    jika (t < 1.0e-6) { t = 1.0e-6; }
+    jika (ax < 0 || ax > 2) { ax = 2; }
+    i_ubah(n, 1, a); i_ubah(n, 2, ax);
+    f_ubah(n, 0, t);
+    jika (a >= 0 && a < ff_geom_jumlah()) {
+        batas_set(n, f_ambil(a, 12), f_ambil(a, 13), f_ambil(a, 14),
+                  f_ambil(a, 15), f_ambil(a, 16), f_ambil(a, 17));
+    }
+    kembali n;
+}
+
+# Cermin terhadap bidang tegak lurus sumbu melalui titik asal (0,0,0).
+publik fungsi ff_sdf_cermin(a: int, sumbu: int) -> int {
+    state n: int = node_baru(23);
+    state ax: int = sumbu;
+    state mnx: float = 0.0;
+    state mny: float = 0.0;
+    state mnz: float = 0.0;
+    state mxx: float = 0.0;
+    state mxy: float = 0.0;
+    state mxz: float = 0.0;
+    jika (n < 0) { kembali -1; }
+    jika (ax < 0 || ax > 2) { ax = 2; }
+    i_ubah(n, 1, a); i_ubah(n, 2, ax);
+    jika (a >= 0 && a < ff_geom_jumlah()) {
+        mnx = f_ambil(a, 12); mny = f_ambil(a, 13); mnz = f_ambil(a, 14);
+        mxx = f_ambil(a, 15); mxy = f_ambil(a, 16); mxz = f_ambil(a, 17);
+        jika (ax == 0) { mnx = 0.0 - mxx; mxx = 0.0 - f_ambil(a, 12); }
+        selain jika (ax == 1) { mny = 0.0 - mxy; mxy = 0.0 - f_ambil(a, 13); }
+        selain { mnz = 0.0 - mxz; mxz = 0.0 - f_ambil(a, 14); }
+        batas_set(n, mnx, mny, mnz, mxx, mxy, mxz);
+    }
+    kembali n;
+}
+
+# Pola linear n salinan berjarak jarak di sepanjang sumbu X, terpusat di 0.
+publik fungsi ff_sdf_pola_linear(a: int, n: int, jarak: float) -> int {
+    state idx: int = node_baru(24);
+    state cnt: int = n;
+    state sp: float = jarak;
+    state half: float = 0.0;
+    jika (idx < 0) { kembali -1; }
+    jika (cnt < 1) { cnt = 1; }
+    jika (cnt > 64) { cnt = 64; }
+    jika (mutlak(sp) < 1.0e-9) { sp = 1.0; }
+    i_ubah(idx, 1, a); i_ubah(idx, 2, cnt);
+    f_ubah(idx, 0, sp);
+    jika (a >= 0 && a < ff_geom_jumlah()) {
+        half = 0.5 * ke_float(cnt - 1) * sp;
+        jika (half < 0.0) { half = 0.0 - half; }
+        batas_set(idx, f_ambil(a, 12) - half, f_ambil(a, 13), f_ambil(a, 14),
+                  f_ambil(a, 15) + half, f_ambil(a, 16), f_ambil(a, 17));
+    }
+    kembali idx;
+}
+
+# Pola melingkar n salinan berputar terhadap sumbu Z di titik asal.
+publik fungsi ff_sdf_pola_melingkar(a: int, n: int) -> int {
+    state idx: int = node_baru(25);
+    state cnt: int = n;
+    state rmax: float = 0.0;
+    state x0: float = 0.0;
+    state x1: float = 0.0;
+    state y0: float = 0.0;
+    state y1: float = 0.0;
+    state r: float = 0.0;
+    jika (idx < 0) { kembali -1; }
+    jika (cnt < 1) { cnt = 1; }
+    jika (cnt > 64) { cnt = 64; }
+    i_ubah(idx, 1, a); i_ubah(idx, 2, cnt);
+    jika (a >= 0 && a < ff_geom_jumlah()) {
+        x0 = f_ambil(a, 12); x1 = f_ambil(a, 15);
+        y0 = f_ambil(a, 13); y1 = f_ambil(a, 16);
+        r = akar(x0 * x0 + y0 * y0); rmax = r;
+        r = akar(x0 * x0 + y1 * y1); jika (r > rmax) { rmax = r; }
+        r = akar(x1 * x1 + y0 * y0); jika (r > rmax) { rmax = r; }
+        r = akar(x1 * x1 + y1 * y1); jika (r > rmax) { rmax = r; }
+        batas_set(idx, 0.0 - rmax, 0.0 - rmax, f_ambil(a, 14),
+                  rmax, rmax, f_ambil(a, 17));
+    }
+    kembali idx;
+}
+
+# Lubang silinder sumbu Z menembus/turun dari posisi (px,py,pz) sepanjang kedalaman.
+publik fungsi ff_sdf_lubang(a: int, px: float, py: float, pz: float,
+                            radius: float, kedalaman: float) -> int {
+    state cyl: int = ff_sdf_silinder(px, py, pz, mutlak(radius), mutlak(kedalaman), 2);
+    kembali ff_sdf_kurang(a, cyl);
+}
+
+publik fungsi ff_sdf_lubang_sumbu(a: int, px: float, py: float, pz: float,
+                                  radius: float, kedalaman: float, sumbu: int) -> int {
+    state cyl: int = ff_sdf_silinder(px, py, pz, mutlak(radius), mutlak(kedalaman), sumbu);
+    kembali ff_sdf_kurang(a, cyl);
+}
+
+# Rusuk/penguat: menambahkan balok penguat (kotak) ke bentuk.
+publik fungsi ff_sdf_rusuk(a: int, px: float, py: float, pz: float,
+                           hx: float, hy: float, hz: float) -> int {
+    state rib: int = ff_sdf_kotak(px, py, pz, mutlak(hx), mutlak(hy), mutlak(hz));
+    kembali ff_sdf_gabung(a, rib);
+}
+
+publik fungsi ff_sdf_penguat(a: int, px: float, py: float, pz: float,
+                             hx: float, hy: float, hz: float) -> int {
+    kembali ff_sdf_rusuk(a, px, py, pz, hx, hy, hz);
+}
+
 # ---------- Evaluasi SDF ----------
 fungsi geo_sd_poligon2(off: int, n: int, px: float, py: float) -> float {
     state d: float = 1.0e30;
@@ -797,6 +1004,11 @@ publik fungsi ff_sdf_nilai(n: int, x: float, y: float, z: float) -> float {
     state kk: float = 0.0;
     state kd: float = 0.0;
     state tb: float = 0.0;
+    state j: int = 0;
+    state off: float = 0.0;
+    state cnt: int = 0;
+    state ch: float = 0.0;
+    state ang: float = 0.0;
 
     jika (n < 0 || n >= ff_geom_jumlah()) { kembali 1.0e30; }
     jenis = i_ambil(n, 0);
@@ -1099,6 +1311,109 @@ publik fungsi ff_sdf_nilai(n: int, x: float, y: float, z: float) -> float {
         d = panjang3(ex, ey, w) - kd;
         jika (d < c) { kembali d; }
         kembali c;
+    }
+
+    jika (jenis == 20) {
+        # kotak bertepi bulat (fillet)
+        rr = f_ambil(n, 6);
+        qx = mutlak(x - f_ambil(n, 0)) - (f_ambil(n, 3) - rr);
+        qy = mutlak(y - f_ambil(n, 1)) - (f_ambil(n, 4) - rr);
+        qz = mutlak(z - f_ambil(n, 2)) - (f_ambil(n, 5) - rr);
+        ex = 0.0; jika (qx > 0.0) { ex = qx; }
+        ey = 0.0; jika (qy > 0.0) { ey = qy; }
+        ez = 0.0; jika (qz > 0.0) { ez = qz; }
+        m = m3(qx, qy, qz);
+        jika (m > 0.0) { m = 0.0; }
+        kembali panjang3(ex, ey, ez) + m - rr;
+    }
+
+    jika (jenis == 21) {
+        # kotak chamfer: kotak irisan tiga bidang diagonal
+        qx = mutlak(x - f_ambil(n, 0)) - f_ambil(n, 3);
+        qy = mutlak(y - f_ambil(n, 1)) - f_ambil(n, 4);
+        qz = mutlak(z - f_ambil(n, 2)) - f_ambil(n, 5);
+        ex = 0.0; jika (qx > 0.0) { ex = qx; }
+        ey = 0.0; jika (qy > 0.0) { ey = qy; }
+        ez = 0.0; jika (qz > 0.0) { ez = qz; }
+        m = m3(qx, qy, qz);
+        jika (m > 0.0) { m = 0.0; }
+        d = panjang3(ex, ey, ez) + m;
+        ch = f_ambil(n, 6);
+        a = (mutlak(x - f_ambil(n, 0)) + mutlak(y - f_ambil(n, 1))
+             - (f_ambil(n, 3) + f_ambil(n, 4) - ch)) / 1.4142135623730951;
+        jika (a > d) { d = a; }
+        a = (mutlak(x - f_ambil(n, 0)) + mutlak(z - f_ambil(n, 2))
+             - (f_ambil(n, 3) + f_ambil(n, 5) - ch)) / 1.4142135623730951;
+        jika (a > d) { d = a; }
+        a = (mutlak(y - f_ambil(n, 1)) + mutlak(z - f_ambil(n, 2))
+             - (f_ambil(n, 4) + f_ambil(n, 5) - ch)) / 1.4142135623730951;
+        jika (a > d) { d = a; }
+        kembali d;
+    }
+
+    jika (jenis == 22) {
+        # cangkang terbuka: luar - rongga(erosi + salinan geser sepanjang sumbu)
+        rr = f_ambil(n, 0);
+        jika (rr < 1.0e-6) { rr = 1.0e-6; }
+        ax = i_ambil(n, 2);
+        a = ff_sdf_nilai(i_ambil(n, 1), x, y, z);
+        qx = x; qy = y; qz = z;
+        jika (ax == 0) { qx = x - rr * 1.5; }
+        selain jika (ax == 1) { qy = y - rr * 1.5; }
+        selain { qz = z - rr * 1.5; }
+        b = ff_sdf_nilai(i_ambil(n, 1), qx, qy, qz) + rr;
+        c = a + rr;
+        jika (b < c) { c = b; }
+        d = 0.0 - c;
+        jika (a > d) { kembali a; }
+        kembali d;
+    }
+
+    jika (jenis == 23) {
+        # cermin terhadap bidang sumbu melalui origin
+        ax = i_ambil(n, 2);
+        qx = x; qy = y; qz = z;
+        jika (ax == 0) { qx = 0.0 - x; }
+        selain jika (ax == 1) { qy = 0.0 - y; }
+        selain { qz = 0.0 - z; }
+        kembali ff_sdf_nilai(i_ambil(n, 1), qx, qy, qz);
+    }
+
+    jika (jenis == 24) {
+        # pola linear n salinan di X terpusat
+        cnt = i_ambil(n, 2);
+        jika (cnt < 1) { cnt = 1; }
+        off = f_ambil(n, 0);
+        jika (mutlak(off) < 1.0e-9) { off = 1.0; }
+        d = 1.0e30;
+        j = 0;
+        selama (j < cnt) {
+            a = (ke_float(j) - 0.5 * ke_float(cnt - 1)) * off;
+            b = ff_sdf_nilai(i_ambil(n, 1), x - a, y, z);
+            jika (b < d) { d = b; }
+            j = j + 1;
+        }
+        kembali d;
+    }
+
+    jika (jenis == 25) {
+        # pola melingkar n salinan terhadap sumbu Z
+        cnt = i_ambil(n, 2);
+        jika (cnt < 1) { cnt = 1; }
+        jika (cnt == 1) { kembali ff_sdf_nilai(i_ambil(n, 1), x, y, z); }
+        ang = 6.28318530717958647692 / ke_float(cnt);
+        d = 1.0e30;
+        j = 0;
+        selama (j < cnt) {
+            cs = cos(ang * ke_float(j));
+            sn = sin(ang * ke_float(j));
+            qx = x * cs + y * sn;
+            qy = 0.0 - x * sn + y * cs;
+            b = ff_sdf_nilai(i_ambil(n, 1), qx, qy, z);
+            jika (b < d) { d = b; }
+            j = j + 1;
+        }
+        kembali d;
     }
 
     kembali 1.0e30;
@@ -3985,6 +4300,10 @@ publik fungsi ff_cli_main() -> int {
     state dia_pegangan: float = 0.0;
     state rasio_fitur: float = 0.0;
     state rasio_pegangan: float = 0.0;
+    state min_tebal: float = 0.0;
+    state min_fitur: float = 0.0;
+    state min_pegangan: float = 0.0;
+    state teks_saran: teks = "";
 
     jika (argc() < 2) {
         pb_bebas(pb);
@@ -4134,6 +4453,10 @@ publik fungsi ff_cli_main() -> int {
     }
 
     rho = ff_material_kerapatan(FF_BAHAN);
+    min_tebal = M_H;
+    jika (min_tebal < 1.6) { min_tebal = 1.6; }
+    min_fitur = 2.0 * M_H;
+    min_pegangan = 3.0 * M_H;
     lulus = 0;
     jika (M_TERTUTUP == 1 && M_MANIFOLD == 1 && M_ORIENTASI == 1 &&
          M_SEGITIGA_DEGENERAT == 0 && tebal > 0.0 && tipis == 0 &&
@@ -4166,6 +4489,16 @@ publik fungsi ff_cli_main() -> int {
         json_pb_kunci(pb, "sel_mm"); ex_angka_tetap(pb, M_H, 4); json_pb_koma(pb);
         json_pb_kunci(pb, "rasio_tebal_sel"); ex_angka_tetap(pb, rasio_tebal, 4); json_pb_koma(pb);
         json_pb_kunci(pb, "resolusi_saran"); json_pb_int(pb, resolusi_saran);
+        json_pb_koma(pb);
+        json_pb_kunci(pb, "saran");
+        teks_saran = teks_gabung("tebal dinding ", float_cetak_tetap(tebal, 2));
+        teks_saran = teks_gabung(teks_saran, " mm terlalu tipis untuk FDM/sel grid ");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(M_H, 2));
+        teks_saran = teks_gabung(teks_saran, " mm; minimal ");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(min_tebal, 2));
+        teks_saran = teks_gabung(teks_saran, " mm atau naikkan resolusi ke ");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(ke_float(resolusi_saran), 0));
+        json_pb_teks(pb, teks_saran);
         json_pb_objek_tutup(pb);
     }
     jika (fitur_halus == 1) {
@@ -4180,6 +4513,16 @@ publik fungsi ff_cli_main() -> int {
         json_pb_kunci(pb, "sel_mm"); ex_angka_tetap(pb, M_H, 4); json_pb_koma(pb);
         json_pb_kunci(pb, "rasio_sel"); ex_angka_tetap(pb, rasio_fitur, 4); json_pb_koma(pb);
         json_pb_kunci(pb, "resolusi_saran"); json_pb_int(pb, saran_fitur);
+        json_pb_koma(pb);
+        json_pb_kunci(pb, "saran");
+        teks_saran = teks_gabung("kedalaman ulir ", float_cetak_tetap(kd_ulir, 2));
+        teks_saran = teks_gabung(teks_saran, " mm < 2 sel grid (");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(2.0 * M_H, 2));
+        teks_saran = teks_gabung(teks_saran, " mm); perbesar kedalaman ulir >= ");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(min_fitur, 2));
+        teks_saran = teks_gabung(teks_saran, " mm atau naikkan resolusi ke ");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(ke_float(saran_fitur), 0));
+        json_pb_teks(pb, teks_saran);
         json_pb_objek_tutup(pb);
     }
     jika (pegangan_tipis == 1) {
@@ -4194,6 +4537,16 @@ publik fungsi ff_cli_main() -> int {
         json_pb_kunci(pb, "sel_mm"); ex_angka_tetap(pb, M_H, 4); json_pb_koma(pb);
         json_pb_kunci(pb, "rasio_sel"); ex_angka_tetap(pb, rasio_pegangan, 4); json_pb_koma(pb);
         json_pb_kunci(pb, "resolusi_saran"); json_pb_int(pb, saran_pegangan);
+        json_pb_koma(pb);
+        json_pb_kunci(pb, "saran");
+        teks_saran = teks_gabung("diameter pegangan ", float_cetak_tetap(dia_pegangan, 2));
+        teks_saran = teks_gabung(teks_saran, " mm < 3 sel grid (");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(3.0 * M_H, 2));
+        teks_saran = teks_gabung(teks_saran, " mm); perbesar diameter >= ");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(min_pegangan, 2));
+        teks_saran = teks_gabung(teks_saran, " mm atau naikkan resolusi ke ");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(ke_float(saran_pegangan), 0));
+        json_pb_teks(pb, teks_saran);
         json_pb_objek_tutup(pb);
     }
     json_pb_array_tutup(pb);

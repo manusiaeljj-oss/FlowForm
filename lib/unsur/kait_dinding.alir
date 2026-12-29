@@ -1,0 +1,44 @@
+# lib/unsur/kait_dinding.alir — kait dinding dengan pelat sekrup & lengkung busur.
+impor "../ff_alir.alir";
+
+# @param lebar_plat min=30 maks=50 langkah=1 satuan=mm grup=plat
+state lebar_plat: float = 40.0;
+# @param tinggi_plat min=50 maks=75 langkah=1 satuan=mm grup=plat
+state tinggi_plat: float = 65.0;
+# @param tebal_plat min=5 maks=8 langkah=0.5 satuan=mm grup=plat
+state tebal_plat: float = 6.0;
+# @param radius_kait min=14 maks=22 langkah=1 satuan=mm grup=kait
+state radius_kait: float = 18.0;
+# @param diameter_kait min=6 maks=10 langkah=0.5 satuan=mm grup=kait
+state diameter_kait: float = 8.0;
+# @param radius_lubang min=2 maks=3.5 langkah=0.25 satuan=mm grup=plat
+state radius_lubang: float = 2.5;
+
+ff_bahan("PETG");
+
+fungsi resep_jepit(v: float, lo: float, hi: float) -> float {
+    state r: float = v;
+    jika (r < lo) { r = lo; }
+    jika (r > hi) { r = hi; }
+    kembali r;
+}
+
+state lp: float = resep_jepit(lebar_plat, 30.0, 50.0);
+state hp: float = resep_jepit(tinggi_plat, 50.0, 75.0);
+state tp: float = resep_jepit(tebal_plat, 5.0, 8.0);
+state rk: float = resep_jepit(radius_kait, 14.0, 22.0);
+state dk: float = resep_jepit(diameter_kait, 6.0, 10.0);
+state rl: float = resep_jepit(radius_lubang, 2.0, 3.5);
+state rk_maks: float = hp * 0.38;
+jika (rk > rk_maks) { rk = rk_maks; }
+
+state plat: int = ff_sdf_kotak_bulat(0.0, tp * 0.5, hp * 0.5, lp * 0.5, tp * 0.5, hp * 0.5, 2.0);
+state z_kait: float = hp * 0.28;
+state busur: int = ff_sdf_busur(0.0, tp, z_kait + rk, rk, dk * 0.5, 0, -90.0, 0.0);
+state tinggi_tip: float = rk * 0.8;
+state ujung: int = ff_sdf_kapsul(0.0, tp + rk, z_kait + rk, 0.0, tp + rk, z_kait + rk + tinggi_tip, dk * 0.5);
+state gabung: int = ff_sdf_gabung_halus(ff_sdf_gabung(plat, busur), ujung, 2.0);
+state akar: int = ff_sdf_lubang_sumbu(gabung, 0.0, tp * 0.5, hp * 0.82, rl, tp * 4.0, 1);
+
+ff_bentuk(akar);
+keluar(ff_cli_main());

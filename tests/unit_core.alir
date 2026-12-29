@@ -160,6 +160,45 @@ fungsi uji_sdf() -> int {
     cek("sdf ulang: salinan 0 negatif", ff_sdf_nilai(up, 0.0, 0.0, 0.0) < 0.0);
     cek("sdf ulang: salinan 2 negatif", ff_sdf_nilai(up, 12.0, 0.0, 0.0) < 0.0);
     cek("sdf ulang: celah positif", ff_sdf_nilai(up, 3.0, 0.0, 0.0) > 0.0);
+
+    kembali 0;
+}
+
+fungsi uji_sdf_pustaka() -> int {
+    state kotak: int = ff_sdf_kotak(0.0, 0.0, 0.0, 10.0, 10.0, 10.0);
+    state kb: int = ff_sdf_kotak_bulat(0.0, 0.0, 0.0, 10.0, 10.0, 10.0, 3.0);
+    state kc: int = ff_sdf_kotak_chamfer(0.0, 0.0, 0.0, 10.0, 10.0, 10.0, 3.0);
+    state ct: int = ff_sdf_cangkang_terbuka(kotak, 2.0, 2);
+    state bm: int = ff_sdf_kotak(5.0, 0.0, 0.0, 2.0, 2.0, 2.0);
+    state cm: int = ff_sdf_cermin(bm, 0);
+    state pl: int = ff_sdf_pola_linear(ff_sdf_bola(0.0, 0.0, 0.0, 2.0), 3, 10.0);
+    state pmk: int = ff_sdf_pola_melingkar(ff_sdf_kotak(10.0, 0.0, 0.0, 2.0, 2.0, 2.0), 4);
+    state lb: int = ff_sdf_lubang(kotak, 0.0, 0.0, 0.0, 3.0, 30.0);
+    state rk: int = ff_sdf_rusuk(kotak, 12.0, 0.0, 0.0, 4.0, 2.0, 2.0);
+    cek("kotak_bulat: pusat = -10", dekat(ff_sdf_nilai(kb, 0.0, 0.0, 0.0), -10.0, 1.0e-9));
+    cek("kotak_bulat: muka +x = 0", dekat(ff_sdf_nilai(kb, 10.0, 0.0, 0.0), 0.0, 1.0e-9));
+    cek("kotak_bulat: rusuk +x+y dibulatkan (positif)", ff_sdf_nilai(kb, 10.0, 10.0, 0.0) > 0.5);
+    cek("fillet kotak == kotak_bulat", dekat(ff_sdf_nilai(ff_sdf_fillet(ff_sdf_kotak(0.0, 0.0, 0.0, 10.0, 10.0, 10.0), 3.0), 10.0, 10.0, 0.0),
+                                        ff_sdf_nilai(kb, 10.0, 10.0, 0.0), 1.0e-9));
+    cek("kotak_chamfer: pusat negatif", ff_sdf_nilai(kc, 0.0, 0.0, 0.0) < -9.0);
+    cek("kotak_chamfer: muka +x = 0", dekat(ff_sdf_nilai(kc, 10.0, 0.0, 0.0), 0.0, 1.0e-9));
+    cek("kotak_chamfer: sudut +x+y terpotong (positif)", ff_sdf_nilai(kc, 9.5, 9.5, 0.0) > 0.5);
+    cek("cangkang_terbuka: dinding samping negatif", ff_sdf_nilai(ct, 9.0, 0.0, 0.0) < 0.0);
+    cek("cangkang_terbuka: dasar negatif", ff_sdf_nilai(ct, 0.0, 0.0, -9.0) < 0.0);
+    cek("cangkang_terbuka: mulut atas terbuka (positif)", ff_sdf_nilai(ct, 0.0, 0.0, 5.0) > 0.0);
+    cek("cermin: pusat pindah ke -5", ff_sdf_nilai(cm, -5.0, 0.0, 0.0) < 0.0);
+    cek("cermin: x=+5 positif", ff_sdf_nilai(cm, 5.0, 0.0, 0.0) > 0.0);
+    cek("pola_linear: salinan -10/0/+10 negatif",
+        ff_sdf_nilai(pl, -10.0, 0.0, 0.0) < 0.0 && ff_sdf_nilai(pl, 0.0, 0.0, 0.0) < 0.0 &&
+        ff_sdf_nilai(pl, 10.0, 0.0, 0.0) < 0.0);
+    cek("pola_linear: celah positif", ff_sdf_nilai(pl, 5.0, 0.0, 0.0) > 0.0);
+    cek("pola_melingkar: 4 salinan di sumbu",
+        ff_sdf_nilai(pmk, 10.0, 0.0, 0.0) < 0.0 && ff_sdf_nilai(pmk, 0.0, 10.0, 0.0) < 0.0 &&
+        ff_sdf_nilai(pmk, -10.0, 0.0, 0.0) < 0.0 && ff_sdf_nilai(pmk, 0.0, -10.0, 0.0) < 0.0);
+    cek("pola_melingkar: pusat positif", ff_sdf_nilai(pmk, 0.0, 0.0, 0.0) > 0.0);
+    cek("lubang: tengah berlubang positif", ff_sdf_nilai(lb, 0.0, 0.0, 0.0) > 0.0);
+    cek("lubang: dinding luar tetap negatif", ff_sdf_nilai(lb, 8.0, 0.0, 0.0) < 0.0);
+    cek("rusuk/penguat menempel: titik (14,0,0) negatif", ff_sdf_nilai(rk, 14.0, 0.0, 0.0) < 0.0);
     kembali 0;
 }
 
@@ -198,6 +237,29 @@ fungsi uji_semua_mesh() -> int {
                                     ff_sdf_silinder(10.0, 0.0, 0.0, 3.0, 16.0, 2)),
                        ff_sdf_torus(0.0, 12.0, 0.0, 6.0, 2.0, 0));
     uji_mesh("komposit", r, 24);
+
+    # Fase 10 A1: semua operasi baru harus manifold & tertutup
+    r = ff_sdf_kotak_bulat(0.0, 0.0, 0.0, 10.0, 8.0, 6.0, 2.5);
+    uji_mesh("kotak_bulat", r, 24);
+    r = ff_sdf_kotak_chamfer(0.0, 0.0, 0.0, 10.0, 8.0, 6.0, 2.0);
+    uji_mesh("kotak_chamfer", r, 24);
+    r = ff_sdf_fillet(ff_sdf_kotak(0.0, 0.0, 0.0, 10.0, 8.0, 6.0), 2.0);
+    uji_mesh("fillet", r, 24);
+    r = ff_sdf_chamfer(ff_sdf_kotak(0.0, 0.0, 0.0, 10.0, 8.0, 6.0), 2.0);
+    uji_mesh("chamfer", r, 24);
+    r = ff_sdf_cangkang_terbuka(ff_sdf_kotak(0.0, 0.0, 0.0, 10.0, 8.0, 8.0), 2.0, 2);
+    uji_mesh("cangkang_terbuka", r, 24);
+    r = ff_sdf_gabung(ff_sdf_kotak(5.0, 0.0, 0.0, 3.0, 3.0, 3.0),
+                      ff_sdf_cermin(ff_sdf_kotak(5.0, 0.0, 0.0, 3.0, 3.0, 3.0), 0));
+    uji_mesh("cermin", r, 24);
+    r = ff_sdf_pola_linear(ff_sdf_kotak(0.0, 0.0, 0.0, 2.0, 2.0, 2.0), 3, 3.0);
+    uji_mesh("pola_linear", r, 24);
+    r = ff_sdf_pola_melingkar(ff_sdf_kotak(2.5, 0.0, 0.0, 2.0, 2.0, 2.0), 4);
+    uji_mesh("pola_melingkar", r, 24);
+    r = ff_sdf_lubang(ff_sdf_kotak(0.0, 0.0, 0.0, 10.0, 10.0, 8.0), 0.0, 0.0, 0.0, 3.0, 30.0);
+    uji_mesh("lubang", r, 24);
+    r = ff_sdf_rusuk(ff_sdf_kotak(0.0, 0.0, 0.0, 10.0, 10.0, 8.0), 12.0, 0.0, 0.0, 4.0, 2.0, 2.0);
+    uji_mesh("rusuk", r, 24);
     kembali 0;
 }
 
@@ -393,6 +455,18 @@ fungsi uji_mesh_baru() -> int {
     st = uji_mesh("pegangan busur menempel ke badan", r, 24);
     vol_u = M_VOLUME;
     cek("pegangan busur menambah volume (menempel, tanpa lubang)", st == 0 && vol_u > vol_c + 100.0);
+
+    # komposit Fase 10: gabungan operasi baru -> determinisme hash mesh
+    r = ff_sdf_kotak_bulat(0.0, 0.0, 0.0, 12.0, 10.0, 8.0, 2.5);
+    r = ff_sdf_cangkang_terbuka(r, 2.5, 2);
+    r = ff_sdf_lubang(r, 0.0, 0.0, 0.0, 2.5, 30.0);
+    r = ff_sdf_rusuk(r, 14.0, 0.0, 0.0, 4.0, 2.0, 2.0);
+    r = ff_sdf_gabung(r, ff_sdf_pola_linear(ff_sdf_kotak_bulat(0.0, 0.0, 0.0, 1.5, 1.5, 1.5, 0.5), 3, 4.0));
+    st = uji_mesh("komposit pustaka-bentuk", r, 24);
+    h1 = hash_mesh();
+    st = ff_mesh_bangun(r, 24);
+    h2 = hash_mesh();
+    cek("komposit pustaka-bentuk: deterministik (hash sama)", st == 0 && h1 == h2);
     kembali 0;
 }
 
@@ -441,6 +515,7 @@ uji_tebal_pusat();
 uji_ekspor();
 uji_regresi_kotak();
 uji_primitif_baru();
+uji_sdf_pustaka();
 uji_mesh_baru();
 uji_normal();
 

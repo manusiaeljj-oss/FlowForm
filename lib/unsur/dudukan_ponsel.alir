@@ -1,0 +1,40 @@
+# lib/unsur/dudukan_ponsel.alir — dudukan ponsel bersandar (PLA/PETG).
+# Basis bulat, sandaran miring dengan pivot di dasar, dan bibir depan.
+impor "../ff_alir.alir";
+
+# @param lebar min=60 maks=85 langkah=1 satuan=mm grup=badan
+state lebar: float = 72.0;
+# @param tinggi_sandaran min=55 maks=85 langkah=1 satuan=mm grup=sandaran
+state tinggi_sandaran: float = 72.0;
+# @param sudut_sandaran min=55 maks=75 langkah=1 satuan=derajat grup=sandaran
+state sudut_sandaran: float = 68.0;
+# @param kedalaman_base min=55 maks=75 langkah=1 satuan=mm grup=badan
+state kedalaman_base: float = 62.0;
+# @param tebal min=5.5 maks=9 langkah=0.5 satuan=mm grup=badan
+state tebal: float = 6.0;
+
+ff_bahan("PLA");
+
+fungsi resep_jepit(v: float, lo: float, hi: float) -> float {
+    state r: float = v;
+    jika (r < lo) { r = lo; }
+    jika (r > hi) { r = hi; }
+    kembali r;
+}
+
+state lb: float = resep_jepit(lebar, 60.0, 85.0);
+state hs: float = resep_jepit(tinggi_sandaran, 55.0, 85.0);
+state sd: float = resep_jepit(sudut_sandaran, 55.0, 75.0);
+state dp: float = resep_jepit(kedalaman_base, 55.0, 75.0);
+state tb: float = resep_jepit(tebal, 5.5, 9.0);
+
+state base: int = ff_sdf_kotak_bulat(0.0, 0.0, tb * 0.5, lb * 0.5, dp * 0.5, tb * 0.5, 2.0);
+state slab: int = ff_sdf_kotak(0.0, 0.0, hs * 0.5, lb * 0.5 - 2.0, tb * 0.5, hs * 0.5);
+state miring: int = ff_sdf_putar(slab, 0, 0.0 - sd, 0.0, 0.0, 0.0);
+state pivot_y: float = dp * 0.5 - 12.0;
+state sandaran: int = ff_sdf_geser(miring, 0.0, pivot_y, tb - 1.0);
+state bibir: int = ff_sdf_kotak_bulat(0.0, 0.0 - dp * 0.5 + 7.0, tb + 4.5, lb * 0.5, 4.0, 5.5, 1.5);
+state akar: int = ff_sdf_gabung_halus(ff_sdf_gabung_halus(base, sandaran, 2.0), bibir, 2.0);
+
+ff_bentuk(akar);
+keluar(ff_cli_main());

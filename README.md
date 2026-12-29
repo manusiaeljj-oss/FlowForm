@@ -53,6 +53,7 @@ Perintah sehari-hari: `make web-data shell`, `make test-web`, `make test-web-bro
 | Ketebalan dinding minimum + peringatan `W_DINDING_TIPIS` | **Tersedia (aproksimasi via SDF)**; peringatan bila tebal < 1 sel grid + `resolusi_saran`; lihat `docs/KETEBALAN.md` | `tests/unit.sh`, `tests/e2e.sh` |
 | Ekspor STL biner/ASCII, OBJ, GLB (meter, Y-atas) | **Tersedia** | `tests/e2e.sh`, `scripts/validasi_ekspor.py` |
 | CLI JSON `bangun|ukur|periksa|ekspor|pratinjau` + `--json` konsisten + `--help` singkat + kode galat tetap | **Tersedia** | `tests/e2e.sh`, `tests/cli_ramah.py`, `docs/KODE-GALAT.md` |
+| Pustaka bentuk Fase 10 (`ff_sdf_kotak_bulat`/`fillet`, `chamfer`, `cangkang_terbuka`, `cermin`, `pola_linear`, `pola_melingkar`, `lubang`, `rusuk`) + 7 resep siap pakai di `lib/unsur/` + `saran` terstruktur pada peringatan `periksa` | **Tersedia** | `tests/unit_core.alir`, `tests/resep.py`, `tests/e2e.sh`, `scripts/hash-contoh.sh` (GCC==Clang) |
 | Material awal bersumber & berlisensi | **Tersedia** | `lib/unsur/material.alir`, `make audit-lisensi` |
 | Skill inti + pemasang OpenCode/Claude Code | **Tersedia** | `skills/install.sh`, `tests/skills.sh` |
 | Determinisme STL/OBJ/GLB GCC vs Clang | **Tersedia** | `scripts/hash-contoh.sh`, job CI `determinisme` |

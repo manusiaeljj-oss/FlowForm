@@ -1,0 +1,54 @@
+# lib/unsur/pegangan_ergonomis.alir — gagang putar dengan profil cekung-cekung.
+impor "../ff_alir.alir";
+
+# @param panjang min=70 maks=105 langkah=1 satuan=mm grup=gagang
+state panjang: float = 88.0;
+# @param radius_maks min=12 maks=18 langkah=0.5 satuan=mm grup=gagang
+state radius_maks: float = 15.0;
+# @param radius_lekuk min=8 maks=11 langkah=0.25 satuan=mm grup=gagang
+state radius_lekuk: float = 10.0;
+
+ff_bahan("PETG");
+
+fungsi resep_jepit(v: float, lo: float, hi: float) -> float {
+    state r: float = v;
+    jika (r < lo) { r = lo; }
+    jika (r > hi) { r = hi; }
+    kembali r;
+}
+
+state L: float = resep_jepit(panjang, 70.0, 105.0);
+state rm: float = resep_jepit(radius_maks, 12.0, 18.0);
+state rl: float = resep_jepit(radius_lekuk, 8.0, 11.0);
+jika (rl > rm - 2.0) { rl = rm - 2.0; }
+
+fungsi profil_gagang(Lv: float, rmax: float, rmin: float) -> daftar_float {
+    state p: daftar_float = daftar_f_baru();
+    state i: int = 0;
+    state n: int = 16;
+    state t: float = 0.0;
+    state g: float = 0.0;
+    state r: float = 0.0;
+    state z: float = 0.0;
+    state alur: float = 0.0;
+    daftar_f_dorong(p, 0.0); daftar_f_dorong(p, 0.0);
+    i = 0;
+    selama (i <= n) {
+        t = ke_float(i) / ke_float(n);
+        g = sin(3.14159265358979323846 * t);
+        alur = 0.5 - 0.5 * cos(12.566370614359172954 * t);
+        r = rmin + (rmax - rmin) * g - 1.0 * g * alur;
+        z = Lv * t;
+        daftar_f_dorong(p, r); daftar_f_dorong(p, z);
+        i = i + 1;
+    }
+    daftar_f_dorong(p, 0.0); daftar_f_dorong(p, Lv);
+    kembali p;
+}
+
+state prof: daftar_float = profil_gagang(L, rm, rl);
+state n_prof: int = daftar_f_panjang(prof) / 2;
+state akar: int = ff_sdf_revolve_profil(prof, n_prof);
+
+ff_bentuk(akar);
+keluar(ff_cli_main());

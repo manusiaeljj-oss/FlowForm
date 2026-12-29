@@ -1,0 +1,40 @@
+# lib/unsur/wadah_kotak_tutup.alir — resep kotak terbuka + tutup terpisah
+# (print-in-place, celah 3 mm) dengan tepi bulat. Dinding >= 4 mm.
+impor "../ff_alir.alir";
+
+# @param panjang_x min=55 maks=80 langkah=1 satuan=mm grup=badan
+state panjang_x: float = 70.0;
+# @param lebar_y min=35 maks=55 langkah=1 satuan=mm grup=badan
+state lebar_y: float = 45.0;
+# @param tinggi min=25 maks=45 langkah=1 satuan=mm grup=badan
+state tinggi: float = 34.0;
+# @param tebal_dinding min=4 maks=8 langkah=0.25 satuan=mm grup=dinding
+state tebal_dinding: float = 4.5;
+# @param celah_tutup min=2.5 maks=5 langkah=0.25 satuan=mm grup=tutup
+state celah_tutup: float = 3.0;
+
+ff_bahan("PET");
+
+fungsi resep_jepit(v: float, lo: float, hi: float) -> float {
+    state r: float = v;
+    jika (r < lo) { r = lo; }
+    jika (r > hi) { r = hi; }
+    kembali r;
+}
+
+state px: float = resep_jepit(panjang_x, 55.0, 80.0);
+state py: float = resep_jepit(lebar_y, 35.0, 55.0);
+state hz: float = resep_jepit(tinggi, 25.0, 45.0);
+state td: float = resep_jepit(tebal_dinding, 4.0, 8.0);
+state gap: float = resep_jepit(celah_tutup, 2.5, 5.0);
+state td_maks: float = py * 0.22;
+jika (td > td_maks) { td = td_maks; }
+jika (td < 4.0) { td = 4.0; }
+
+state luar: int = ff_sdf_kotak_bulat(0.0, 0.0, hz * 0.5, px * 0.5, py * 0.5, hz * 0.5, 2.0);
+state badan: int = ff_sdf_cangkang_terbuka(luar, td, 2);
+state tutup: int = ff_sdf_kotak_bulat(0.0, 0.0, hz + gap + td * 0.5, px * 0.5, py * 0.5, td * 0.5, 2.0);
+state akar: int = ff_sdf_gabung(badan, tutup);
+
+ff_bentuk(akar);
+keluar(ff_cli_main());
