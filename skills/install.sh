@@ -128,3 +128,9 @@ for s in "$srcroot"/*; do
         echo "install: dipasang $name -> $t"
     done
 done
+if [ "$do_hapus" = "1" ] && [ "$mode" = "proyek" ]; then
+    for base in $bases; do
+        rmdir "$base" 2>/dev/null || true
+        rmdir "$(dirname "$base")" 2>/dev/null || true
+    done
+fi

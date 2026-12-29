@@ -1,36 +1,34 @@
 #!/bin/sh
-# Uji skill inti + pemasang OpenCode/Claude Code.
+# Uji skill inti + pemasang OpenCode/Claude Code (Fase 10 B6).
 set -eu
 cd "$(dirname "$0")/.."
 
-for d in skills/core/geometri-sdf skills/core/material skills/core/desain-cetak skills/core/agen-mcp; do
-    f="$d/SKILL.md"
-    [ -f "$f" ] || { echo "skills: hilang $f" >&2; exit 1; }
-    head -n 1 "$f" | grep -q '^---$' || { echo "skills: $f tanpa frontmatter" >&2; exit 1; }
-    grep -q '^name: ' "$f" || { echo "skills: $f tanpa name" >&2; exit 1; }
-    grep -q '^description: .\+' "$f" || { echo "skills: $f tanpa description" >&2; exit 1; }
-done
-[ -f skills/core/LICENSE ] || { echo "skills: LICENSE hilang" >&2; exit 1; }
-grep -q 'CC0-1.0' skills/core/LICENSE || { echo "skills: lisensi bukan CC0" >&2; exit 1; }
-grep -q 'pratinjau' skills/core/agen-mcp/SKILL.md || { echo "skills: agen-mcp tidak menyebut pratinjau" >&2; exit 1; }
-grep -q 'pratinjau' skills/core/agen-mcp/references/tools.md || { echo "skills: tools.md tidak memuat pratinjau" >&2; exit 1; }
-grep -q 'Pakai MCP bila tersedia' skills/core/agen-mcp/SKILL.md || { echo "skills: aturan pemilihan jalur MCP hilang" >&2; exit 1; }
-grep -q 'flowform ... --json' skills/core/agen-mcp/SKILL.md || { echo "skills: fallback CLI --json hilang" >&2; exit 1; }
-grep -q 'Jangan memakai shell bebas untuk mengubah berkas proyek' skills/core/agen-mcp/SKILL.md || { echo "skills: larangan shell bebas hilang" >&2; exit 1; }
-grep -q 'tanpa sandbox MCP' docs/KEAMANAN.md || { echo "docs/KEAMANAN.md tidak memuat batas CLI" >&2; exit 1; }
+[ -x build/flowformd ] || { echo "skills: build/flowformd belum ada; jalankan make shell" >&2; exit 2; }
+python3 tests/skill_uji.py
 
 work="$PWD/.flowform/skills-test"
 rm -rf "$work"
 mkdir -p "$work/proj"
+before=$(cd "$work/proj" && find . -mindepth 1 | sort)
+
 sh skills/install.sh --proyek "$work/proj" --agen=opencode >/dev/null
 sh skills/install.sh --proyek "$work/proj" --agen=claude >/dev/null
 for a in .opencode/skills .claude/skills; do
-    for s in geometri-sdf material desain-cetak agen-mcp; do
+    for sdir in skills/core/*/; do
+        s=$(basename "$sdir")
+        [ -f "$sdir/SKILL.md" ] || continue
         [ -f "$work/proj/$a/$s/SKILL.md" ] || { echo "skills: $a/$s tidak terpasang" >&2; exit 1; }
         [ -f "$work/proj/$a/$s/.flowform-skill-$s" ] || { echo "skills: penanda hilang di $a/$s" >&2; exit 1; }
+        if [ -d "$sdir/references" ]; then
+            for rf in "$sdir"/references/*.md; do
+                [ -f "$rf" ] || continue
+                b=$(basename "$rf")
+                [ -f "$work/proj/$a/$s/references/$b" ] || { echo "skills: referensi $a/$s/$b hilang" >&2; exit 1; }
+            done
+        fi
     done
-    [ -f "$work/proj/$a/agen-mcp/references/tools.md" ] || { echo "skills: referensi agen-mcp tidak tersalin" >&2; exit 1; }
 done
+[ -f "$work/proj/.opencode/skills/merancang-barang/SKILL.md" ] || { echo "skills: merancang-barang tidak terpasang" >&2; exit 1; }
 # idempoten
 sh skills/install.sh --proyek "$work/proj" --agen=opencode | grep -q 'identik'
 # dry-run tidak menulis
@@ -43,8 +41,32 @@ rm -f "$work/proj/.opencode/skills/material/.flowform-skill-material"
 if sh skills/install.sh --proyek "$work/proj" --agen=opencode >/dev/null 2>&1; then
     echo "skills: seharusnya menolak menimpa direktori tanpa penanda" >&2; exit 1
 fi
-# hapus
+rm -rf "$work/proj/.opencode/skills/material"
+# hapus -> semua skill hilang dan proyek kembali persis
+sh skills/install.sh --proyek "$work/proj" --agen=opencode --hapus >/dev/null
 sh skills/install.sh --proyek "$work/proj" --agen=claude --hapus >/dev/null
-[ ! -e "$work/proj/.claude/skills/geometri-sdf" ] || { echo "skills: hapus gagal" >&2; exit 1; }
+after=$(cd "$work/proj" && find . -mindepth 1 | sort)
+[ "$before" = "$after" ] || { echo "skills: hapus tidak mengembalikan persis" >&2; diff -u /dev/null /dev/null; echo "SEBELUM:$before SESUDAH:$after" >&2; exit 1; }
+
+# flowform agen pasang/hapus opencode & claude memasang semua skill
+mkdir -p "$work/agen"
+./bin/flowform agen pasang opencode --proyek "$work/agen" --ya --json >/dev/null
+./bin/flowform agen pasang claude --proyek "$work/agen" --ya --json >/dev/null
+for b in .opencode/skills .claude/skills; do
+    for sdir in skills/core/*/; do
+        s=$(basename "$sdir")
+        [ -f "$sdir/SKILL.md" ] || continue
+        [ -f "$work/agen/$b/$s/SKILL.md" ] || { echo "skills: agen pasang tidak memasang $b/$s" >&2; exit 1; }
+    done
+done
+./bin/flowform agen hapus opencode --proyek "$work/agen" --ya --json >/dev/null
+./bin/flowform agen hapus claude --proyek "$work/agen" --ya --json >/dev/null
+for b in .opencode/skills .claude/skills; do
+    for sdir in skills/core/*/; do
+        s=$(basename "$sdir")
+        [ -f "$sdir/SKILL.md" ] || continue
+        [ ! -e "$work/agen/$b/$s" ] || { echo "skills: agen hapus meninggalkan $b/$s" >&2; exit 1; }
+    done
+done
 
 echo "skills: SEMUA LULUS"

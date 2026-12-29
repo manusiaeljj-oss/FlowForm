@@ -65,7 +65,7 @@ try:
     j = json.load(open(cfg))
     e = j["mcp"]["servers"]["flowform"]
     assert e["type"] == "local" and e["command"] == [FLOWFORM, "mcp", "--proyek", os.path.realpath(proyek)], e
-    for s in ("desain-cetak", "geometri-sdf", "material"):
+    for s in ("agen-mcp", "desain-cetak", "geometri-sdf", "material", "merancang-barang"):
         assert os.path.isfile(os.path.join(proyek, ".opencode", "skills", s, "SKILL.md")), s
     rc, d, _ = run(["agen", "status", "--proyek", proyek])
     assert d["opencode"]["skill_terpasang"] is True and d["opencode"]["mcp_terdaftar"] is True, d
@@ -100,7 +100,7 @@ try:
     e = j["mcpServers"]["flowform"]
     assert e["type"] == "stdio" and e["command"] == FLOWFORM and e["args"] == ["mcp", "--proyek", os.path.realpath(proyek)], e
     assert "lain" in j["mcpServers"]
-    for s in ("desain-cetak", "geometri-sdf", "material"):
+    for s in ("agen-mcp", "desain-cetak", "geometri-sdf", "material", "merancang-barang"):
         assert os.path.isfile(os.path.join(proyek, ".claude", "skills", s, "SKILL.md")), s
     rc, d, err = run(["agen", "pasang", "claude", "--proyek", proyek, "--ya"])
     assert rc == 0 and d["perubahan"] is False and d["ditulis"] is False, (rc, d, err)

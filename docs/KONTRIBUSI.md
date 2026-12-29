@@ -23,6 +23,10 @@ Dokumen singkat ini berlaku untuk semua perubahan di repo ini.
    (`tests/web/api.py`).
 7. **Bukti di PR.** Cantumkan nomor PR, daftar tes baru, tautan run CI, dan
    hal yang tidak dikerjakan. Jangan mengklaim hijau tanpa tautan run CI.
+8. **Ubah fitur → ubah skill → tes skill hijau.** Setiap perubahan
+   primitif/operasi/tool/resep/perangkat wajib memperbarui skill terkait di
+   `skills/core/` (termasuk contoh `# uji` dan `references/`) serta memastikan
+   `tests/skills.sh` hijau sebelum merge.
 
 ## Usulan branch protection `main`
 

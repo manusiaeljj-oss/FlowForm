@@ -93,7 +93,7 @@ test-resep: toolchain
 test-fuzz: toolchain
 	@sh tests/fuzz.sh
 
-test-skills: toolchain
+test-skills: toolchain shell
 	@sh tests/skills.sh
 
 test-web: toolchain shell web-data
