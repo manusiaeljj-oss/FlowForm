@@ -1616,10 +1616,10 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
-    padding: 0 6px;
+    gap: 4px;
+    padding: 0 4px;
     overflow: hidden;
-    text-overflow: ellipsis;
+    text-overflow: clip;
     background: transparent;
     border: 0;
     border-bottom: 2px solid transparent;
