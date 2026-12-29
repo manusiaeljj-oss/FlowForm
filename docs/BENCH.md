@@ -1,6 +1,6 @@
 # BENCH — benchmark inti, UI web (Fase 2), dan simulasi partikel (Fase 6)
 
-Dihasilkan oleh `make bench` (`scripts/bench.py`) pada 2026-12-28 13:13 UTC.
+Dihasilkan oleh `make bench` (`scripts/bench.py`) pada 2026-12-29 01:00 UTC.
 Angka bergantung mesin; jalankan ulang untuk mesin Anda.
 
 ## Mesin dan toolchain
@@ -31,18 +31,18 @@ node scripts/bench-partikel.mjs --steps 120
 
 | Contoh | Resolusi | Waktu (dtk) | MaxRSS (MB) | Titik | Segitiga | Volume (mm3) | Tebal min (mm) | Tertutup |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| botol | 64^3 | 0.461 | 62.7 | 10226 | 20452 | 199109.0 | 4.903 | ya |
-| botol | 128^3 | 2.032 | 62.8 | 43272 | 86544 | 199813.8 | 2.960 | ya |
-| braket | 48^3 | 0.148 | 63.2 | 3402 | 6812 | 28021.9 | 5.716 | ya |
-| braket | 96^3 | 0.360 | 63.2 | 15004 | 30016 | 28559.4 | 5.839 | ya |
+| botol | 64^3 | 0.563 | 69.3 | 10182 | 20364 | 198018.0 | 4.845 | ya |
+| botol | 128^3 | 2.536 | 69.4 | 43136 | 86272 | 198549.4 | 3.140 | ya |
+| braket | 48^3 | 0.203 | 69.7 | 3402 | 6812 | 28021.9 | 5.716 | ya |
+| braket | 96^3 | 0.466 | 68.4 | 15004 | 30016 | 28559.4 | 5.839 | ya |
 
 Catatan: `ukur` juga menjalankan aproksimasi ketebalan dinding (192 sampel),
 sehingga waktu di atas mencakup metrik lengkap, bukan hanya marching cubes.
 
 ## Kompilasi desain (tanpa cache, contoh botol, `--resolusi 64`)
 
-- Waktu kompilasi + link + jalan: **16.61 dtk**
-- Ukuran biner hasil (app): **331336 byte**
+- Waktu kompilasi + link + jalan: **16.10 dtk**
+- Ukuran biner hasil (app): **332496 byte**
 - Biaya ini dibayar sekali per isi desain+inti+compiler (cache di `.flowform/cache/`).
   UI menampilkan indikator sibuk selama kompilasi/bangun ulang; lihat ADR 0001/0006.
 
@@ -50,8 +50,8 @@ sehingga waktu di atas mencakup metrik lengkap, bukan hanya marching cubes.
 
 | Skenario | Waktu (dtk) | Keterangan |
 |---|---:|---|
-| Bangun botol 64^3 lewat `/api/bangun` (biner hangat di cache) | 0.475 | hanya mesh + metrik + tulis STL; tanpa kompilasi |
-| Ubah `@param tinggi_badan` lalu bangun ulang botol 64^3 | 13.336 | termasuk kompilasi ulang desain (cache miss), tulis atomik @param, mesh, metrik; volume 200121.3 mm3 |
+| Bangun botol 64^3 lewat `/api/bangun` (biner hangat di cache) | 0.603 | hanya mesh + metrik + tulis STL; tanpa kompilasi |
+| Ubah `@param tinggi_badan` lalu bangun ulang botol 64^3 | 15.838 | termasuk kompilasi ulang desain (cache miss), tulis atomik @param, mesh, metrik; volume 199023.8 mm3 |
 
 Ambang mode cepat UI: bila rebuild terakhir > 2 dtk, saat slider diseret UI memakai
 resolusi 24^3 dan menampilkan indikator; melepas slider membangun resolusi penuh.
@@ -61,14 +61,14 @@ lebih cepat. Waktu aktual tiap run browser juga dicatat di artefak `ui-artefak`
 
 ## Simulasi partikel UI (`web/sim-inti.js`, kode yang sama dengan peramban)
 
-Mesh `examples/botol.alir` resolusi 64^3: 20452 segitiga, 10226 titik, 9690 sel grid spatial hash (bangun grid 10.01 ms, radius partikel 1.387 mm).
+Mesh `examples/botol.alir` resolusi 64^3: 20364 segitiga, 10182 titik, 9690 sel grid spatial hash (bangun grid 6.80 ms, radius partikel 1.387 mm).
 
 | Jumlah partikel | ms/langkah | Langkah/dtk | Pembaruan partikel/dtk | Tumbukan/langkah |
 |---:|---:|---:|---:|---:|
-| 200 | 0.120 | 8326.4 | 1665275 | 0.01 |
-| 500 | 0.236 | 4245.0 | 2122520 | 0.07 |
-| 900 | 0.331 | 3022.0 | 2719771 | 0.44 |
-| 1200 | 0.360 | 2774.7 | 3329684 | 0.34 |
+| 200 | 0.128 | 7841.5 | 1568291 | 0.01 |
+| 500 | 0.293 | 3409.7 | 1704848 | 0.07 |
+| 900 | 0.401 | 2491.3 | 2242212 | 0.44 |
+| 1200 | 0.445 | 2248.7 | 2698398 | 0.34 |
 
 Catatan: benchmark CPU Node (`scripts/bench-partikel.mjs`) memanggil `langkahPartikel` dan
 `buatTumbukan` dari `web/sim-inti.js` — modul yang sama yang diimpor `web/app.js` — tanpa render
@@ -79,28 +79,32 @@ deterministik (tetap) agar hasil dapat dibandingkan antar run/mesin.
 
 Sebelum: `main` 871af32 (ulir tabung tempel pitch 9,24 mm / kedalaman 3,3 mm,
 pegangan radius 3,5 mm, tanpa sidecar normal web). Sesudah: ulir rusuk radial
-halus (pitch 16,5 mm, kedalaman 6,6 mm, lebar 11 mm), pegangan radius 7 mm,
-fillet dasar 6 mm, sidecar `mesh.nrm` + `/api/normal`.
+halus (pitch 11,0 mm, kedalaman 4,4 mm, lebar 7,7 mm, cap 0,25 pitch, SDF
+dinormalisasi), pegangan radius 7 mm, fillet dasar 6 mm, koreksi pruning bbox,
+sidecar `mesh.nrm` + `/api/normal`.
 
 | Contoh | Resolusi | Sebelum: waktu (dtk) | Sesudah: waktu (dtk) | Sebelum: segitiga | Sesudah: segitiga | Sebelum: volume (mm3) | Sesudah: volume (mm3) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| botol | 64^3 | 0.455 | 0.461 | 20092 | 20452 | 191471.8 | 199109.0 |
-| botol | 128^3 | 1.876 | 2.032 | 84296 | 86544 | 192303.3 | 199813.8 |
+| botol | 64^3 | 0.455 | 0.563 | 20092 | 20364 | 191471.8 | 198018.0 |
+| botol | 128^3 | 1.876 | 2.536 | 84296 | 86272 | 192303.3 | 198549.4 |
 
-- 64^3 hanya +1,3% (jauh di bawah batas 25%); 128^3 +8,3%.
-- Konvergensi volume 64^3 vs 128^3: **0,35%** (ambang uji ≤ 2,5%).
+- 64^3 +23,7% (masih di bawah batas 25%); 128^3 +35%. Penyebab: koreksi
+  pruning bbox (`gabung`/`gabung_halus` wajib mengevaluasi anak saat titik di
+  dalam bbox) dan normalisasi SDF ulir; bukan karena kompilasi desain.
+- Konvergensi volume 64^3 vs 128^3: **0,27%** (ambang uji ≤ 2,5%).
 - Kualitas objektif (`scripts/kualitas_mesh.py`, 64/96/128): komponen 1,
-  genus 1, tepi tak-manifold 0, p95 sudut normal badan 5,99°/3,96°/2,82°
-  (sebelumnya normal SDF tidak dipakai di web; OBJ lama tanpa `vn`).
-- 32^3: 104.680,0 mm3, `W_DINDING_TIPIS` (saran 100), `W_FITUR_HALUS`
-  (saran 66), `W_PEGANGAN_TIPIS` (saran 47).
+  genus 1, tepi tak-manifold 0, p95 sudut normal badan 5,99°/3,96°/2,82°.
+- 32^3: 103.849,7 mm3, `W_DINDING_TIPIS` (96), `W_FITUR_HALUS` (98),
+  `W_PEGANGAN_TIPIS` (47). 64^3: `W_FITUR_HALUS` (93) — UI menandai
+  "Pratinjau kasar" dan ekspor memakai resolusi saran; 96^3 & 128^3 bebas
+  peringatan.
 
 ## Interpretasi jujur
 
 - Tidak ada klaim "ringan" di README; gunakan angka tabel ini.
 - Botol memakai dinding 5 mm offset normal di bahu S-curve, fillet dasar 6 mm,
-  ulir rusuk helikal radial (pitch 16,5 mm, kedalaman 6,6 mm, lebar 11 mm),
-  dan pegangan busur radius 7 mm. Konvergensi 64^3 vs 128^3 = 0,35%.
+  ulir rusuk helikal radial (pitch 11,0 mm, kedalaman 4,4 mm, lebar 7,7 mm),
+  dan pegangan busur radius 7 mm. Konvergensi 64^3 vs 128^3 = 0,27%.
 - Dinding/fitur di bawah batas resolusi memicu `W_DINDING_TIPIS` (<1 sel),
   `W_FITUR_HALUS` (kedalaman ulir <2 sel), atau `W_PEGANGAN_TIPIS`
   (diameter pegangan <3 sel); semuanya menyertakan `resolusi_saran`.

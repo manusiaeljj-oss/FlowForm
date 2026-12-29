@@ -372,7 +372,7 @@ publik fungsi ff_sdf_ulir(cx: float, cy: float, z_mulai: float, z_akhir: float,
     # Lebar rusuk tb dibatasi < pitch agar antar-putaran tidak menutup.
     hw = tb * 0.5;
     jika (hw > p * 0.49) { hw = p * 0.49; }
-    cap = p * 0.20;
+    cap = p * 0.25;
     jika (cap > (z1 - z0) * 0.2) { cap = (z1 - z0) * 0.2; }
     jika (cap < 1.0e-3) { cap = 1.0e-3; }
     f_ubah(n, 0, cx); f_ubah(n, 1, cy);
@@ -886,9 +886,12 @@ publik fungsi ff_sdf_nilai(n: int, x: float, y: float, z: float) -> float {
     }
 
     jika (jenis == 7) {
-        # gabung: pangkas anak yang kotak pembatasnya lebih jauh dari nilai anak pertama
+        # gabung: pangkas anak yang kotak pembatasnya lebih jauh dari nilai anak
+        # pertama. Hanya sah bila titik DI LUAR kotak anak kedua (r > 0): di dalam
+        # kotak, bbox tidak memberi batas bawah pada SDF anak.
         a = ff_sdf_nilai(i_ambil(n, 1), x, y, z);
-        jika (geo_jarak_kotak(i_ambil(n, 2), x, y, z) > a) { kembali a; }
+        r = geo_jarak_kotak(i_ambil(n, 2), x, y, z);
+        jika (r > 0.0 && r > a) { kembali a; }
         b = ff_sdf_nilai(i_ambil(n, 2), x, y, z);
         jika (a < b) { kembali a; }
         kembali b;
@@ -917,13 +920,14 @@ publik fungsi ff_sdf_nilai(n: int, x: float, y: float, z: float) -> float {
         # gabung halus (polynomial smin)
         a = ff_sdf_nilai(i_ambil(n, 1), x, y, z);
         kk = f_ambil(n, 0);
+        r = geo_jarak_kotak(i_ambil(n, 2), x, y, z);
         jika (kk <= 0.0) {
-            jika (geo_jarak_kotak(i_ambil(n, 2), x, y, z) > a) { kembali a; }
+            jika (r > 0.0 && r > a) { kembali a; }
             b = ff_sdf_nilai(i_ambil(n, 2), x, y, z);
             jika (a < b) { kembali a; }
             kembali b;
         }
-        jika (geo_jarak_kotak(i_ambil(n, 2), x, y, z) > a + kk) { kembali a; }
+        jika (r > 0.0 && r >= a + kk) { kembali a; }
         b = ff_sdf_nilai(i_ambil(n, 2), x, y, z);
         h = jepit(0.5 + 0.5 * (b - a) / kk, 0.0, 1.0);
         kembali b * (1.0 - h) + a * h - kk * h * (1.0 - h);
@@ -1032,11 +1036,30 @@ publik fungsi ff_sdf_nilai(n: int, x: float, y: float, z: float) -> float {
         jika (u > 1.0) { u = 1.0; }
         u = u * u * (3.0 - 2.0 * u);
         c = 0.0;
+        sn = 0.0;
         jika (mutlak(w) < tb) {
-            c = 0.5 * (1.0 + cos(3.14159265358979323846 * w / tb));
+            cs = cos(3.14159265358979323846 * w / tb);
+            sn = sin(3.14159265358979323846 * w / tb);
+            c = 0.5 * (1.0 + cs);
         }
         r = rr + kd * u * c;
-        d = rad - r;
+        # Normalisasi panjang gradien agar nilai SDF mendekati jarak sejati
+        # (mengurangi galat interpolasi linear MC pada rusuk yang curam).
+        s = 0.0;
+        jika (e < f_ambil(n, 8) && u < 1.0) {
+            s = 6.0 * u * (1.0 - u) / f_ambil(n, 8);
+            jika (z > (a + b) * 0.5) { s = 0.0 - s; }
+        }
+        ex = 0.0;
+        jika (mutlak(w) < tb) {
+            ex = kd * u * (0.0 - 0.5 * 3.14159265358979323846 / tb * sn);
+        }
+        m = kd * (s * c + u * (0.0 - 0.5 * 3.14159265358979323846 / tb * sn));
+        g = 1.0;
+        jika (rad > 1.0e-9) {
+            g = akar(1.0 + (ex / rad) * (ex / rad) + m * m);
+        }
+        d = (rad - r) / g;
         f = a - z;
         jika (z - b > f) { f = z - b; }
         jika (f > d) { d = f; }

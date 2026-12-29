@@ -52,14 +52,16 @@ platform, ambang tetap berlaku (uji yang menentukan lulus/gagal).
 
 | Resolusi | `h` (mm) | Volume (mm3) | Tebal min (mm) | `peringatan` |
 |---|---:|---:|---:|---:|
-| 32^3 | 6.7352 | 104.680,0 | 2.703 | `W_DINDING_TIPIS` (100), `W_FITUR_HALUS` (66), `W_PEGANGAN_TIPIS` (47) |
-| 64^3 | 3.1869 | 199.109,0 | 4.903 | `[]` |
-| 96^3 | 2.0844 | 199.816,0 | 4.927 | `[]` |
-| 128^3 | 1.5483 | 199.813,8 | 2.960 | `[]` |
+| 32^3 | 6.7352 | 103.849,7 | 2.816 | `W_DINDING_TIPIS` (96), `W_FITUR_HALUS` (98), `W_PEGANGAN_TIPIS` (47) |
+| 64^3 | 3.1869 | 198.018,0 | 4.845 | `W_FITUR_HALUS` (93) — pratinjau kasar |
+| 96^3 | 2.0844 | 198.545,0 | 3.531 | `[]` |
+| 128^3 | 1.5483 | 198.549,4 | 3.140 | `[]` |
 
-Selisih volume relatif 64^3 vs 128^3 = **0,35%** (ambang uji e2e ≤ 2,5%).
-Pada 32^3 fitur ulir/pegangan lebih tipis dari sel grid sehingga volume belum
-konvergen dan `periksa` gagal kode 6 dengan tiga peringatan yang konsisten.
+Selisih volume relatif 64^3 vs 128^3 = **0,27%** (ambang uji e2e ≤ 2,5%).
+Pada 64^3 kedalaman ulir 4,4 mm = 1,38 sel (<2 sel) sehingga `periksa`
+menandai `W_FITUR_HALUS` dengan `resolusi_saran=93`; UI melabeli "Pratinjau
+kasar" dan ekspor memakai resolusi saran. Pada 96^3 (2,11 sel) dan 128^3
+(2,84 sel) peringatan hilang dan `periksa` lulus.
 Kualitas objektif (`scripts/kualitas_mesh.py`): 64/96/128 memiliki 1 komponen,
 genus 1, 0 tepi tak-manifold, p95 sudut normal badan 5,99°/3,96°/2,82°, dan
 dimensi tinggi/diameter/radius/pegangan sesuai `@param` dalam 0,6 mm.
