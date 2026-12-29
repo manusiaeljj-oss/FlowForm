@@ -384,7 +384,7 @@ function renderPeringatanHud() {
     const span = document.createElement('span');
     let ringkas = teks;
     if (/W_PEGANGAN_TIPIS/.test(teks)) ringkas = 'Pegangan tipis';
-    else if (/W_FITUR_HALUS/.test(teks)) ringkas = 'Fitur halus';
+    else if (/W_FITUR_HALUS/.test(teks)) ringkas = 'Pratinjau kasar';
     else if (/2× voxel/.test(teks)) ringkas = 'Tebal < 2× voxel';
     else if (/dinding tipis/i.test(teks)) ringkas = 'Dinding tipis';
     else if (ringkas.length > 30) ringkas = `${ringkas.slice(0, 28)}…`;
@@ -1523,10 +1523,9 @@ function perbaruiSimulasi(dt) {
 }
 
 async function muatMesh(opsi) {
-  const [r, rn] = await Promise.all([
-    fetch(`/api/mesh?t=${Date.now()}`, { cache: 'no-store' }),
-    fetch(`/api/normal?t=${Date.now()}`, { cache: 'no-store' }).catch(() => null),
-  ]);
+  // Ambil berurutan (bukan paralel): server lokal single-thread menulis
+  // respons besar; dua fetch paralel dapat deadlock bila body belum dikonsumsi.
+  const r = await fetch(`/api/mesh?t=${Date.now()}`, { cache: 'no-store' });
   if (!r.ok) {
     let j = null;
     try { j = await r.json(); } catch (_) { /* abaikan */ }
@@ -1539,9 +1538,10 @@ async function muatMesh(opsi) {
   }
   const buf = await r.arrayBuffer();
   let nbuf = null;
-  if (rn && rn.ok) {
-    try { nbuf = await rn.arrayBuffer(); } catch (_) { nbuf = null; }
-  }
+  try {
+    const rn = await fetch(`/api/normal?t=${Date.now()}`, { cache: 'no-store' });
+    if (rn && rn.ok) nbuf = await rn.arrayBuffer();
+  } catch (_) { nbuf = null; }
   const m = parseSTL(buf, nbuf);
   app.meshSig = m.sig;
   document.body.dataset.meshSignature = m.sig;
@@ -2148,17 +2148,26 @@ function updateMetrik(j, ms, resolusi, cepat) {
   const warns = j.peringatan || [];
   if (warns.length) {
     const w = warns[0];
-    st.textContent = w.kode === 'W_PEGANGAN_TIPIS' ? 'Pegangan tipis'
-      : (w.kode === 'W_FITUR_HALUS' ? 'Fitur halus' : 'Dinding tipis');
-    st.dataset.nilai = 'warning';
+    // Status utama tetap kondisi mesh; peringatan resolusi tampil di segmen
+    // peringatan agar manifold tetap terbaca (status bar jujur).
+    if (mesh.tertutup && mesh.manifold) {
+      st.textContent = 'Tertutup & manifold';
+      st.dataset.nilai = 'ok';
+    } else {
+      st.textContent = 'Mesh tidak valid';
+      st.dataset.nilai = 'error';
+      if (wadah) wadah.classList.add('is-error');
+    }
     if (wadah) wadah.classList.add('is-warn');
     const pesan = w.pesan || (w.kode === 'W_DINDING_TIPIS'
       ? `tebal minimum ${teksNilai(w.tebal_min_mm)} mm lebih kecil dari sel ${teksNilai(w.sel_mm)} mm`
       : `ukuran ${teksNilai(w.ukuran_mm)} mm lebih kecil dari batas sel ${teksNilai(w.sel_mm)} mm`);
-    showWarning(`${w.kode} — ${pesan}. Naikkan resolusi ke ${w.resolusi_saran}³.`);
+    st.title = `${w.kode} — ${pesan}`;
+    showWarning(`${w.kode} — ${pesan}. Naikkan resolusi ke ${w.resolusi_saran}³ (ekspor otomatis memakai resolusi saran).`);
   } else if (mesh.tertutup && mesh.manifold) {
     st.textContent = 'Tertutup & manifold';
     st.dataset.nilai = 'ok';
+    st.title = 'Mesh tertutup dan manifold';
     showWarning('');
   } else {
     st.textContent = 'Mesh tidak valid';
@@ -2372,18 +2381,26 @@ async function aksiEkspor() {
   app.sibuk = true;
   clearError();
   const format = $('format').value;
+  const resPilihan = Number($('resolusi').value);
+  // Render akhir: bila ada peringatan fitur di bawah resolusi, ekspor otomatis
+  // memakai resolusi_saran; pratinjau 64^3 tetap mode cepat.
+  const warns = (app.lastJson && app.lastJson.peringatan) || [];
+  const wNaik = warns.find((w) => w && Number(w.resolusi_saran) > resPilihan);
+  const resEkspor = wNaik ? Number(wNaik.resolusi_saran) : resPilihan;
   showBusy(true, `Mengekspor mesh sebagai ${format.toUpperCase()}…`, 'Ekspor');
   const t0 = performance.now();
   try {
     const j = pastikanOk(await apiPost('/api/ekspor', {
       desain: app.desain,
-      resolusi: Number($('resolusi').value),
+      resolusi: resEkspor,
       format,
     }));
     const ms = performance.now() - t0;
     const f = j.berkas || {};
     const namaFile = f.path ? f.path.split('/').pop() : 'berkas';
-    $('export-info').textContent = `${namaFile} · ${Number(f.byte || 0).toLocaleString('id-ID')} byte · ${formatDurasi(ms)}`;
+    const catatanRes = resEkspor !== resPilihan ? ` (dinaikkan dari ${resPilihan}³)` : '';
+    $('export-info').textContent = `${namaFile} · ${Number(f.byte || 0).toLocaleString('id-ID')} byte · ${resEkspor}³${catatanRes} · ${formatDurasi(ms)}`;
+    document.body.dataset.eksporResolusi = String(resEkspor);
     const link = $('download-link');
     link.href = `/api/unduh?format=${encodeURIComponent(format)}`;
     const span = link.querySelector('span');

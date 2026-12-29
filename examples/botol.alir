@@ -144,8 +144,8 @@ state luar_profil: int = ff_sdf_revolve_profil(p_luar, n_luar);
 state z_ulir_0: float = z_bahu + tinggi_leher * 0.06;
 state z_ulir_1: float = z_puncak - tinggi_leher * 0.06;
 state ulir: int = ff_sdf_ulir(0.0, 0.0, z_ulir_0, z_ulir_1,
-                              radius_leher, tebal_ulir * 7.5,
-                              tebal_ulir * 3.0, tebal_ulir * 5.0);
+                              radius_leher, tebal_ulir * 5.0,
+                              tebal_ulir * 2.0, tebal_ulir * 3.5);
 
 # Pegangan: busur setengah lingkaran di bidang XZ (sumbu Y) pada sisi +X;
 # kedua ujung busur berada di permukaan badan sehingga menyatu tanpa lubang.
