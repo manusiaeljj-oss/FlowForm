@@ -1523,10 +1523,9 @@ function perbaruiSimulasi(dt) {
 }
 
 async function muatMesh(opsi) {
-  const [r, rn] = await Promise.all([
-    fetch(`/api/mesh?t=${Date.now()}`, { cache: 'no-store' }),
-    fetch(`/api/normal?t=${Date.now()}`, { cache: 'no-store' }).catch(() => null),
-  ]);
+  // Ambil berurutan (bukan paralel): server lokal single-thread menulis
+  // respons besar; dua fetch paralel dapat deadlock bila body belum dikonsumsi.
+  const r = await fetch(`/api/mesh?t=${Date.now()}`, { cache: 'no-store' });
   if (!r.ok) {
     let j = null;
     try { j = await r.json(); } catch (_) { /* abaikan */ }
@@ -1539,9 +1538,10 @@ async function muatMesh(opsi) {
   }
   const buf = await r.arrayBuffer();
   let nbuf = null;
-  if (rn && rn.ok) {
-    try { nbuf = await rn.arrayBuffer(); } catch (_) { nbuf = null; }
-  }
+  try {
+    const rn = await fetch(`/api/normal?t=${Date.now()}`, { cache: 'no-store' });
+    if (rn && rn.ok) nbuf = await rn.arrayBuffer();
+  } catch (_) { nbuf = null; }
   const m = parseSTL(buf, nbuf);
   app.meshSig = m.sig;
   document.body.dataset.meshSignature = m.sig;
