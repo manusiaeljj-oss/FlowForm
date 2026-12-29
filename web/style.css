@@ -1447,6 +1447,8 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
 .status-right { flex: none; justify-content: flex-end; justify-self: end; }
 .status-item {
   flex: none;
+  white-space: nowrap;
+  text-overflow: clip;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1470,7 +1472,7 @@ select:hover { border-color: #5A606B; background-color: #2E323B; }
 .hud-thickness { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-faint); }
 #hud-dimensi { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); }
 .status-warning { display: flex; align-items: center; flex: none; min-width: 0; overflow: hidden; color: var(--warn-text); font-size: 10.5px; }
-.status-warning span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-warning span { min-width: 0; overflow: visible; text-overflow: clip; white-space: nowrap; }
 .status-warning span + span { display: none; }
 #status-tris, #status-bahan, #build-info { font-family: var(--font-mono); font-size: 11px; }
 #status-tris { color: var(--text-secondary); }
