@@ -170,6 +170,10 @@ publik fungsi ff_cli_main() -> int {
     state dia_pegangan: float = 0.0;
     state rasio_fitur: float = 0.0;
     state rasio_pegangan: float = 0.0;
+    state min_tebal: float = 0.0;
+    state min_fitur: float = 0.0;
+    state min_pegangan: float = 0.0;
+    state teks_saran: teks = "";
 
     jika (argc() < 2) {
         pb_bebas(pb);
@@ -319,6 +323,10 @@ publik fungsi ff_cli_main() -> int {
     }
 
     rho = ff_material_kerapatan(FF_BAHAN);
+    min_tebal = M_H;
+    jika (min_tebal < 1.6) { min_tebal = 1.6; }
+    min_fitur = 2.0 * M_H;
+    min_pegangan = 3.0 * M_H;
     lulus = 0;
     jika (M_TERTUTUP == 1 && M_MANIFOLD == 1 && M_ORIENTASI == 1 &&
          M_SEGITIGA_DEGENERAT == 0 && tebal > 0.0 && tipis == 0 &&
@@ -351,6 +359,16 @@ publik fungsi ff_cli_main() -> int {
         json_pb_kunci(pb, "sel_mm"); ex_angka_tetap(pb, M_H, 4); json_pb_koma(pb);
         json_pb_kunci(pb, "rasio_tebal_sel"); ex_angka_tetap(pb, rasio_tebal, 4); json_pb_koma(pb);
         json_pb_kunci(pb, "resolusi_saran"); json_pb_int(pb, resolusi_saran);
+        json_pb_koma(pb);
+        json_pb_kunci(pb, "saran");
+        teks_saran = teks_gabung("tebal dinding ", float_cetak_tetap(tebal, 2));
+        teks_saran = teks_gabung(teks_saran, " mm terlalu tipis untuk FDM/sel grid ");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(M_H, 2));
+        teks_saran = teks_gabung(teks_saran, " mm; minimal ");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(min_tebal, 2));
+        teks_saran = teks_gabung(teks_saran, " mm atau naikkan resolusi ke ");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(ke_float(resolusi_saran), 0));
+        json_pb_teks(pb, teks_saran);
         json_pb_objek_tutup(pb);
     }
     jika (fitur_halus == 1) {
@@ -365,6 +383,16 @@ publik fungsi ff_cli_main() -> int {
         json_pb_kunci(pb, "sel_mm"); ex_angka_tetap(pb, M_H, 4); json_pb_koma(pb);
         json_pb_kunci(pb, "rasio_sel"); ex_angka_tetap(pb, rasio_fitur, 4); json_pb_koma(pb);
         json_pb_kunci(pb, "resolusi_saran"); json_pb_int(pb, saran_fitur);
+        json_pb_koma(pb);
+        json_pb_kunci(pb, "saran");
+        teks_saran = teks_gabung("kedalaman ulir ", float_cetak_tetap(kd_ulir, 2));
+        teks_saran = teks_gabung(teks_saran, " mm < 2 sel grid (");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(2.0 * M_H, 2));
+        teks_saran = teks_gabung(teks_saran, " mm); perbesar kedalaman ulir >= ");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(min_fitur, 2));
+        teks_saran = teks_gabung(teks_saran, " mm atau naikkan resolusi ke ");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(ke_float(saran_fitur), 0));
+        json_pb_teks(pb, teks_saran);
         json_pb_objek_tutup(pb);
     }
     jika (pegangan_tipis == 1) {
@@ -379,6 +407,16 @@ publik fungsi ff_cli_main() -> int {
         json_pb_kunci(pb, "sel_mm"); ex_angka_tetap(pb, M_H, 4); json_pb_koma(pb);
         json_pb_kunci(pb, "rasio_sel"); ex_angka_tetap(pb, rasio_pegangan, 4); json_pb_koma(pb);
         json_pb_kunci(pb, "resolusi_saran"); json_pb_int(pb, saran_pegangan);
+        json_pb_koma(pb);
+        json_pb_kunci(pb, "saran");
+        teks_saran = teks_gabung("diameter pegangan ", float_cetak_tetap(dia_pegangan, 2));
+        teks_saran = teks_gabung(teks_saran, " mm < 3 sel grid (");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(3.0 * M_H, 2));
+        teks_saran = teks_gabung(teks_saran, " mm); perbesar diameter >= ");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(min_pegangan, 2));
+        teks_saran = teks_gabung(teks_saran, " mm atau naikkan resolusi ke ");
+        teks_saran = teks_gabung(teks_saran, float_cetak_tetap(ke_float(saran_pegangan), 0));
+        json_pb_teks(pb, teks_saran);
         json_pb_objek_tutup(pb);
     }
     json_pb_array_tutup(pb);

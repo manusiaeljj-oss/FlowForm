@@ -1,0 +1,75 @@
+# lib/unsur/pot_tanaman.alir — pot bunga bercangkang terbuka + 4 lubang drainase.
+# @SUMBER-DATA: resep asli Flowform (Apache-2.0); tanpa data pihak ketiga.
+impor "../ff_alir.alir";
+
+# @param diameter_atas min=50 maks=72 langkah=1 satuan=mm grup=pot
+state diameter_atas: float = 60.0;
+# @param diameter_bawah min=34 maks=46 langkah=1 satuan=mm grup=pot
+state diameter_bawah: float = 40.0;
+# @param tinggi min=40 maks=70 langkah=1 satuan=mm grup=pot
+state tinggi: float = 54.0;
+# @param tebal_dinding min=4 maks=8 langkah=0.25 satuan=mm grup=dinding
+state tebal_dinding: float = 4.5;
+# @param radius_lubang min=1.8 maks=3 langkah=0.1 satuan=mm grup=drainase
+state radius_lubang: float = 2.2;
+# @param jumlah_lubang min=3 maks=5 langkah=1 satuan=buah grup=drainase
+state jumlah_lubang: int = 4;
+
+ff_bahan("PETG");
+
+fungsi resep_jepit(v: float, lo: float, hi: float) -> float {
+    state r: float = v;
+    jika (r < lo) { r = lo; }
+    jika (r > hi) { r = hi; }
+    kembali r;
+}
+
+state da: float = resep_jepit(diameter_atas, 50.0, 72.0);
+state db: float = resep_jepit(diameter_bawah, 34.0, 46.0);
+state hz: float = resep_jepit(tinggi, 40.0, 70.0);
+state td: float = resep_jepit(tebal_dinding, 4.0, 8.0);
+state rlu: float = resep_jepit(radius_lubang, 1.8, 3.0);
+state jl: int = jumlah_lubang;
+jika (jl < 3) { jl = 3; }
+jika (jl > 5) { jl = 5; }
+jika (da < db + 6.0) { da = db + 6.0; }
+state td_maks: float = db * 0.12;
+jika (td > td_maks) { td = td_maks; }
+jika (td < 4.0) { td = 4.0; }
+
+state r_t: float = da * 0.5;
+state r_b: float = db * 0.5;
+
+fungsi profil_pot(rt: float, rb: float, h: float) -> daftar_float {
+    state p: daftar_float = daftar_f_baru();
+    state i: int = 0;
+    state ang: float = 0.0;
+    state rr: float = 0.0;
+    state zz: float = 0.0;
+    daftar_f_dorong(p, 0.0); daftar_f_dorong(p, 0.0);
+    daftar_f_dorong(p, rb - 2.0); daftar_f_dorong(p, 0.0);
+    i = 1;
+    selama (i <= 4) {
+        ang = (0.0 - 90.0 + 90.0 * ke_float(i) / 4.0) * 3.14159265358979323846 / 180.0;
+        rr = rb - 2.0 + 2.0 * cos(ang);
+        zz = 2.0 + 2.0 * sin(ang);
+        daftar_f_dorong(p, rr); daftar_f_dorong(p, zz);
+        i = i + 1;
+    }
+    daftar_f_dorong(p, rt); daftar_f_dorong(p, h);
+    daftar_f_dorong(p, rt - 1.0); daftar_f_dorong(p, h + 1.0);
+    daftar_f_dorong(p, 0.0); daftar_f_dorong(p, h + 1.0);
+    kembali p;
+}
+
+state prof: daftar_float = profil_pot(r_t, r_b, hz);
+state n_prof: int = daftar_f_panjang(prof) / 2;
+state luar: int = ff_sdf_revolve_profil(prof, n_prof);
+state dinding: int = ff_sdf_cangkang_terbuka(luar, td, 2);
+state pos_lubang: float = (r_b - td) * 0.5;
+state benih: int = ff_sdf_silinder(pos_lubang, 0.0, td * 0.5, rlu, td * 3.0 + 4.0, 2);
+state pola: int = ff_sdf_pola_melingkar(benih, jl);
+state akar: int = ff_sdf_kurang(dinding, pola);
+
+ff_bentuk(akar);
+keluar(ff_cli_main());

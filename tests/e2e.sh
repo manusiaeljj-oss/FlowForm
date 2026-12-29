@@ -111,6 +111,7 @@ for d, res in ((d64, 64), (d96, 96), (d128, 128)):
         assert w["fitur"] == "ulir" and w["ukuran_mm"] < 2.0 * w["sel_mm"], w
         saran = min(160, max(64, math.ceil(64 * 2.0 * w["sel_mm"] / w["ukuran_mm"])))
         assert w["resolusi_saran"] == saran, (w, saran)
+        assert isinstance(w.get("saran"), str) and w["saran"] and "kedalaman ulir" in w["saran"], w
         assert p64["pemeriksaan"]["tanpa_peringatan_fitur"] is False, p64["pemeriksaan"]
     else:
         assert d["peringatan"] == [], (res, d["peringatan"])
@@ -130,6 +131,7 @@ w = w32["W_DINDING_TIPIS"]
 assert w["tebal_min_mm"] < w["sel_mm"] and w["rasio_tebal_sel"] < 1.0, w
 saran = min(160, max(32, math.ceil(32 * 1.25 * w["sel_mm"] / w["tebal_min_mm"])))
 assert w["resolusi_saran"] == saran and saran > 32, (w, saran)
+assert isinstance(w.get("saran"), str) and "FDM" in w["saran"] and "minimal" in w["saran"], w
 wf = w32["W_FITUR_HALUS"]
 assert wf["fitur"] == "ulir" and wf["ukuran_mm"] < 2.0 * wf["sel_mm"], wf
 saran_f = min(160, max(32, math.ceil(32 * 2.0 * wf["sel_mm"] / wf["ukuran_mm"])))
@@ -138,6 +140,7 @@ wp = w32["W_PEGANGAN_TIPIS"]
 assert wp["fitur"] == "pegangan" and wp["ukuran_mm"] < 3.0 * wp["sel_mm"], wp
 saran_p = min(160, max(32, math.ceil(32 * 3.0 * wp["sel_mm"] / wp["ukuran_mm"])))
 assert wp["resolusi_saran"] == saran_p, (wp, saran_p)
+assert isinstance(wp.get("saran"), str) and "diameter pegangan" in wp["saran"], wp
 assert d32["metrik"]["volume_mm3"] < 0.6 * v128, (d32["metrik"]["volume_mm3"], v128)
 print("e2e: botol 32/64/96/128 OK", round(v64, 1), round(v128, 1), "selisih", f"{rel*100:.2f}%", "saran32", saran)
 PYEOF2

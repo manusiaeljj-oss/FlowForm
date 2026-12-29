@@ -44,5 +44,6 @@ keluaran() {
 
 keluaran examples/braket.alir 32 "$work/braket" braket
 keluaran examples/botol.alir 64 "$work/botol" botol
+keluaran tests/fixtures/pustaka_bentuk.alir 24 "$work/pustaka" pustaka
 
 cat "$hasil"

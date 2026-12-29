@@ -16,7 +16,7 @@ FLOWFORM     := bin/flowform
 CC           ?= cc
 export CC
 
-.PHONY: all toolchain verify-alir build shell web-data ui-data test test-unit test-e2e test-cli test-fuzz test-skills \
+.PHONY: all toolchain verify-alir build shell web-data ui-data test test-unit test-e2e test-cli test-resep test-fuzz test-skills \
         test-web test-web-browser test-ui test-browser test-mcp bench audit-lisensi determinisme clean distclean native test-native
 
 all: toolchain shell
@@ -75,7 +75,7 @@ $(ALIR_V3): $(ALIR_ARCHIVE)
 build: toolchain shell
 	@echo "siap: $(FLOWFORM) (CLI inti) dan build/flowformd (cangkang HTTP Fase 2)"
 
-test: toolchain test-unit test-e2e test-skills test-cli test-web
+test: toolchain test-unit test-e2e test-skills test-cli test-resep test-web
 	@echo "semua uji (inti + CLI + UI API) lulus"
 
 test-unit: toolchain
@@ -86,6 +86,9 @@ test-e2e: toolchain
 
 test-cli: toolchain shell
 	@python3 tests/cli_ramah.py
+
+test-resep: toolchain
+	@python3 tests/resep.py
 
 test-fuzz: toolchain
 	@sh tests/fuzz.sh

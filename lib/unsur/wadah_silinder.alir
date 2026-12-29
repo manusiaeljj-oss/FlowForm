@@ -1,0 +1,34 @@
+# lib/unsur/wadah_silinder.alir — resep wadah silinder terbuka (PET).
+# @SUMBER-DATA: resep asli Flowform (Apache-2.0); tanpa data pihak ketiga.
+# Parameter @param dengan pagar pengaman: dinding >= 3.5 mm (>= 2 voxel di
+# resolusi bawaan 48 untuk bbox <= 80 mm). Jalankan:
+#   flowform periksa lib/unsur/wadah_silinder.alir --resolusi 48
+impor "../ff_alir.alir";
+
+# @param radius min=22 maks=42 langkah=0.5 satuan=mm grup=badan
+state radius: float = 32.0;
+# @param tinggi min=30 maks=85 langkah=1 satuan=mm grup=badan
+state tinggi: float = 60.0;
+# @param tebal_dinding min=3.5 maks=8 langkah=0.25 satuan=mm grup=dinding
+state tebal_dinding: float = 4.5;
+
+ff_bahan("PET");
+
+fungsi resep_jepit(v: float, lo: float, hi: float) -> float {
+    state r: float = v;
+    jika (r < lo) { r = lo; }
+    jika (r > hi) { r = hi; }
+    kembali r;
+}
+
+state r_aman: float = resep_jepit(radius, 22.0, 42.0);
+state h_aman: float = resep_jepit(tinggi, 30.0, 85.0);
+state t_aman: float = resep_jepit(tebal_dinding, 3.5, 8.0);
+state t_maks: float = r_aman * 0.28;
+jika (t_aman > t_maks) { t_aman = t_maks; }
+
+state luar: int = ff_sdf_silinder(0.0, 0.0, h_aman * 0.5, r_aman, h_aman, 2);
+state akar: int = ff_sdf_cangkang_terbuka(luar, t_aman, 2);
+
+ff_bentuk(akar);
+keluar(ff_cli_main());

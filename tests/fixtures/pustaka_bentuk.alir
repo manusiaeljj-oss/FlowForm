@@ -1,0 +1,23 @@
+# tests/fixtures/pustaka_bentuk.alir — latihan semua primitif/operasi Fase 10 A1
+# untuk manifold + hash determinisme GCC==Clang di scripts/hash-contoh.sh.
+impor "../../lib/ff_alir.alir";
+
+ff_bahan("PET");
+
+state dasar: int = ff_sdf_kotak_bulat(0.0, 0.0, 0.0, 16.0, 12.0, 10.0, 2.5);
+state cangkang: int = ff_sdf_cangkang_terbuka(dasar, 3.0, 2);
+state platform: int = ff_sdf_kotak_bulat(0.0, 0.0, -7.0, 16.0, 12.0, 3.0, 1.5);
+state gab: int = ff_sdf_gabung(cangkang, platform);
+state rusuk: int = ff_sdf_rusuk(gab, 0.0, 0.0, -9.0, 12.0, 2.0, 2.0);
+state garis: int = ff_sdf_pola_linear(ff_sdf_kotak_bulat(0.0, 0.0, 12.0, 2.0, 2.0, 2.0, 0.5), 3, 5.0);
+state lingkar: int = ff_sdf_pola_melingkar(ff_sdf_kotak_bulat(10.0, 0.0, 12.0, 2.0, 2.0, 2.0, 0.5), 4);
+state cermin: int = ff_sdf_cermin(ff_sdf_kotak(14.0, 0.0, -3.0, 4.0, 4.0, 3.0), 0);
+state fillet: int = ff_sdf_fillet(ff_sdf_kotak(0.0, 10.0, -3.0, 4.0, 3.0, 3.0), 1.5);
+state chamfer: int = ff_sdf_chamfer(ff_sdf_kotak(0.0, -10.0, -3.0, 4.0, 3.0, 3.0), 1.5);
+state s1: int = ff_sdf_gabung(ff_sdf_gabung(rusuk, garis), lingkar);
+state s2: int = ff_sdf_gabung(ff_sdf_gabung(cermin, fillet), chamfer);
+state s3: int = ff_sdf_gabung(s1, s2);
+state akar: int = ff_sdf_lubang_sumbu(s3, 0.0, 0.0, 0.0, 4.0, 60.0, 1);
+
+ff_bentuk(akar);
+keluar(ff_cli_main());
