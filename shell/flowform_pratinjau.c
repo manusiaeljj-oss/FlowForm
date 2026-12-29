@@ -107,7 +107,8 @@ static int tulis_png(const char *path, const unsigned char *rgb, int w, int h) {
     z[zp++] = 0x78; z[zp++] = 0x01;
     size_t pos = 0;
     do {
-        size_t blk = rawlen - pos; if (blk > 65535) blk = 65535;
+        size_t blk = rawlen - pos;
+        if (blk > 65535) blk = 65535;
         int fin = (pos + blk == rawlen) ? 1 : 0;
         z[zp++] = (unsigned char)fin;
         z[zp++] = (unsigned char)(blk & 255);
@@ -145,12 +146,16 @@ int flowform_pratinjau_stl(const char *stl, const char *png, int *out_w, int *ou
             int64_t p[3] = { vs[k]->x, vs[k]->y, vs[k]->z };
             int64_t sx = dot3(p, BR) / 16384;
             int64_t sy = dot3(p, BU) / 16384;
-            if (sx < minx) minx = sx; if (sx > maxx) maxx = sx;
-            if (sy < miny) miny = sy; if (sy > maxy) maxy = sy;
+            if (sx < minx) minx = sx;
+            if (sx > maxx) maxx = sx;
+            if (sy < miny) miny = sy;
+            if (sy > maxy) maxy = sy;
         }
     }
-    int64_t spanx = maxx - minx; if (spanx < 1) spanx = 1;
-    int64_t spany = maxy - miny; if (spany < 1) spany = 1;
+    int64_t spanx = maxx - minx;
+    if (spanx < 1) spanx = 1;
+    int64_t spany = maxy - miny;
+    if (spany < 1) spany = 1;
     const int M = 24;
     int64_t availw = PW - 2 * M, availh = PH - 2 * M;
     /* choose uniform-ish scale to fit, preserve aspect */
@@ -195,7 +200,11 @@ int flowform_pratinjau_stl(const char *stl, const char *png, int *out_w, int *ou
         int64_t x0 = sx[0], y0 = sy[0], x1 = sx[1], y1 = sy[1], x2 = sx[2], y2 = sy[2];
         int64_t area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
         if (area == 0) continue;
-        if (area < 0) { /* swap 1,2 to positive area */ x1 = sx[2]; y1 = sy[2]; x2 = sx[1]; y2 = sy[1]; int64_t tmp = dep[1]; dep[1] = dep[2]; dep[2] = tmp; area = -area; }
+        if (area < 0) {
+            x1 = sx[2]; y1 = sy[2]; x2 = sx[1]; y2 = sy[1];
+            int64_t tmp = dep[1]; dep[1] = dep[2]; dep[2] = tmp;
+            area = -area;
+        }
         int64_t bminx = x0 < x1 ? (x0 < x2 ? x0 : x2) : (x1 < x2 ? x1 : x2);
         int64_t bmaxx = x0 > x1 ? (x0 > x2 ? x0 : x2) : (x1 > x2 ? x1 : x2);
         int64_t bminy = y0 < y1 ? (y0 < y2 ? y0 : y2) : (y1 < y2 ? y1 : y2);

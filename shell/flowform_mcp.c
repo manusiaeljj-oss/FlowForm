@@ -2233,7 +2233,7 @@ static int alat_ekspor(const char *root, const jval *args, sb_t *out, int *is_er
 
 static int pratinjau_dir(const char *root, const char *rel, int buat,
                          char *out, size_t cap, char *pesan, size_t pcap) {
-    char cand[PATH_MAX];
+    char cand[PATH_MAX + 128];
     if (snprintf(cand, sizeof(cand), "%s/%s", root, rel) >= (int)sizeof(cand)) {
         snprintf(pesan, pcap, "jalur direktori internal terlalu panjang");
         return -1;
@@ -2278,7 +2278,7 @@ static int alat_pratinjau(const char *root, const jval *args, sb_t *out, int *is
         galat_json(out, "E_JALUR", pesan, "hapus tautan simbolik .flowform/pratinjau lalu coba lagi", waktu_ms() - t0);
         *durasi = waktu_ms() - t0; return 0;
     }
-    char stl[PATH_MAX], stl_rp[PATH_MAX];
+    char stl[PATH_MAX + 64], stl_rp[PATH_MAX];
     snprintf(stl, sizeof(stl), "%s/mcp/keluaran/mesh.stl", ff_dir);
     if (!realpath(stl, stl_rp)) {
         galat_json(out, "E_MESH", "mesh terakhir belum tersedia; jalankan bangun terlebih dahulu", "panggil bangun lalu ulangi pratinjau", waktu_ms() - t0);
@@ -2293,7 +2293,7 @@ static int alat_pratinjau(const char *root, const jval *args, sb_t *out, int *is
         galat_json(out, "E_MESH", "mesh terakhir tidak valid atau melebihi 64 MiB", "jalankan bangun ulang dengan resolusi wajar", waktu_ms() - t0);
         *durasi = waktu_ms() - t0; return 0;
     }
-    char png[PATH_MAX];
+    char png[PATH_MAX + 64];
     snprintf(png, sizeof(png), "%s/mesh.png", dir_rp);
     struct stat lst;
     if (lstat(png, &lst) == 0) {
@@ -2306,7 +2306,7 @@ static int alat_pratinjau(const char *root, const jval *args, sb_t *out, int *is
             *durasi = waktu_ms() - t0; return 0;
         }
     }
-    char tmp[PATH_MAX];
+    char tmp[PATH_MAX + 128];
     snprintf(tmp, sizeof(tmp), "%s/.mesh.png.tmp.%ld", dir_rp, (long)getpid());
     unlink(tmp);
     int lebar = 0, tinggi = 0;
