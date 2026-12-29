@@ -55,7 +55,7 @@ Perintah sehari-hari: `make web-data shell`, `make test-web`, `make test-web-bro
 | CLI JSON `bangun|ukur|periksa|ekspor|pratinjau` + `--json` konsisten + `--help` singkat + kode galat tetap | **Tersedia** | `tests/e2e.sh`, `tests/cli_ramah.py`, `docs/KODE-GALAT.md` |
 | Pustaka bentuk Fase 10 (`ff_sdf_kotak_bulat`/`fillet`, `chamfer`, `cangkang_terbuka`, `cermin`, `pola_linear`, `pola_melingkar`, `lubang`, `rusuk`) + 7 resep siap pakai di `lib/unsur/` + `saran` terstruktur pada peringatan `periksa` | **Tersedia** | `tests/unit_core.alir`, `tests/resep.py`, `tests/e2e.sh`, `scripts/hash-contoh.sh` (GCC==Clang) |
 | Material awal bersumber & berlisensi | **Tersedia** | `lib/unsur/material.alir`, `make audit-lisensi` |
-| Skill inti + pemasang OpenCode/Claude Code | **Tersedia** | `skills/install.sh`, `tests/skills.sh` |
+| Skill inti (5 skill: `geometri-sdf`, `desain-cetak`, `material`, `agen-mcp`, `merancang-barang`; semua contoh `# uji` diuji CI) + pemasang OpenCode/Claude Code | **Tersedia** | `skills/install.sh`, `tests/skills.sh`, `tests/skill_uji.py`, `tests/resep.py` |
 | Determinisme STL/OBJ/GLB GCC vs Clang | **Tersedia** | `scripts/hash-contoh.sh`, job CI `determinisme` |
 | Fuzz berkas desain (0 crash) | **Tersedia** | `tests/fuzz.py` |
 | Cangkang HTTP lokal C + API `/api/bangun|ukur|ekspor|param|bahan|mesh|pantau|graf|modul` | **Tersedia** (Fase 2–7; 127.0.0.1, batas jalur proyek; `/api/graf` whitelist generator, `/api/modul` registry modul Alir murni) | `tests/web/api.py`, ADR 0005/0006 |

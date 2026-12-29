@@ -7,7 +7,8 @@ description: Menggunakan perangkat MCP lokal Flowform (daftar_proyek, baca_berka
 
 Flowform menyediakan server MCP stdio lokal (`flowform mcp --proyek DIR`).
 Tidak ada perintah shell bebas di MCP. Semua akses desain lewat 11 perangkat
-di `references/tools.md`.
+di `references/tools.md`. Untuk merancang barang dari kebutuhan pengguna,
+ikuti alur skill `merancang-barang` (pilih resep di `lib/unsur/` lebih dulu).
 
 ## Peringatan data (wajib)
 

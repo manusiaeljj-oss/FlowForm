@@ -65,18 +65,23 @@
     },
     {
       "nama": "desain-cetak",
-      "deskripsi": "Memeriksa kelayakan cetak dan ekspor desain Flowform dengan flowform periksa atau UI lokal, memahami metrik mesh (tertutup, manifold, ketebalan dinding aproksimasi), dan mengekspor STL/OBJ/GLB.",
+      "deskripsi": "Memeriksa kelayakan cetak Flowform lewat periksa/ukur, membaca W_DINDING_TIPIS, W_FITUR_HALUS, W_PEGANGAN_TIPIS beserta saran dan resolusi_saran terstruktur, serta ekspor STL/OBJ/GLB.",
       "path": "skills/core/desain-cetak"
     },
     {
       "nama": "geometri-sdf",
-      "deskripsi": "Menulis dan memperbaiki geometri SDF Flowform dalam berkas desain .alir (primitif bola/kotak/silinder/kerucut/kapsul/torus, operasi gabung/kurang/irisan/gabung halus/cangkang/offset, transformasi geser/putar/skala, ulang, kotak pembatas) untuk CLI flowform atau UI lokal Flowform.",
+      "deskripsi": "Menulis geometri SDF Flowform dalam .alir: primitif/operasi lengkap termasuk kotak_bulat/fillet, chamfer, cangkang_terbuka, cermin, pola, lubang, rusuk, revolve_profil, ulir, busur; batas parameter dan jebakan resolusi.",
       "path": "skills/core/geometri-sdf"
     },
     {
       "nama": "material",
       "deskripsi": "Memilih bahan Flowform yang bersumber dan berlisensi jelas, menghitung massa dari kerapatan g/cm3, dan menambah baris material baru dengan kolom sumber/lisensi yang lolos audit.",
       "path": "skills/core/material"
+    },
+    {
+      "nama": "merancang-barang",
+      "deskripsi": "Merancang barang 3D Flowform yang layak: pilih resep terdekat di lib/unsur, ubah parameter dengan pagar, bangun, pratinjau, bandingkan dengan tujuan, periksa, iterasi maks 6 kali, laporkan asumsi dan 1-2 varian.",
+      "path": "skills/core/merancang-barang"
     }
   ],
   "unsur": [
