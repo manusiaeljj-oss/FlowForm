@@ -2945,6 +2945,23 @@ static void dir_konfig_claude(char *out, size_t cap) {
 static int dir_ada(const char *p) { struct stat st; return stat(p, &st) == 0 && S_ISDIR(st.st_mode); }
 static int file_ada(const char *p) { struct stat st; return stat(p, &st) == 0 && S_ISREG(st.st_mode); }
 
+static int pastikan_dir(const char *path) {
+    char tmp[PATH_MAX];
+    size_t n = strlen(path);
+    if (n == 0 || n >= sizeof(tmp)) return -1;
+    memcpy(tmp, path, n + 1);
+    for (char *p = tmp + 1; *p; p++) {
+        if (*p == '/') {
+            *p = '\0';
+            if (mkdir(tmp, 0755) != 0 && errno != EEXIST) return -1;
+            *p = '/';
+        }
+    }
+    if (mkdir(tmp, 0755) != 0 && errno != EEXIST) return -1;
+    struct stat st;
+    return (stat(tmp, &st) == 0 && S_ISDIR(st.st_mode)) ? 0 : -1;
+}
+
 static const char *pilih_konfig_opencode(const char *proyek, char *out, size_t cap) {
     char p[PATH_MAX];
     snprintf(p, sizeof(p), "%s/opencode.jsonc", proyek);
@@ -3094,24 +3111,84 @@ static int agen_gagal(const char *kode, const char *pesan, const char *saran) {
 }
 
 static int agen_pasang_hapus(int hapus, int argc, char **argv) {
-    if (argc < 1) return agen_gagal("E_ARGUMEN", "agen wajib: opencode|claude", "pakai: flowform agen pasang <opencode|claude> [--proyek DIR] [--dry-run] [--ya]");
+    if (argc < 1) return agen_gagal("E_ARGUMEN", "agen wajib: opencode|claude", "pakai: flowform agen pasang <opencode|claude> [--proyek DIR] [--global] [--dry-run] [--ya]");
     const char *target = argv[0];
     int is_open = strcmp(target, "opencode") == 0;
     int is_claude = strcmp(target, "claude") == 0;
     if (!is_open && !is_claude) return agen_gagal("E_ARGUMEN", "agen tidak dikenal (pakai opencode|claude)", "contoh: flowform agen pasang opencode --proyek .");
     const char *proyek_arg = ".";
-    int dry = 0, ya = 0;
+    int dry = 0, ya = 0, global = 0;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--proyek") == 0 && i + 1 < argc) proyek_arg = argv[++i];
         else if (strcmp(argv[i], "--dry-run") == 0) dry = 1;
         else if (strcmp(argv[i], "--ya") == 0) ya = 1;
-        else return agen_gagal("E_OPTION", "opsi tidak dikenal untuk agen", "pakai --proyek DIR --dry-run --ya");
+        else if (strcmp(argv[i], "--global") == 0) global = 1;
+        else return agen_gagal("E_OPTION", "opsi tidak dikenal untuk agen", "pakai --proyek DIR --global --dry-run --ya");
     }
     char proyek[PATH_MAX];
     if (!realpath(proyek_arg, proyek) || !dir_ada(proyek)) return agen_gagal("E_JALUR", "direktori proyek tidak ditemukan", "berikan --proyek DIR yang ada");
     char cfg[PATH_MAX];
-    if (is_open) pilih_konfig_opencode(proyek, cfg, sizeof(cfg));
-    else path_konfig_claude(proyek, cfg, sizeof(cfg));
+    char marker[PATH_MAX + 64] = "";
+    if (global) {
+        if (is_open) {
+            char d[PATH_MAX];
+            dir_konfig_opencode(d, sizeof(d));
+            if (pastikan_dir(d) != 0) return agen_gagal("E_TULIS", "direktori konfigurasi pengguna OpenCode tidak dapat dibuat", "periksa izin direktori HOME/XDG_CONFIG_HOME");
+            char a[PATH_MAX + 64], b[PATH_MAX + 64];
+            snprintf(a, sizeof(a), "%s/opencode.jsonc", d);
+            snprintf(b, sizeof(b), "%s/opencode.json", d);
+            if (file_ada(a)) salin_cap(cfg, sizeof(cfg), a);
+            else if (file_ada(b)) salin_cap(cfg, sizeof(cfg), b);
+            else salin_cap(cfg, sizeof(cfg), a);
+        } else {
+            const char *cd = getenv("CLAUDE_CONFIG_DIR");
+            const char *home = getenv("HOME");
+            char d[PATH_MAX];
+            if (cd && *cd) { snprintf(d, sizeof(d), "%s", cd); snprintf(cfg, sizeof(cfg), "%s/.claude.json", cd); }
+            else if (home && *home) { snprintf(d, sizeof(d), "%s/.claude", home); snprintf(cfg, sizeof(cfg), "%s/.claude.json", home); }
+            else { snprintf(d, sizeof(d), ".claude"); snprintf(cfg, sizeof(cfg), ".claude.json"); }
+            if (cd && *cd && pastikan_dir(d) != 0) return agen_gagal("E_TULIS", "direktori konfigurasi pengguna Claude tidak dapat dibuat", "periksa izin CLAUDE_CONFIG_DIR");
+        }
+        snprintf(marker, sizeof(marker), "%s.flowform-global", cfg);
+    } else {
+        if (is_open) pilih_konfig_opencode(proyek, cfg, sizeof(cfg));
+        else path_konfig_claude(proyek, cfg, sizeof(cfg));
+    }
+
+    /* --global hapus: pulihkan persis dari cadangan yang dicatat saat pasang. */
+    if (global && hapus && !dry && file_ada(marker)) {
+        size_t muk = 0;
+        char *mval = baca_penuh_path(marker, 2u * PATH_MAX, &muk);
+        if (!mval) return agen_gagal("E_KONFIG", "penanda cadangan konfigurasi global tidak dapat dibaca", "hapus manual penanda .flowform-global");
+        while (muk > 0 && (mval[muk - 1] == '\n' || mval[muk - 1] == '\r')) mval[--muk] = '\0';
+        int baru = strcmp(mval, "baru") == 0;
+        if (baru) {
+            if (file_ada(cfg)) unlink(cfg);
+        } else {
+            size_t buk = 0;
+            char *raw = baca_penuh_path(mval, 1024 * 1024, &buk);
+            if (!raw) { free(mval); return agen_gagal("E_KONFIG", "cadangan konfigurasi global tidak dapat dibaca", "periksa berkas cadangan .bak"); }
+            int wr = mcp_tulis_atomik(cfg, raw, buk, 0644);
+            free(raw);
+            if (wr != 0) { free(mval); return agen_gagal("E_TULIS", "gagal memulihkan konfigurasi global", "periksa izin berkas konfigurasi"); }
+        }
+        unlink(marker);
+        sb_t out;
+        sb_init(&out);
+        sb_puts(&out, "{\"ok\":true,\"dry_run\":false,\"global\":true,\"agen\":");
+        sb_json_str(&out, target);
+        sb_puts(&out, ",\"proyek\":");
+        sb_json_str(&out, proyek);
+        sb_puts(&out, ",\"konfigurasi\":");
+        sb_json_str(&out, cfg);
+        sb_puts(&out, ",\"perubahan\":true,\"ditulis\":true,\"perubahan_skill\":false,\"cadangan\":");
+        if (baru) sb_puts(&out, "null"); else sb_json_str(&out, mval);
+        sb_puts(&out, ",\"ringkasan\":[\"pulihkan konfigurasi global persis dari cadangan\"],\"skill_output\":\"(global: skill tidak diubah)\"}");
+        printf("%s\n", out.buf);
+        sb_free(&out);
+        free(mval);
+        return 0;
+    }
 
     /* baca konfigurasi lama (bila ada) */
     jval *root = NULL;
@@ -3201,13 +3278,15 @@ static int agen_pasang_hapus(int hapus, int argc, char **argv) {
         }
     }
 
-    /* skill installer */
+    /* skill installer (--global hanya mengubah konfigurasi MCP pengguna) */
     char skrip[PATH_MAX + 32];
     snprintf(skrip, sizeof(skrip), "%s/skills/install.sh", akar_repo());
     char out_inst[4096];
     out_inst[0] = '\0';
     int rc_inst = 0;
-    if (file_ada(skrip)) {
+    if (global) {
+        salin_cap(out_inst, sizeof(out_inst), "(global: skill tidak diubah)");
+    } else if (file_ada(skrip)) {
         char agen_flag[48];
         {
             size_t tl = strlen(target);
@@ -3236,6 +3315,7 @@ static int agen_pasang_hapus(int hapus, int argc, char **argv) {
         rc_inst = 1;
     }
     int skill_berubah = strstr(out_inst, "dry-run:") != NULL || (strstr(out_inst, "identik") == NULL && strstr(out_inst, "sudah terpasang") == NULL && strstr(out_inst, "belum terpasang") == NULL);
+    if (global) skill_berubah = 0;
     if (rc_inst != 0 && !hapus) {
         jval_bebas(root); sb_free(&ringkas);
         return agen_gagal("E_INSTALASI", "skills/install.sh gagal", out_inst[0] ? out_inst : "periksa izin proyek");
@@ -3244,7 +3324,9 @@ static int agen_pasang_hapus(int hapus, int argc, char **argv) {
     if (dry) {
         sb_t out;
         sb_init(&out);
-        sb_puts(&out, "{\"ok\":true,\"dry_run\":true,\"agen\":");
+        sb_puts(&out, "{\"ok\":true,\"dry_run\":true,\"global\":");
+        sb_puts(&out, global ? "true" : "false");
+        sb_puts(&out, ",\"agen\":");
         sb_json_str(&out, target);
         sb_puts(&out, ",\"proyek\":");
         sb_json_str(&out, proyek);
@@ -3304,11 +3386,19 @@ static int agen_pasang_hapus(int hapus, int argc, char **argv) {
         }
         sb_free(&js);
         ditulis = 1;
+        if (global) {
+            char mval[PATH_MAX * 2 + 32];
+            if (ada_cfg && cadangan[0]) snprintf(mval, sizeof(mval), "%s", cadangan);
+            else snprintf(mval, sizeof(mval), "baru");
+            (void)mcp_tulis_atomik(marker, mval, strlen(mval), 0644);
+        }
     }
 
     sb_t out;
     sb_init(&out);
-    sb_puts(&out, "{\"ok\":true,\"dry_run\":false,\"agen\":");
+    sb_puts(&out, "{\"ok\":true,\"dry_run\":false,\"global\":");
+    sb_puts(&out, global ? "true" : "false");
+    sb_puts(&out, ",\"agen\":");
     sb_json_str(&out, target);
     sb_puts(&out, ",\"proyek\":");
     sb_json_str(&out, proyek);
@@ -3335,7 +3425,7 @@ static int agen_pasang_hapus(int hapus, int argc, char **argv) {
 static void usage_mcp(FILE *f) {
     fprintf(f,
         "pemakaian: flowform mcp --proyek DIR\n"
-        "          flowform agen status|pasang|hapus ...\n"
+        "          flowform agen status|pasang|hapus ... [--global]\n"
         "Server MCP stdio tidak membuka port; pesan JSON-RPC 2.0 dipisah newline.\n");
 }
 
