@@ -42,6 +42,7 @@ with klien.KlienMCP(ROOT) as k:
     assert by["bangun"]["properties"]["resolusi"]["minimum"] == 16
     assert by["bangun"]["properties"]["resolusi"]["maximum"] == 256
     assert by["ekspor"]["properties"]["format"]["enum"] == ["stl", "stl-ascii", "obj", "glb"]
+    assert by["pratinjau"]["properties"] == {} and by["pratinjau"]["additionalProperties"] is False
     assert by["tulis_berkas"]["properties"]["hash_diharapkan"]["pattern"] == "^[0-9a-f]{64}$"
 
     # tools/call: perangkat tidak dikenal = -32602; dikenal = stub belum_tersedia

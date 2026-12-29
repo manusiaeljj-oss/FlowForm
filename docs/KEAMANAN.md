@@ -195,3 +195,12 @@ tidak menulis API key ke `localStorage`.
   langsung); `bin/flowform` tetap kompiler tepercaya; tidak ada otentikasi
   pada transport stdio lokal; `/api/graf` memakai whitelist khusus generator
   graf, bukan sandbox kompilasi.
+
+10. **Perangkat `pratinjau` (Fase 9)** — hanya membaca mesh hasil `bangun`
+    terakhir (`.flowform/mcp/keluaran/mesh.stl`, realpath wajib di dalam
+    proyek) dan menulis PNG tetap `.flowform/pratinjau/mesh.png` di dalam
+    `.flowform` proyek; tanpa argumen jalur (`additionalProperties:false`),
+    menolak `.flowform`/`.flowform/pratinjau`/target `mesh.png` yang berupa
+    tautan simbolik keluar proyek, dan membatasi ukuran PNG ≤ 2 MiB.
+    `tests/mcp/uji_06_pratinjau.py` menguji sandbox ini.
+

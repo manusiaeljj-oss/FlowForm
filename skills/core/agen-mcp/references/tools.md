@@ -13,6 +13,7 @@ gagal. Argumen tidak dikenal ditolak (`additionalProperties:false`).
 | `ukur` | `{berkas, resolusi?, nilai?}` | massa, volume, pusat gravitasi, kotak pembatas, tebal min |
 | `periksa` | `{berkas, resolusi?, nilai?}` | `lulus:true/false`; kode keluar 6 -> `isError:true` |
 | `ekspor` | `{berkas, format, resolusi?, nilai?}` | `stl|stl-ascii|obj|glb` ke `keluaran/` |
+| `pratinjau` | `{}` | PNG isometrik 640×480 dari mesh `bangun` terakhir ke `.flowform/pratinjau/mesh.png`; deterministik, hanya menulis dalam `.flowform` |
 | `atur_param` | `{berkas, nilai}` | ubah `@param` (min/maks/jenis sama dengan UI) |
 | `daftar_skill` | `{}` | daftar `skills/core/*` |
 | `baca_skill` | `{nama, referensi?}` | hanya baca `SKILL.md`/`references/` |

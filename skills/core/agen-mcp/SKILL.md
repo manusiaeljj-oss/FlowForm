@@ -1,12 +1,12 @@
 ---
 name: agen-mcp
-description: Menggunakan perangkat MCP lokal Flowform (daftar_proyek, baca_berkas, tulis_berkas, bangun, ukur, periksa, ekspor, atur_param, daftar_skill, baca_skill) dengan alur baca-tulis-bangun-ukur-periksa-perbaiki dan batas keamanan.
+description: Menggunakan perangkat MCP lokal Flowform (daftar_proyek, baca_berkas, tulis_berkas, bangun, ukur, periksa, ekspor, pratinjau, atur_param, daftar_skill, baca_skill) dengan alur baca-tulis-bangun-pratinjau-ukur-periksa-perbaiki dan batas keamanan.
 ---
 
 # agen-mcp — memakai perangkat MCP Flowform
 
 Flowform menyediakan server MCP stdio lokal (`flowform mcp --proyek DIR`).
-Tidak ada perintah shell bebas di MCP. Semua akses desain lewat 10 perangkat
+Tidak ada perintah shell bebas di MCP. Semua akses desain lewat 11 perangkat
 di `references/tools.md`.
 
 ## Peringatan data (wajib)
@@ -30,12 +30,20 @@ di `references/tools.md`.
 3. `bangun` atau `ukur` — periksa hasil; `nilai` `@param` opsional bisa
    diberikan langsung (maks resolusi inti 160; skema MCP 16..256 tetapi >160
    menghasilkan `E_RESOLUSI`).
-4. `periksa` — pastikan `lulus:true` (tertutup, manifold, orientasi keluar,
-   tanpa `W_DINDING_TIPIS`; ambang di `docs/TOLERANSI.md` & `docs/KETEBALAN.md`).
-5. Bila gagal: baca `galat.kode`, `galat.pesan`, `galat.saran`; perbaiki dengan
+4. `pratinjau` — setelah `bangun`, panggil `pratinjau` untuk merender PNG
+   isometrik 640×480 dari mesh terakhir ke `.flowform/pratinjau/mesh.png`
+   (tanpa browser). Baca berkas PNG itu dengan alat tampilan gambar Anda dan
+   bandingkan bentuknya dengan tujuan desain (proporsi, ulir, pegangan,
+   lubang, simetri). Bila ada `W_FITUR_HALUS`/`W_PEGANGAN_TIPIS`, naikkan
+   resolusi sesuai `resolusi_saran` sebelum menilai detail halus. `pratinjau`
+   hanya membaca mesh dan menulis PNG di dalam `.flowform` proyek.
+5. `periksa` — pastikan `lulus:true` (tertutup, manifold, orientasi keluar,
+   tanpa `W_DINDING_TIPIS`/`W_FITUR_HALUS`/`W_PEGANGAN_TIPIS`; ambang di
+   `docs/TOLERANSI.md` & `docs/KETEBALAN.md`).
+6. Bila gagal: baca `galat.kode`, `galat.pesan`, `galat.saran`; perbaiki dengan
    `tulis_berkas`/`atur_param`; ulangi. **Maksimal 8 iterasi perbaikan**, lalu
    laporkan hasil dan galat tersisa kepada pengguna.
-6. `ekspor` — format `stl|stl-ascii|obj|glb` ke folder `keluaran/` di proyek.
+7. `ekspor` — format `stl|stl-ascii|obj|glb` ke folder `keluaran/` di proyek.
 
 ## Membaca galat
 
@@ -55,3 +63,6 @@ perubahan.
   `.flowform/`, atau berkas akar seperti `Makefile`/`README.md`.
 - Jangan memakai perangkat `bangun`/`ukur`/`periksa`/`ekspor` pada berkas
   bukan `.alir` atau di luar proyek.
+- `pratinjau` tidak menerima argumen jalur; keluarannya selalu
+  `.flowform/pratinjau/mesh.png` di dalam proyek. Jangan membuat tautan
+  simbolik untuk mengarahkannya ke luar proyek.

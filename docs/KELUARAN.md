@@ -47,3 +47,12 @@ gltf_z = -y_mm * 0.001
 - Semua nilai yang ditulis harus berhingga; overflow float32 (`f32_bit` di
   luar rentang) menjadi panic runtime Alir (kode keluar 70), bukan berkas
   rusak diam-diam.
+
+## Pratinjau MCP (Fase 9)
+
+Perangkat MCP `pratinjau` menulis PNG isometrik 640×480 RGB 8-bit ke
+`.flowform/pratinjau/mesh.png` dari `.flowform/mcp/keluaran/mesh.stl`
+(hasil `bangun` terakhir). Renderer C memakai rasterisasi segitiga + z-buffer +
+Lambert dengan aritmetika bilangan bulat tetap dan encoder PNG stored-DEFLATE
+sendiri, sehingga byte-identik antar-komputer (hash PNG diuji GCC == Clang).
+Batas ukuran berkas 2 MiB; tidak ada argumen jalur.

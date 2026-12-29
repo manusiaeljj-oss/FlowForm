@@ -12,6 +12,8 @@ for d in skills/core/geometri-sdf skills/core/material skills/core/desain-cetak 
 done
 [ -f skills/core/LICENSE ] || { echo "skills: LICENSE hilang" >&2; exit 1; }
 grep -q 'CC0-1.0' skills/core/LICENSE || { echo "skills: lisensi bukan CC0" >&2; exit 1; }
+grep -q 'pratinjau' skills/core/agen-mcp/SKILL.md || { echo "skills: agen-mcp tidak menyebut pratinjau" >&2; exit 1; }
+grep -q 'pratinjau' skills/core/agen-mcp/references/tools.md || { echo "skills: tools.md tidak memuat pratinjau" >&2; exit 1; }
 
 work="$PWD/.flowform/skills-test"
 rm -rf "$work"
