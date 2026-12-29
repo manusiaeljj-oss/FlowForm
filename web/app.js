@@ -2172,6 +2172,7 @@ function updateMetrik(j, ms, resolusi, cepat) {
   } else {
     st.textContent = 'Mesh tidak valid';
     st.dataset.nilai = 'error';
+    st.title = 'Mesh tidak valid (terbuka/tidak manifold)';
     if (wadah) wadah.classList.add('is-error');
     showWarning('');
   }

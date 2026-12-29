@@ -471,7 +471,7 @@
           <svg class="icon"><use href="#i-sliders"/></svg><span>Inspector</span>
         </button>
         <button type="button" class="mobile-tab" data-panel="panel-left" aria-label="Tab berkas, bahan, dan skills" aria-pressed="false">
-          <svg class="icon"><use href="#i-layers"/></svg><span>Berkas &amp; bahan</span>
+          <svg class="icon"><use href="#i-layers"/></svg><span>Berkas</span>
         </button>
         <button type="button" class="mobile-tab" data-panel="panel-left" data-pane="pane-agen" aria-label="Tab aktivitas agen" aria-pressed="false">
           <svg class="icon"><use href="#i-plug"/></svg><span>Agen</span>
@@ -560,27 +560,27 @@
     <!-- OBSIDIAN STATUS BAR (24px) -->
     <footer class="statusbar" aria-label="Status mesh">
       <div class="status-group status-left">
-        <span class="status-item status-mesh">
+        <span class="status-item status-mesh" data-prioritas="3" title="Mesh aktif">
           <span class="status-key">Mesh aktif</span>
           <span class="hud-name" id="hud-name" title="Mesh aktif">—</span>
         </span>
-        <span class="status-item hud-status">
+        <span class="status-item hud-status" data-prioritas="1" title="Status mesh">
           <i class="status-dot" aria-hidden="true"></i>
-          <strong id="status" data-nilai="">—</strong>
+          <strong id="status" data-nilai="" title="Status mesh">—</strong>
           <span class="hud-thickness" id="hud-thickness" title="Ketebalan dinding minimum"></span>
         </span>
-        <span class="status-item status-dims">
+        <span class="status-item status-dims" data-prioritas="4" title="Dimensi kotak pembatas">
           <span id="hud-dimensi" title="Dimensi kotak pembatas: panjang × lebar × tinggi (mm)">—</span>
         </span>
         <span class="status-item status-warning hidden" id="hud-peringatan" role="status" aria-live="polite"></span>
       </div>
       <div class="status-group status-right">
-        <span class="status-item status-tris"><span class="status-key">Tris</span><span id="status-tris" title="Jumlah segitiga mesh">—</span></span>
-        <span class="status-item status-vol"><span class="status-key">Volume</span><strong id="volume" data-nilai="" title="Volume mesh">—</strong></span>
-        <span class="status-item status-massa"><span class="status-key">Massa</span><strong id="massa" data-nilai="" title="Massa mesh">—</strong></span>
-        <span class="status-item status-bahan"><span class="status-key">Bahan</span><span id="status-bahan" title="Bahan aktif">—</span></span>
-        <span class="status-item status-mode"><span class="status-key">Mode</span><strong id="status-mode" title="Mode Fisika/Artistik">Fisika</strong></span>
-        <span class="status-item status-build"><span id="build-info" data-rebuild-ms="" title="Informasi pembangunan mesh">Memuat…</span></span>
+        <span class="status-item status-tris" data-prioritas="1" title="Jumlah segitiga mesh"><span class="status-key">Tris</span><span id="status-tris" title="Jumlah segitiga mesh">—</span></span>
+        <span class="status-item status-vol" data-prioritas="1" title="Volume mesh"><span class="status-key">Volume</span><strong id="volume" data-nilai="" title="Volume mesh">—</strong></span>
+        <span class="status-item status-massa" data-prioritas="3" title="Massa mesh"><span class="status-key">Massa</span><strong id="massa" data-nilai="" title="Massa mesh">—</strong></span>
+        <span class="status-item status-bahan" data-prioritas="2" title="Bahan aktif"><span class="status-key">Bahan</span><span id="status-bahan" title="Bahan aktif">—</span></span>
+        <span class="status-item status-mode" data-prioritas="2" title="Mode Fisika/Artistik"><span class="status-key">Mode</span><strong id="status-mode" title="Mode Fisika/Artistik">Fisika</strong></span>
+        <span class="status-item status-build" data-prioritas="4" title="Informasi pembangunan mesh"><span id="build-info" data-rebuild-ms="" title="Informasi pembangunan mesh">Memuat…</span></span>
       </div>
     </footer>
   </div>
