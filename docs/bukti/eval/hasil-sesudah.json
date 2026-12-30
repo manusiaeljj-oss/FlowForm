@@ -1,0 +1,434 @@
+{
+  "fase": "sesudah",
+  "ref": "main",
+  "commit": "57bbf318aef6d8d2c56906feff4bee856a38122b",
+  "model": "opencode/nemotron-3.5-lightning-free",
+  "waktu": "2026-12-30T03:10:09Z",
+  "tugas": [
+    {
+      "id": "01",
+      "slug": "botol",
+      "judul": "Botol 500 ml dinding 3 mm",
+      "fase": "sesudah",
+      "mulai": "2026-12-30T00:57:49Z",
+      "timeout": false,
+      "opencode_rc": 0,
+      "panggilan": 0,
+      "hitungan_perangkat": {},
+      "galat_perangkat": {},
+      "edit": 0,
+      "iterasi": 0,
+      "transkrip": {
+        "alat_opencode": 40,
+        "periksa_lulus": 1,
+        "periksa_gagal": 2,
+        "baris": 132
+      },
+      "berkas": "examples/eval_01_botol.alir",
+      "berkas_diminta": "examples/eval_01_botol.alir",
+      "fallback_berkas": null,
+      "lulus": true,
+      "lulus_resolusi": 103,
+      "peringatan": [],
+      "galat": null,
+      "metrik": {
+        "volume_mm3": 208657.227962,
+        "tebal_dinding_min_mm": 4.5865
+      },
+      "png": "docs/bukti/eval/sesudah-01-botol.png",
+      "png_sha256": "66ffce250de0caf943a21cfa42271bac049fbab6908a11984c0e1458fa2e6e9a",
+      "resolusi_dicoba": [
+        {
+          "resolusi": 48,
+          "rc": 6
+        },
+        {
+          "resolusi": 103,
+          "rc": 0
+        }
+      ],
+      "png_resolusi": 103,
+      "durasi_s": 408.6
+    },
+    {
+      "id": "02",
+      "slug": "braket",
+      "judul": "Braket L dengan 4 lubang M4",
+      "fase": "sesudah",
+      "mulai": "2026-12-30T00:57:49Z",
+      "timeout": true,
+      "opencode_rc": 143,
+      "panggilan": 0,
+      "hitungan_perangkat": {},
+      "galat_perangkat": {},
+      "edit": 0,
+      "iterasi": 0,
+      "transkrip": {
+        "alat_opencode": 33,
+        "periksa_lulus": 2,
+        "periksa_gagal": 0,
+        "baris": 107
+      },
+      "berkas": "examples/eval_02_braket.alir",
+      "berkas_diminta": "examples/eval_02_braket.alir",
+      "fallback_berkas": null,
+      "lulus": true,
+      "lulus_resolusi": 48,
+      "peringatan": [],
+      "galat": null,
+      "metrik": {
+        "volume_mm3": 18653.233694,
+        "tebal_dinding_min_mm": 4.8765
+      },
+      "png": "docs/bukti/eval/sesudah-02-braket.png",
+      "png_sha256": "fe8258127d168e496490d98721085759f0ea995eabfba4fac87a676d7259066b",
+      "resolusi_dicoba": [
+        {
+          "resolusi": 48,
+          "rc": 0
+        }
+      ],
+      "png_resolusi": 48,
+      "durasi_s": 483.1
+    },
+    {
+      "id": "03",
+      "slug": "vas",
+      "judul": "Vas bergelombang tinggi 150 mm",
+      "fase": "sesudah",
+      "mulai": "2026-12-30T01:05:53Z",
+      "timeout": false,
+      "opencode_rc": -9,
+      "panggilan": 18,
+      "hitungan_perangkat": {
+        "daftar_proyek": 2,
+        "baca_berkas": 3,
+        "periksa": 10,
+        "bangun": 3
+      },
+      "galat_perangkat": {
+        "waktu_habis": 5,
+        "E_KOMPILASI": 3,
+        "W_DINDING_TIPIS": 3
+      },
+      "edit": 0,
+      "iterasi": 0,
+      "transkrip": {
+        "alat_opencode": 35,
+        "periksa_lulus": 0,
+        "periksa_gagal": 3,
+        "baris": 123
+      },
+      "berkas": "examples/eval_03_vas.alir",
+      "berkas_diminta": "examples/eval_03_vas.alir",
+      "fallback_berkas": null,
+      "lulus": true,
+      "lulus_resolusi": 48,
+      "peringatan": [],
+      "galat": null,
+      "metrik": {
+        "volume_mm3": 169328.573688,
+        "tebal_dinding_min_mm": 4.6699
+      },
+      "png": "docs/bukti/eval/sesudah-03-vas.png",
+      "png_sha256": "a79e31489a8eef3e437ab846b283080f63cbec3bd1d12dd48a488a053446ba47",
+      "resolusi_dicoba": [
+        {
+          "resolusi": 48,
+          "rc": 0
+        }
+      ],
+      "png_resolusi": 48,
+      "durasi_s": 4068.2
+    },
+    {
+      "id": "04",
+      "slug": "gantungan-kunci",
+      "judul": "Gantungan kunci berlubang",
+      "fase": "sesudah",
+      "mulai": "2026-12-30T01:05:53Z",
+      "timeout": false,
+      "opencode_rc": 0,
+      "panggilan": 0,
+      "hitungan_perangkat": {},
+      "galat_perangkat": {},
+      "edit": 0,
+      "iterasi": 0,
+      "transkrip": {
+        "alat_opencode": 28,
+        "periksa_lulus": 2,
+        "periksa_gagal": 1,
+        "baris": 100
+      },
+      "berkas": "examples/eval_04_gantungan-kunci.alir",
+      "berkas_diminta": "examples/eval_04_gantungan-kunci.alir",
+      "fallback_berkas": null,
+      "lulus": true,
+      "lulus_resolusi": 75,
+      "peringatan": [],
+      "galat": null,
+      "metrik": {
+        "volume_mm3": 29021.382455,
+        "tebal_dinding_min_mm": 1.4169
+      },
+      "png": "docs/bukti/eval/sesudah-04-gantungan-kunci.png",
+      "png_sha256": "adb2e83314d50490eb1c9abd03ce92ca126db8498a2176dbf074c5585045290a",
+      "resolusi_dicoba": [
+        {
+          "resolusi": 48,
+          "rc": 6
+        },
+        {
+          "resolusi": 75,
+          "rc": 0
+        }
+      ],
+      "png_resolusi": 75,
+      "durasi_s": 202.1
+    },
+    {
+      "id": "05",
+      "slug": "kotak",
+      "judul": "Kotak penyimpanan dengan tutup",
+      "fase": "sesudah",
+      "mulai": "2026-12-30T02:13:41Z",
+      "timeout": false,
+      "opencode_rc": 0,
+      "panggilan": 0,
+      "hitungan_perangkat": {},
+      "galat_perangkat": {},
+      "edit": 0,
+      "iterasi": 0,
+      "transkrip": {
+        "alat_opencode": 20,
+        "periksa_lulus": 1,
+        "periksa_gagal": 0,
+        "baris": 69
+      },
+      "berkas": "examples/eval_05_kotak.alir",
+      "berkas_diminta": "examples/eval_05_kotak.alir",
+      "fallback_berkas": null,
+      "lulus": true,
+      "lulus_resolusi": 48,
+      "peringatan": [],
+      "galat": null,
+      "metrik": {
+        "volume_mm3": 58254.129984,
+        "tebal_dinding_min_mm": 4.0
+      },
+      "png": "docs/bukti/eval/sesudah-05-kotak.png",
+      "png_sha256": "2b7c414e765a5dec694757def05369038b2913c8509eaf8d643bc0caf90a1bf6",
+      "resolusi_dicoba": [
+        {
+          "resolusi": 48,
+          "rc": 0
+        }
+      ],
+      "png_resolusi": 48,
+      "durasi_s": 211.9
+    },
+    {
+      "id": "06",
+      "slug": "dudukan-ponsel",
+      "judul": "Dudukan ponsel bersandar",
+      "fase": "sesudah",
+      "mulai": "2026-12-30T02:13:41Z",
+      "timeout": false,
+      "opencode_rc": 0,
+      "panggilan": 0,
+      "hitungan_perangkat": {},
+      "galat_perangkat": {},
+      "edit": 0,
+      "iterasi": 0,
+      "transkrip": {
+        "alat_opencode": 19,
+        "periksa_lulus": 1,
+        "periksa_gagal": 0,
+        "baris": 48
+      },
+      "berkas": "examples/eval_06_dudukan-ponsel.alir",
+      "berkas_diminta": "examples/eval_06_dudukan-ponsel.alir",
+      "fallback_berkas": null,
+      "lulus": true,
+      "lulus_resolusi": 48,
+      "peringatan": [],
+      "galat": null,
+      "metrik": {
+        "volume_mm3": 50937.994448,
+        "tebal_dinding_min_mm": 4.6262
+      },
+      "png": "docs/bukti/eval/sesudah-06-dudukan-ponsel.png",
+      "png_sha256": "715d6fac173833bdda9a61a04033e352925c288aa425c378883de7d831a48eb1",
+      "resolusi_dicoba": [
+        {
+          "resolusi": 48,
+          "rc": 0
+        }
+      ],
+      "png_resolusi": 48,
+      "durasi_s": 148.7
+    },
+    {
+      "id": "07",
+      "slug": "roda-gigi",
+      "judul": "Roda gigi spur sederhana",
+      "fase": "sesudah",
+      "mulai": "2026-12-30T02:37:15Z",
+      "timeout": true,
+      "opencode_rc": 143,
+      "panggilan": 0,
+      "hitungan_perangkat": {},
+      "galat_perangkat": {},
+      "edit": 0,
+      "iterasi": 0,
+      "transkrip": {
+        "alat_opencode": 26,
+        "periksa_lulus": 0,
+        "periksa_gagal": 0,
+        "baris": 87
+      },
+      "berkas": "examples/eval_07_roda-gigi.alir",
+      "berkas_diminta": "examples/eval_07_roda-gigi.alir",
+      "fallback_berkas": null,
+      "lulus": false,
+      "lulus_resolusi": null,
+      "peringatan": [],
+      "galat": "",
+      "metrik": {},
+      "png": null,
+      "png_sha256": null,
+      "resolusi_dicoba": [
+        {
+          "resolusi": 48,
+          "rc": 0
+        }
+      ],
+      "durasi_s": 757.7
+    },
+    {
+      "id": "08",
+      "slug": "pot",
+      "judul": "Pot bunga dengan lubang drainase",
+      "fase": "sesudah",
+      "mulai": "2026-12-30T02:37:15Z",
+      "timeout": true,
+      "opencode_rc": 143,
+      "panggilan": 0,
+      "hitungan_perangkat": {},
+      "galat_perangkat": {},
+      "edit": 0,
+      "iterasi": 0,
+      "transkrip": {
+        "alat_opencode": 24,
+        "periksa_lulus": 0,
+        "periksa_gagal": 0,
+        "baris": 79
+      },
+      "berkas": "examples/eval_08_pot.alir",
+      "berkas_diminta": "examples/eval_08_pot.alir",
+      "fallback_berkas": null,
+      "lulus": false,
+      "lulus_resolusi": null,
+      "peringatan": [
+        "W_DINDING_TIPIS"
+      ],
+      "galat": null,
+      "metrik": {
+        "volume_mm3": 28063.188717,
+        "tebal_dinding_min_mm": 0.1006
+      },
+      "png": "docs/bukti/eval/sesudah-08-pot.png",
+      "png_sha256": "10c9d942de61fe682f37d00894488843786f82cd3fd0c540ae99839a469b6922",
+      "resolusi_dicoba": [
+        {
+          "resolusi": 48,
+          "rc": 6
+        },
+        {
+          "resolusi": 160,
+          "rc": 6
+        }
+      ],
+      "png_resolusi": 48,
+      "durasi_s": 1479.3
+    },
+    {
+      "id": "09",
+      "slug": "flensa",
+      "judul": "Suku cadang pengganti (flensa)",
+      "fase": "sesudah",
+      "mulai": "2026-12-30T03:01:55Z",
+      "timeout": false,
+      "opencode_rc": 143,
+      "panggilan": 0,
+      "hitungan_perangkat": {},
+      "galat_perangkat": {},
+      "edit": 0,
+      "iterasi": 0,
+      "transkrip": {
+        "alat_opencode": 29,
+        "periksa_lulus": 0,
+        "periksa_gagal": 0,
+        "baris": 81
+      },
+      "berkas": "examples/eval_09_flensa.alir",
+      "berkas_diminta": "examples/eval_09_flensa.alir",
+      "fallback_berkas": null,
+      "lulus": true,
+      "lulus_resolusi": 48,
+      "peringatan": [],
+      "galat": null,
+      "metrik": {
+        "volume_mm3": 14251.344571,
+        "tebal_dinding_min_mm": 4.2543
+      },
+      "png": "docs/bukti/eval/sesudah-09-flensa.png",
+      "png_sha256": "df03b23d8b9c6e6fe38fdb78bb194ef1d4cb6397969de1bec1a8019a63e91fb4",
+      "resolusi_dicoba": [
+        {
+          "resolusi": 48,
+          "rc": 0
+        }
+      ],
+      "png_resolusi": 48,
+      "durasi_s": 491.1
+    },
+    {
+      "id": "10",
+      "slug": "casing-sensor",
+      "judul": "Casing sensor dengan 4 sekrup",
+      "fase": "sesudah",
+      "mulai": "2026-12-30T03:01:55Z",
+      "timeout": false,
+      "opencode_rc": 143,
+      "panggilan": 0,
+      "hitungan_perangkat": {},
+      "galat_perangkat": {},
+      "edit": 0,
+      "iterasi": 0,
+      "transkrip": {
+        "alat_opencode": 32,
+        "periksa_lulus": 0,
+        "periksa_gagal": 0,
+        "baris": 107
+      },
+      "berkas": "examples/eval_10_casing-sensor.alir",
+      "berkas_diminta": "examples/eval_10_casing-sensor.alir",
+      "fallback_berkas": null,
+      "lulus": false,
+      "lulus_resolusi": null,
+      "peringatan": [],
+      "galat": "E_MESH_KOSONG",
+      "metrik": {},
+      "png": null,
+      "png_sha256": null,
+      "resolusi_dicoba": [
+        {
+          "resolusi": 48,
+          "rc": 4
+        }
+      ],
+      "durasi_s": 493.9
+    }
+  ]
+}
